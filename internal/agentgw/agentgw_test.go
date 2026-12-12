@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
+	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -138,5 +139,40 @@ func TestBuild(t *testing.T) {
 	c.A2A, c.Release, c.ToolKeys = nil, nil, map[string]string{"k": base64.StdEncoding.EncodeToString(make([]byte, 32))}
 	if _, err := Build(ctx, c, Deps{DB: db.App, Authn: pass, Getenv: d.Getenv, Plane: rig.Plane}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSandboxCluster(t *testing.T) {
+	var c Config
+	if k, err := sandboxCluster(c); k != nil || err != nil {
+		t.Fatal("unconfigured sandbox")
+	}
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	defer srv.Close()
+	dir := t.TempDir()
+	ca := dir + "/ca.pem"
+	pemBytes := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})
+	if err := os.WriteFile(ca, pemBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	raw := strings.Replace(string(example(t)), "release:\n", "sandbox: {api_server: \""+srv.URL+"\", namespace: surya-sandboxes, token_file: /var/run/token, ca_file: \""+ca+"\"}\nrelease:\n", 1)
+	c, err := Parse([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, err := sandboxCluster(c)
+	if err != nil || k.Namespace != "surya-sandboxes" {
+		t.Fatalf("%+v %v", k, err)
+	}
+	c.Sandbox.CAFile = dir + "/missing.pem"
+	if _, err := sandboxCluster(c); err == nil {
+		t.Fatal("missing CA accepted")
+	}
+	if err := os.WriteFile(ca, []byte("not pem"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.Sandbox.CAFile = ca
+	if _, err := sandboxCluster(c); err == nil {
+		t.Fatal("empty CA accepted")
 	}
 }

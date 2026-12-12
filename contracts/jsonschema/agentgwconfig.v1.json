@@ -89,6 +89,19 @@
         "hitl_timeout_seconds": {"type": "integer", "minimum": 60, "maximum": 604800}
       }
     },
+    "sandbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "M5: the Kubernetes API used to delete task sandboxes on a halt and reap expired ones.",
+      "required": ["api_server", "namespace", "token_file", "ca_file"],
+      "properties": {
+        "api_server": {"type": "string", "pattern": "^https://"},
+        "namespace": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"},
+        "token_file": {"type": "string", "pattern": "^/"},
+        "ca_file": {"type": "string", "pattern": "^/"},
+        "reap_interval_seconds": {"type": "integer", "minimum": 5, "maximum": 3600}
+      }
+    },
     "release": {
       "type": "object",
       "additionalProperties": false,

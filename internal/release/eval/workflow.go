@@ -103,13 +103,15 @@ func Run(ctx workflow.Context, in Input) (release.EvalRun, error) {
 	futures := make([]workflow.ChildWorkflowFuture, len(plan.Cases))
 	for i, c := range plan.Cases {
 		id := in.EvalID + "-" + strconv.Itoa(i)
-		cctx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
-			WorkflowID: id, TaskQueue: orchestrator.TaskQueue, WorkflowExecutionTimeout: 30 * time.Minute,
-		})
-		futures[i] = workflow.ExecuteChildWorkflow(cctx, orchestrator.WorkflowName, &suryav1.AgentRunInput{
+		child := &suryav1.AgentRunInput{
 			RunId: id, Agent: c.Agent, Goal: c.Goal, TenantId: in.TenantID, EnvironmentId: in.EnvironmentID,
 			EnvKind: "testing", RequestedBy: in.RequestedBy, AllowedTools: plan.Allowed[c.Agent], DryRun: true,
+		}
+		cctx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
+			WorkflowID: id, TaskQueue: orchestrator.TaskQueue, WorkflowExecutionTimeout: 30 * time.Minute,
+			Memo: orchestrator.Memo(child),
 		})
+		futures[i] = workflow.ExecuteChildWorkflow(cctx, orchestrator.WorkflowName, child)
 	}
 	for i, c := range plan.Cases {
 		var res suryav1.AgentRunResult

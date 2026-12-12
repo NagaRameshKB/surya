@@ -24,7 +24,9 @@ type Runs struct{ C WorkflowClient }
 
 // Start begins a run.
 func (r Runs) Start(ctx context.Context, in *suryav1.AgentRunInput) error {
-	_, err := r.C.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: in.GetRunId(), TaskQueue: TaskQueue}, WorkflowName, in)
+	_, err := r.C.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
+		ID: in.GetRunId(), TaskQueue: TaskQueue, Memo: Memo(in),
+	}, WorkflowName, in)
 	return err
 }
 
