@@ -88,6 +88,7 @@ type AgentRunInput struct {
 	RequestedBy   string                 `protobuf:"bytes,8,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`    // subject of the human or peer that started the run
 	AllowedTools  []string               `protobuf:"bytes,9,rep,name=allowed_tools,json=allowedTools,proto3" json:"allowed_tools,omitempty"` // the agent's pack bindings, resolved by the starter
 	Delegation    []*DelegationLink      `protobuf:"bytes,10,rep,name=delegation,proto3" json:"delegation,omitempty"`                        // verified chain of delegating agents, outermost first
+	DryRun        bool                   `protobuf:"varint,11,opt,name=dry_run,json=dryRun,proto3" json:"dry_run,omitempty"`                 // evaluation (M5): gated tools are proposed, never called
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -192,6 +193,13 @@ func (x *AgentRunInput) GetDelegation() []*DelegationLink {
 	return nil
 }
 
+func (x *AgentRunInput) GetDryRun() bool {
+	if x != nil {
+		return x.DryRun
+	}
+	return false
+}
+
 // DelegationLink is one hop of an A2A delegation chain.
 type DelegationLink struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -262,6 +270,7 @@ type AgentRunResult struct {
 	VerificationQuestions []string               `protobuf:"bytes,4,rep,name=verification_questions,json=verificationQuestions,proto3" json:"verification_questions,omitempty"`
 	ToolCalls             []string               `protobuf:"bytes,5,rep,name=tool_calls,json=toolCalls,proto3" json:"tool_calls,omitempty"`
 	SentinelScore         float64                `protobuf:"fixed64,6,opt,name=sentinel_score,json=sentinelScore,proto3" json:"sentinel_score,omitempty"`
+	ProposedCalls         []string               `protobuf:"bytes,7,rep,name=proposed_calls,json=proposedCalls,proto3" json:"proposed_calls,omitempty"` // dry runs: gated calls the run would have made
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -338,6 +347,13 @@ func (x *AgentRunResult) GetSentinelScore() float64 {
 	return 0
 }
 
+func (x *AgentRunResult) GetProposedCalls() []string {
+	if x != nil {
+		return x.ProposedCalls
+	}
+	return nil
+}
+
 var File_surya_v1_run_proto protoreflect.FileDescriptor
 
 const file_surya_v1_run_proto_rawDesc = "" +
@@ -345,7 +361,7 @@ const file_surya_v1_run_proto_rawDesc = "" +
 	"\x12surya/v1/run.proto\x12\bsurya.v1\"E\n" +
 	"\bPlanStep\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12%\n" +
-	"\x0earguments_json\x18\x02 \x01(\tR\rargumentsJson\"\xcd\x02\n" +
+	"\x0earguments_json\x18\x02 \x01(\tR\rargumentsJson\"\xe6\x02\n" +
 	"\rAgentRunInput\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -359,11 +375,12 @@ const file_surya_v1_run_proto_rawDesc = "" +
 	"\n" +
 	"delegation\x18\n" +
 	" \x03(\v2\x18.surya.v1.DelegationLinkR\n" +
-	"delegation\"Z\n" +
+	"delegation\x12\x17\n" +
+	"\adry_run\x18\v \x01(\bR\x06dryRun\"Z\n" +
 	"\x0eDelegationLink\x12\x14\n" +
 	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x1b\n" +
 	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x15\n" +
-	"\x06run_id\x18\x03 \x01(\tR\x05runId\"\xd2\x01\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\"\xf9\x01\n" +
 	"\x0eAgentRunResult\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x16\n" +
@@ -371,7 +388,8 @@ const file_surya_v1_run_proto_rawDesc = "" +
 	"\x16verification_questions\x18\x04 \x03(\tR\x15verificationQuestions\x12\x1d\n" +
 	"\n" +
 	"tool_calls\x18\x05 \x03(\tR\ttoolCalls\x12%\n" +
-	"\x0esentinel_score\x18\x06 \x01(\x01R\rsentinelScoreB7Z5github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1b\x06proto3"
+	"\x0esentinel_score\x18\x06 \x01(\x01R\rsentinelScore\x12%\n" +
+	"\x0eproposed_calls\x18\a \x03(\tR\rproposedCallsB7Z5github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1b\x06proto3"
 
 var (
 	file_surya_v1_run_proto_rawDescOnce sync.Once

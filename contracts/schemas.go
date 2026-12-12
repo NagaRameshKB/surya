@@ -25,6 +25,7 @@ const (
 	SchemaEnvironment   = "environment.v1.json"
 	SchemaGatewayConfig = "gatewayconfig.v1.json"
 	SchemaAgentGWConfig = "agentgwconfig.v1.json"
+	SchemaEvalSuite     = "evalsuite.v1.json"
 )
 
 var (
@@ -37,7 +38,7 @@ func compileAll() {
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
 	compiled = map[string]*jsonschema.Schema{}
-	names := []string{SchemaAgent, SchemaToolManifest, SchemaDomainPack, SchemaEnvironment, SchemaGatewayConfig, SchemaAgentGWConfig}
+	names := []string{SchemaAgent, SchemaToolManifest, SchemaDomainPack, SchemaEnvironment, SchemaGatewayConfig, SchemaAgentGWConfig, SchemaEvalSuite}
 	for _, n := range names {
 		raw, err := schemaFS.ReadFile("jsonschema/" + n)
 		if err != nil {

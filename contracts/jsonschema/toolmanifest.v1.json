@@ -2,32 +2,165 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://schemas.surya.dev/toolmanifest.v1.json",
   "title": "SURYA ToolManifest v1",
-  "description": "Authoritative risk classification of one MCP tool. MCP server self-annotations never override these fields.",
+  "description": "Authoritative risk classification of one MCP tool, or of one A2A peer agent (protocol a2a, M5). Server self-annotations never override these fields.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "name", "server", "access_mode", "destructive", "requires_hitl", "input_schema"],
+  "required": [
+    "apiVersion",
+    "kind",
+    "name",
+    "server",
+    "access_mode",
+    "destructive",
+    "requires_hitl",
+    "input_schema"
+  ],
   "properties": {
-    "apiVersion": {"const": "surya.dev/v1"},
-    "kind": {"const": "ToolManifest"},
-    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9_.-]{0,62}$"},
-    "server": {"type": "string", "pattern": "^https://"},
-    "version": {"type": "string"},
-    "description": {"type": "string", "maxLength": 2000},
-    "access_mode": {"enum": ["read", "write"]},
-    "destructive": {"type": "boolean"},
-    "requires_hitl": {"type": "boolean"},
-    "input_schema": {"type": "object"},
-    "output_schema": {"type": "object"},
+    "apiVersion": {
+      "const": "surya.dev/v1"
+    },
+    "kind": {
+      "const": "ToolManifest"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9_.-]{0,62}$"
+    },
+    "server": {
+      "type": "string",
+      "pattern": "^https://"
+    },
+    "protocol": {
+      "enum": [
+        "mcp",
+        "a2a"
+      ],
+      "description": "mcp (default): tools/call on server. a2a: message:send to the peer agent at server."
+    },
+    "version": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "access_mode": {
+      "enum": [
+        "read",
+        "write"
+      ]
+    },
+    "destructive": {
+      "type": "boolean"
+    },
+    "requires_hitl": {
+      "type": "boolean"
+    },
+    "input_schema": {
+      "type": "object"
+    },
+    "output_schema": {
+      "type": "object"
+    },
     "egress_allow": {
       "type": "array",
-      "items": {"type": "string", "pattern": "^[a-z0-9.-]+:[0-9]{1,5}$"},
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9.-]+:[0-9]{1,5}$"
+      },
       "uniqueItems": true
+    },
+    "card_keys": {
+      "type": "object",
+      "description": "a2a: trusted Agent Card signing keys {kid: base64 Ed25519 public key}",
+      "minProperties": 1,
+      "maxProperties": 8,
+      "propertyNames": {
+        "pattern": "^[A-Za-z0-9:._-]{1,64}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9+/]{43}=$"
+      }
+    },
+    "audience": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "description": "a2a: OAuth audience requested in the RFC 8693 token exchange"
     }
   },
   "allOf": [
     {
-      "if": {"properties": {"destructive": {"const": true}}, "required": ["destructive"]},
-      "then": {"properties": {"access_mode": {"const": "write"}, "requires_hitl": {"const": true}}}
+      "if": {
+        "properties": {
+          "destructive": {
+            "const": true
+          }
+        },
+        "required": [
+          "destructive"
+        ]
+      },
+      "then": {
+        "properties": {
+          "access_mode": {
+            "const": "write"
+          },
+          "requires_hitl": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "protocol": {
+            "const": "a2a"
+          }
+        },
+        "required": [
+          "protocol"
+        ]
+      },
+      "then": {
+        "required": [
+          "card_keys",
+          "audience"
+        ],
+        "properties": {
+          "access_mode": {
+            "const": "write"
+          },
+          "name": {
+            "pattern": "^a2a/"
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "card_keys"
+              ]
+            },
+            {
+              "required": [
+                "audience"
+              ]
+            }
+          ]
+        },
+        "properties": {
+          "name": {
+            "not": {
+              "pattern": "^a2a/"
+            }
+          }
+        }
+      }
     }
   ]
 }

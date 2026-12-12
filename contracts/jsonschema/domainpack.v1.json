@@ -5,15 +5,64 @@
   "description": "Manifest of a pluggable, data-only domain pack.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "name", "version", "agents", "tools"],
+  "required": [
+    "apiVersion",
+    "kind",
+    "name",
+    "version",
+    "agents",
+    "tools"
+  ],
   "properties": {
-    "apiVersion": {"const": "surya.dev/v1"},
-    "kind": {"const": "DomainPack"},
-    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
-    "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"},
-    "description": {"type": "string", "maxLength": 2000},
-    "agents": {"type": "array", "items": {"type": "string", "pattern": "^agents/[a-z0-9_.-]+\\.yaml$"}, "uniqueItems": true},
-    "tools": {"type": "array", "items": {"type": "string", "pattern": "^tools/[a-z0-9_.-]+\\.yaml$"}, "uniqueItems": true},
-    "policies": {"type": "array", "items": {"type": "string", "pattern": "^policies/[a-z0-9_.-]+\\.rego$"}, "uniqueItems": true}
+    "apiVersion": {
+      "const": "surya.dev/v1"
+    },
+    "kind": {
+      "const": "DomainPack"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^agents/[a-z0-9_.-]+\\.yaml$"
+      },
+      "uniqueItems": true
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^tools/[a-z0-9_.-]+\\.yaml$"
+      },
+      "uniqueItems": true
+    },
+    "policies": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^policies/[a-z0-9_.-]+\\.rego$"
+      },
+      "uniqueItems": true
+    },
+    "evals": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^evals/[a-z0-9_.-]+\\.yaml$"
+      },
+      "uniqueItems": true
+    }
   }
 }

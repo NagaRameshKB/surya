@@ -82,8 +82,47 @@ func TestEnvironmentProdRequiresApproval(t *testing.T) {
 	if _, err := ValidateYAML(SchemaEnvironment, []byte(base+"requires_approval_for_write: false\n")); err == nil {
 		t.Error("prod with approval disabled must be rejected")
 	}
-	if _, err := ValidateYAML(SchemaEnvironment, []byte(base+"requires_approval_for_write: true\n")); err != nil {
+	ok := base + "requires_approval_for_write: true\npromote_from: testing\n"
+	if _, err := ValidateYAML(SchemaEnvironment, []byte(ok)); err == nil {
+		t.Error("prod without a promotion gate must be rejected")
+	}
+	for name, gate := range map[string]string{
+		"no eval":      "gate: {eval_required: false, approvals_required: 1}\n",
+		"no approvals": "gate: {eval_required: true, approvals_required: 0}\n",
+	} {
+		if _, err := ValidateYAML(SchemaEnvironment, []byte(ok+gate)); err == nil {
+			t.Errorf("prod gate %s accepted", name)
+		}
+	}
+	if _, err := ValidateYAML(SchemaEnvironment, []byte(ok+"gate: {eval_required: true, approvals_required: 2}\n")); err != nil {
 		t.Errorf("valid prod env rejected: %v", err)
+	}
+}
+
+func TestEvalSuiteAndA2AManifests(t *testing.T) {
+	suite := "apiVersion: surya.dev/v1\nkind: EvalSuite\nname: triage\ncases:\n" +
+		"  - {name: slow, agent: triage, goal: x, calls: [demo-ops/read_metrics], state: TASK_STATE_COMPLETED}\n"
+	if _, err := ValidateYAML(SchemaEvalSuite, []byte(suite)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ValidateYAML(SchemaEvalSuite, []byte(suite+"    extra: 1\n")); err == nil {
+		t.Error("unknown case field accepted")
+	}
+	peer := "apiVersion: surya.dev/v1\nkind: ToolManifest\nname: a2a/billing\nserver: https://billing.example\n" +
+		"protocol: a2a\naccess_mode: write\ndestructive: false\nrequires_hitl: false\ninput_schema: {type: object}\n"
+	keys := "card_keys: {k1: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=}\naudience: billing\n"
+	if _, err := ValidateYAML(SchemaToolManifest, []byte(peer+keys)); err != nil {
+		t.Fatalf("a2a peer rejected: %v", err)
+	}
+	for name, doc := range map[string]string{
+		"no card keys":       peer + "audience: billing\n",
+		"read-only peer":     strings.Replace(peer+keys, "access_mode: write", "access_mode: read", 1),
+		"mcp tool with keys": strings.Replace(strings.Replace(peer+keys, "protocol: a2a\n", "", 1), "a2a/billing", "ops/x", 1),
+		"mcp in a2a space":   strings.Replace(strings.Replace(peer+keys, "protocol: a2a\n", "protocol: mcp\n", 1), keys, "", 1),
+	} {
+		if _, err := ValidateYAML(SchemaToolManifest, []byte(doc)); err == nil {
+			t.Errorf("%s accepted", name)
+		}
 	}
 }
 
