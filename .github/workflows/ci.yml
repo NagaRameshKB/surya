@@ -26,6 +26,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Ensure PostgreSQL server binaries (tests start a throw-away cluster)
+        run: |
+          ls /usr/lib/postgresql/*/bin/initdb 2>/dev/null ||
+            { sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql; }
+          sudo systemctl stop postgresql || true
       - name: Install pinned tools (SHA-256 verified)
         run: make tools
       - name: lint

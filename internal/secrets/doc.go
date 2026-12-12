@@ -1,4 +1,6 @@
-// Package secrets — Dynamic Secret Broker: task-scoped leases (60-300 s), backends (Postgres roles, RFC 8693 token exchange, SPIFFE SVIDs), revocation on kill. Never persists plaintext. (M1)
-//
-// Boundary: see docs/milestones/M0-design.md section 1. Implementation is gated on milestone approval.
+// Package secrets is the Dynamic Secret Broker. It issues short-lived (60–300 s) leases scoped
+// to (tenant, environment, task, tool, target) from per-environment backends, records lease
+// metadata (never the credential) under RLS, audits before acting, and revokes by lease, task
+// or expiry. A principal can only reach backends registered for its own environment, so a
+// `testing` principal can never obtain a `prod` credential.
 package secrets

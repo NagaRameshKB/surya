@@ -1,0 +1,125 @@
+package secrets
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+)
+
+// TokenExchange mints audience-restricted bearer tokens via OAuth 2.0 Token Exchange
+// (RFC 8693). A token whose lifetime exceeds the lease is refused, because a bearer token
+// cannot be shortened after issue.
+type TokenExchange struct {
+	Endpoint      string // token endpoint
+	RevokeURL     string // optional RFC 7009 revocation endpoint
+	ClientID      string
+	ClientSecret  func(ctx context.Context) (string, error) // e.g. from a SPIFFE-bound source
+	SubjectToken  func(ctx context.Context) (string, error) // the workload's own token
+	HTTP          *http.Client
+	AllowedTarget map[string]string // lease target -> audience; unlisted targets are refused
+	mu            sync.Mutex
+	issued        map[string]string // lease id -> token, for revocation (in memory only)
+}
+
+func (te *TokenExchange) client() *http.Client {
+	if te.HTTP != nil {
+		return te.HTTP
+	}
+	return &http.Client{Timeout: 10 * time.Second}
+}
+
+func (te *TokenExchange) post(ctx context.Context, endpoint string, form url.Values) (*http.Response, error) {
+	secret, err := te.ClientSecret(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.SetBasicAuth(url.QueryEscape(te.ClientID), url.QueryEscape(secret))
+	return te.client().Do(req)
+}
+
+// Issue exchanges the workload's subject token for one scoped to the target's audience.
+func (te *TokenExchange) Issue(ctx context.Context, g Grant) (Credential, error) {
+	aud, ok := te.AllowedTarget[g.Target]
+	if !ok {
+		return Credential{}, fmt.Errorf("target %q is not allowed", g.Target)
+	}
+	subject, err := te.SubjectToken(ctx)
+	if err != nil {
+		return Credential{}, err
+	}
+	resp, err := te.post(ctx, te.Endpoint, url.Values{
+		"grant_type":           {"urn:ietf:params:oauth:grant-type:token-exchange"},
+		"subject_token":        {subject},
+		"subject_token_type":   {"urn:ietf:params:oauth:token-type:access_token"},
+		"requested_token_type": {"urn:ietf:params:oauth:token-type:access_token"},
+		"audience":             {aud},
+		"scope":                {g.Tool},
+	})
+	if err != nil {
+		return Credential{}, err
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	if resp.StatusCode != http.StatusOK {
+		return Credential{}, fmt.Errorf("token endpoint returned %d", resp.StatusCode)
+	}
+	var tr struct {
+		AccessToken string `json:"access_token"`
+		TokenType   string `json:"token_type"`
+		ExpiresIn   int64  `json:"expires_in"`
+	}
+	if err := json.Unmarshal(body, &tr); err != nil || tr.AccessToken == "" {
+		return Credential{}, errors.New("token endpoint returned no access_token")
+	}
+	maxLife := time.Until(g.ExpiresAt) + time.Second
+	if tr.ExpiresIn <= 0 || time.Duration(tr.ExpiresIn)*time.Second > maxLife {
+		te.revoke(ctx, tr.AccessToken)
+		return Credential{}, fmt.Errorf("token lifetime %ds exceeds the lease", tr.ExpiresIn)
+	}
+	te.mu.Lock()
+	if te.issued == nil {
+		te.issued = map[string]string{}
+	}
+	te.issued[g.LeaseID] = tr.AccessToken
+	te.mu.Unlock()
+	return Credential{Kind: "bearer", Secret: tr.AccessToken}, nil
+}
+
+// Revoke calls the revocation endpoint when configured; otherwise expiry is the revocation.
+func (te *TokenExchange) Revoke(ctx context.Context, g Grant) error {
+	te.mu.Lock()
+	tok, ok := te.issued[g.LeaseID]
+	delete(te.issued, g.LeaseID)
+	te.mu.Unlock()
+	if !ok || te.RevokeURL == "" {
+		return nil
+	}
+	if code := te.revoke(ctx, tok); code != http.StatusOK {
+		return fmt.Errorf("revocation endpoint returned %d", code)
+	}
+	return nil
+}
+
+func (te *TokenExchange) revoke(ctx context.Context, tok string) int {
+	if te.RevokeURL == "" {
+		return http.StatusOK
+	}
+	resp, err := te.post(ctx, te.RevokeURL, url.Values{"token": {tok}, "token_type_hint": {"access_token"}})
+	if err != nil {
+		return 0
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode
+}

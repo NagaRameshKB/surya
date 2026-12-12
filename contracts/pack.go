@@ -1,0 +1,127 @@
+package contracts
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"path"
+)
+
+// Pack is a validated, data-only domain pack.
+type Pack struct {
+	Name    string
+	Version string
+	Agents  map[string]AgentSpec
+	Tools   map[string]ToolSpec
+}
+
+// AgentSpec is the subset of agent.v1 the core needs at load time.
+type AgentSpec struct {
+	Name         string               `json:"name"`
+	SystemPrompt struct{ Ref string } `json:"system_prompt"`
+	Tools        []ToolBinding        `json:"tools"`
+}
+
+// ToolBinding attaches a tool to an agent; it can only tighten risk (force_hitl).
+type ToolBinding struct {
+	Tool      string `json:"tool"`
+	ForceHITL bool   `json:"force_hitl"`
+}
+
+// ToolSpec is the authoritative risk classification from toolmanifest.v1.
+type ToolSpec struct {
+	Name         string `json:"name"`
+	AccessMode   string `json:"access_mode"`
+	Destructive  bool   `json:"destructive"`
+	RequiresHITL bool   `json:"requires_hitl"`
+}
+
+// ErrInvalidPack wraps every validation failure from LoadPack.
+var ErrInvalidPack = errors.New("invalid domain pack")
+
+// LoadPack validates pack.yaml and every referenced agent and tool against the schemas, and
+// checks cross-references (prompt files exist, agents only bind tools declared by the pack).
+func LoadPack(fsys fs.FS) (*Pack, error) {
+	var manifest struct {
+		Name    string   `json:"name"`
+		Version string   `json:"version"`
+		Agents  []string `json:"agents"`
+		Tools   []string `json:"tools"`
+	}
+	if err := loadInto(fsys, "pack.yaml", SchemaDomainPack, &manifest); err != nil {
+		return nil, err
+	}
+	p := &Pack{
+		Name: manifest.Name, Version: manifest.Version,
+		Agents: map[string]AgentSpec{}, Tools: map[string]ToolSpec{},
+	}
+	for _, f := range manifest.Tools {
+		var t ToolSpec
+		if err := loadInto(fsys, f, SchemaToolManifest, &t); err != nil {
+			return nil, err
+		}
+		if _, dup := p.Tools[t.Name]; dup {
+			return nil, fmt.Errorf("%w: duplicate tool %q", ErrInvalidPack, t.Name)
+		}
+		p.Tools[t.Name] = t
+	}
+	for _, f := range manifest.Agents {
+		var a AgentSpec
+		if err := loadInto(fsys, f, SchemaAgent, &a); err != nil {
+			return nil, err
+		}
+		if _, err := fs.Stat(fsys, path.Clean(a.SystemPrompt.Ref)); err != nil {
+			return nil, fmt.Errorf("%w: agent %q: prompt %q missing", ErrInvalidPack, a.Name, a.SystemPrompt.Ref)
+		}
+		for _, b := range a.Tools {
+			if _, ok := p.Tools[b.Tool]; !ok {
+				return nil, fmt.Errorf("%w: agent %q binds undeclared tool %q", ErrInvalidPack, a.Name, b.Tool)
+			}
+		}
+		if _, dup := p.Agents[a.Name]; dup {
+			return nil, fmt.Errorf("%w: duplicate agent %q", ErrInvalidPack, a.Name)
+		}
+		p.Agents[a.Name] = a
+	}
+	return p, nil
+}
+
+// EffectiveHITL reports whether a call through this binding must pause for a human: the
+// manifest's requires_hitl, a destructive tool, or a binding that forces it. Environment
+// policy (e.g. prod requires approval for every write) is applied on top by authz.
+func (p *Pack) EffectiveHITL(agent, tool string) (bool, error) {
+	a, ok := p.Agents[agent]
+	if !ok {
+		return true, fmt.Errorf("unknown agent %q", agent)
+	}
+	t, ok := p.Tools[tool]
+	if !ok {
+		return true, fmt.Errorf("unknown tool %q", tool)
+	}
+	for _, b := range a.Tools {
+		if b.Tool == tool {
+			return t.RequiresHITL || t.Destructive || b.ForceHITL, nil
+		}
+	}
+	return true, fmt.Errorf("agent %q is not bound to tool %q", agent, tool)
+}
+
+func loadInto(fsys fs.FS, name, schema string, out any) error {
+	raw, err := fs.ReadFile(fsys, path.Clean(name))
+	if err != nil {
+		return fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
+	}
+	doc, err := ValidateYAML(schema, raw)
+	if err != nil {
+		return fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
+	}
+	js, err := json.Marshal(doc)
+	if err != nil {
+		return fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
+	}
+	if err := json.Unmarshal(js, out); err != nil {
+		return fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
+	}
+	return nil
+}

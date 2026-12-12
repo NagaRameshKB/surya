@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.surya.dev/toolmanifest.v1.json",
+  "title": "SURYA ToolManifest v1",
+  "description": "Authoritative risk classification of one MCP tool. MCP server self-annotations never override these fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "name", "server", "access_mode", "destructive", "requires_hitl", "input_schema"],
+  "properties": {
+    "apiVersion": {"const": "surya.dev/v1"},
+    "kind": {"const": "ToolManifest"},
+    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}/[a-z0-9][a-z0-9_.-]{0,62}$"},
+    "server": {"type": "string", "pattern": "^https://"},
+    "version": {"type": "string"},
+    "description": {"type": "string", "maxLength": 2000},
+    "access_mode": {"enum": ["read", "write"]},
+    "destructive": {"type": "boolean"},
+    "requires_hitl": {"type": "boolean"},
+    "input_schema": {"type": "object"},
+    "output_schema": {"type": "object"},
+    "egress_allow": {
+      "type": "array",
+      "items": {"type": "string", "pattern": "^[a-z0-9.-]+:[0-9]{1,5}$"},
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"destructive": {"const": true}}, "required": ["destructive"]},
+      "then": {"properties": {"access_mode": {"const": "write"}, "requires_hitl": {"const": true}}}
+    }
+  ]
+}

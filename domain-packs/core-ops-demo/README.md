@@ -1,2 +1,3 @@
 # core-ops-demo (reference domain pack)
-Planned layout: `pack.yaml` (manifest, validated by `contracts/jsonschema/domainpack.v1.json`), `agents/`, `prompts/`, `tools/`, `policies/`, `schemas/`. Populated from M1.
+Data only: `pack.yaml`, `agents/`, `tools/`, `prompts/`. Validated against `contracts/jsonschema/*.v1.json`
+by `contracts.LoadPack` (see `contracts/pack_test.go`). The Go core never imports this directory.

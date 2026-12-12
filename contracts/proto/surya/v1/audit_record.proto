@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package surya.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// AuditRecord is one link of the per-tenant SHA-256 hash chain.
+// hash = SHA-256(prev_hash "\n" seq "\n" tenant_id "\n" environment_id "\n"
+//                occurred_at_unix_micros "\n" event_type "\n" actor "\n" payload)
+message AuditRecord {
+  string tenant_id = 1;
+  int64 seq = 2;
+  string environment_id = 3; // empty for tenant-level events
+  google.protobuf.Timestamp occurred_at = 4;
+  string event_type = 5; // e.g. "secret.lease.issued", "hitl.approved", "killswitch.engaged"
+  string actor = 6; // "<issuer>#<subject>" or "system:<component>"
+  string payload = 7; // canonical JSON (RFC 8785)
+  string prev_hash = 8; // 64-hex
+  string hash = 9; // 64-hex
+}

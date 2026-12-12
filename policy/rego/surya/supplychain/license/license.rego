@@ -11,6 +11,14 @@ allowed contains lower(l) if some l in data.surya.license.allowlist
 
 exceptions contains lower(trim_space(e)) if some e in data.surya.license.exceptions
 
+# Content hashes ("sha256:<hex>") that SBOM tools report for files they could not classify,
+# which a reviewer confirmed are attribution NOTICEs or misdetected source, not licenses.
+# A changed file has a new hash and is denied again until reviewed.
+reviewed_term(t) if {
+	startswith(t, "sha256:")
+	object.get(data.surya.license, ["reviewed_non_license_files", substring(t, 7, -1)], null) != null
+}
+
 # METADATA
 # description: Human-readable reasons, one per offending component.
 # entrypoint: true
@@ -39,9 +47,14 @@ expression_ok(expr) if {
 	not contains(e, "(")
 	not regex.match(`(?i)\sWITH\s`, e)
 	some alt in regex.split(`(?i)\s+OR\s+`, e)
-	terms := regex.split(`(?i)\s+AND\s+`, trim_space(alt))
+	terms := [x |
+		some raw in regex.split(`(?i)\s+AND\s+`, trim_space(alt))
+		x := trim_space(raw)
+		not reviewed_term(x)
+	]
+	count(terms) > 0
 	every t in terms {
-		lower(trim_space(t)) in allowed
+		lower(t) in allowed
 	}
 }
 

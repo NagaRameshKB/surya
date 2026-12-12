@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.surya.dev/agent.v1.json",
+  "title": "SURYA Agent v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["apiVersion", "kind", "name", "system_prompt", "tools"],
+  "properties": {
+    "apiVersion": {"const": "surya.dev/v1"},
+    "kind": {"const": "Agent"},
+    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+    "description": {"type": "string", "maxLength": 2000},
+    "system_prompt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref"],
+      "properties": {"ref": {"type": "string", "pattern": "^prompts/[a-z0-9_./-]+$"}}
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool"],
+        "properties": {
+          "tool": {"type": "string"},
+          "force_hitl": {"type": "boolean"}
+        }
+      }
+    },
+    "allowed_delegates": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+    "max_delegation_depth": {"type": "integer", "minimum": 0, "maximum": 5},
+    "model_tier_hint": {"enum": ["small", "mid", "frontier"]}
+  }
+}

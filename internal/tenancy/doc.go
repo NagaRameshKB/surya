@@ -1,4 +1,4 @@
-// Package tenancy — Request context {tenant, environment, user, roles, trust level}. Every handler, cache key, object prefix and DB session derives from this context. Missing context fails closed. (M1)
-//
-// Boundary: see docs/milestones/M0-design.md section 1. Implementation is gated on milestone approval.
+// Package tenancy carries the verified request scope {tenant, environment, subject, roles,
+// trust} through context.Context and opens database transactions bound to that scope.
+// A call without a principal fails closed. See docs/milestones/M1-design.md.
 package tenancy

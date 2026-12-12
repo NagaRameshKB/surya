@@ -1,0 +1,10 @@
+apiVersion: surya.dev/v1
+kind: DomainPack
+name: core-ops-demo
+version: 0.1.0
+description: Reference pack proving that domain logic lives outside the core.
+agents:
+  - agents/triage.yaml
+tools:
+  - tools/read-metrics.yaml
+  - tools/restart-service.yaml

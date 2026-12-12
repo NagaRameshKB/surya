@@ -65,3 +65,14 @@ test_one_bad_component_fails_whole_inventory if {
 		{"name": "b", "license": "GPL-3.0-only"},
 	]}
 }
+
+reviewed := "sha256:dccd26c6fd9c296daf44d0bc56bb4efc566edd4880381b3331c9a63e6e471338"
+
+test_reviewed_notice_hash_is_neutral if license.allow with input as comp($"Apache-2.0 AND {reviewed}")
+
+test_unreviewed_hash_denied if {
+	unknown := "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+	not license.allow with input as comp($"Apache-2.0 AND {unknown}")
+}
+
+test_reviewed_hash_alone_is_not_a_license if not license.allow with input as comp(reviewed)

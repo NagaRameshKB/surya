@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package surya.v1;
+
+import "surya/v1/common.proto";
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// Agent is a versioned agent definition loaded from a domain pack.
+message Agent {
+  string name = 1;
+  string domain_pack = 2;
+  Scope scope = 3;
+  ArtifactRef source = 4;
+  SystemPrompt system_prompt = 5;
+  repeated ToolBinding tools = 6;
+  repeated string allowed_delegates = 7; // A2A peers this agent may call
+  int32 max_delegation_depth = 8;
+  string model_tier_hint = 9; // "small" | "mid" | "frontier"
+}
+
+// SystemPrompt is immutable at runtime; the hash is verified before every load.
+message SystemPrompt {
+  string ref = 1; // path inside the bundle
+  string sha256 = 2;
+  string signature = 3; // JWS over sha256, from the release signer
+}
+
+// ToolBinding attaches a registry tool to an agent. It can only tighten the registry's
+// risk class (e.g. force requires_hitl), never loosen it.
+message ToolBinding {
+  string tool = 1;
+  bool force_hitl = 2;
+}
+
+// DomainPack is a versioned bundle of agents, prompts, tools, policies and schemas.
+message DomainPack {
+  string name = 1;
+  string version = 2; // semver
+  ArtifactRef source = 3;
+  repeated string agents = 4;
+  repeated string tools = 5;
+  repeated string policies = 6;
+}
