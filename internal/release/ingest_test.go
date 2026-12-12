@@ -2,7 +2,9 @@ package release_test
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/release"
@@ -134,5 +136,19 @@ func TestBindRules(t *testing.T) {
 	list, err := f.svc.Bindings(f.as("qa", "v", "", "viewer"))
 	if err != nil || len(list) != 1 || list[0].DeployEnv != "dev" {
 		t.Fatalf("bindings %+v %v", list, err)
+	}
+}
+
+func TestDisplayActor(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://idp.example.com#alice": "alice", "surya://release#github": "surya://release#github", "bob": "bob",
+	} {
+		if got := release.DisplayActor(in); got != want {
+			t.Errorf("%s: %s", in, got)
+		}
+	}
+	raw, _ := json.Marshal(release.Release{Actor: "https://idp.example.com#alice"})
+	if strings.Contains(string(raw), "idp.example.com") || !strings.Contains(string(raw), `"actor":"alice"`) {
+		t.Fatal(string(raw))
 	}
 }

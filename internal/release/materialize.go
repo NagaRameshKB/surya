@@ -26,7 +26,7 @@ type Release struct {
 	Commit      string    `json:"commit_sha"`
 	Action      string    `json:"action"`
 	PromotionID string    `json:"promotion_id,omitempty"`
-	Actor       string    `json:"actor"`
+	Actor       string    `json:"-"` // issuer#subject, as audited; the API shows DisplayActor
 	ReleasedAt  time.Time `json:"released_at"`
 }
 

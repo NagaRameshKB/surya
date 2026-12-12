@@ -2,6 +2,8 @@ package release
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -85,4 +87,22 @@ func (s *Service) Current(ctx context.Context) (Release, *contracts.Pack, envmgr
 		return err
 	})
 	return rel, pack, env, err
+}
+
+// MarshalJSON shows the actor without the identity provider's URL: the subject for people, the
+// full surya:// id for system actors. The audit ledger keeps issuer#subject.
+func (r Release) MarshalJSON() ([]byte, error) {
+	type plain Release
+	return json.Marshal(struct {
+		plain
+		Actor string `json:"actor"`
+	}{plain(r), DisplayActor(r.Actor)})
+}
+
+// DisplayActor is actor (issuer#subject) as shown in API responses.
+func DisplayActor(actor string) string {
+	if strings.HasPrefix(actor, "surya://") {
+		return actor
+	}
+	return actor[strings.LastIndex(actor, "#")+1:]
 }
