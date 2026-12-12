@@ -1,0 +1,5 @@
+SURYA
+Copyright 2026 The SURYA Authors
+
+This product includes software developed by third parties under permissive licenses.
+A full inventory with SPDX identifiers is produced by `make sbom` (build/sbom/).

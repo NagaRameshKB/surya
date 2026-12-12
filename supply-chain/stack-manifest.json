@@ -1,0 +1,454 @@
+{
+ "components": [
+  {
+   "name": "go",
+   "version": "proposed",
+   "license": "BSD-3-Clause",
+   "scope": "language"
+  },
+  {
+   "name": "typescript",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "language"
+  },
+  {
+   "name": "react",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "frontend"
+  },
+  {
+   "name": "vite",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "frontend"
+  },
+  {
+   "name": "@xyflow/react",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "frontend"
+  },
+  {
+   "name": "@tanstack/react-query",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "frontend"
+  },
+  {
+   "name": "tailwindcss",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "frontend"
+  },
+  {
+   "name": "monaco-editor",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "frontend"
+  },
+  {
+   "name": "protobuf",
+   "version": "proposed",
+   "license": "BSD-3-Clause",
+   "scope": "contracts"
+  },
+  {
+   "name": "buf",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "contracts"
+  },
+  {
+   "name": "connectrpc/connect-go",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "contracts"
+  },
+  {
+   "name": "santhosh-tekuri/jsonschema",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "contracts"
+  },
+  {
+   "name": "temporal-server",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "workflow"
+  },
+  {
+   "name": "temporal-go-sdk",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "workflow"
+  },
+  {
+   "name": "postgresql",
+   "version": "proposed",
+   "license": "PostgreSQL",
+   "scope": "database"
+  },
+  {
+   "name": "pgvector",
+   "version": "proposed",
+   "license": "PostgreSQL",
+   "scope": "database"
+  },
+  {
+   "name": "jackc/pgx",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "database"
+  },
+  {
+   "name": "sqlc",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "database"
+  },
+  {
+   "name": "pressly/goose",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "database"
+  },
+  {
+   "name": "valkey",
+   "version": "proposed",
+   "license": "BSD-3-Clause",
+   "scope": "cache"
+  },
+  {
+   "name": "valkey-go",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "cache"
+  },
+  {
+   "name": "nats-server",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "messaging"
+  },
+  {
+   "name": "nats.go",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "messaging"
+  },
+  {
+   "name": "opa",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "policy"
+  },
+  {
+   "name": "regal",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "policy"
+  },
+  {
+   "name": "keycloak",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "identity"
+  },
+  {
+   "name": "coreos/go-oidc",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "identity"
+  },
+  {
+   "name": "go-jose/v4",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "identity"
+  },
+  {
+   "name": "spire",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "identity"
+  },
+  {
+   "name": "softhsm2",
+   "version": "proposed",
+   "license": "BSD-2-Clause",
+   "scope": "keys"
+  },
+  {
+   "name": "sigstore/cosign",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "signing"
+  },
+  {
+   "name": "in-toto-golang",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "signing"
+  },
+  {
+   "name": "cyberphone/json-canonicalization",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "signing"
+  },
+  {
+   "name": "gvisor",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "sandbox"
+  },
+  {
+   "name": "kata-containers",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "sandbox"
+  },
+  {
+   "name": "firecracker",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "sandbox"
+  },
+  {
+   "name": "cilium",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "network"
+  },
+  {
+   "name": "cilium-bpf",
+   "version": "proposed",
+   "license": "GPL-2.0-only OR BSD-2-Clause",
+   "scope": "network"
+  },
+  {
+   "name": "envoy",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "network"
+  },
+  {
+   "name": "seaweedfs",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "storage"
+  },
+  {
+   "name": "opentelemetry-go",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "observability"
+  },
+  {
+   "name": "opentelemetry-collector",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "observability"
+  },
+  {
+   "name": "jaeger",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "observability"
+  },
+  {
+   "name": "prometheus",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "observability"
+  },
+  {
+   "name": "opensearch",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "observability"
+  },
+  {
+   "name": "perses",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "observability"
+  },
+  {
+   "name": "vllm",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "inference"
+  },
+  {
+   "name": "ollama",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "inference"
+  },
+  {
+   "name": "llama.cpp",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "inference"
+  },
+  {
+   "name": "sony/gobreaker",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "resilience"
+  },
+  {
+   "name": "golang.org/x/time",
+   "version": "proposed",
+   "license": "BSD-3-Clause",
+   "scope": "resilience"
+  },
+  {
+   "name": "helm",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "packaging"
+  },
+  {
+   "name": "kustomize",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "packaging"
+  },
+  {
+   "name": "skopeo",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "packaging"
+  },
+  {
+   "name": "oras",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "packaging"
+  },
+  {
+   "name": "staticcheck",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "tooling"
+  },
+  {
+   "name": "gosec",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "tooling"
+  },
+  {
+   "name": "govulncheck",
+   "version": "proposed",
+   "license": "BSD-3-Clause",
+   "scope": "tooling"
+  },
+  {
+   "name": "gitleaks",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "tooling"
+  },
+  {
+   "name": "trivy",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "tooling"
+  },
+  {
+   "name": "syft",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "tooling"
+  },
+  {
+   "name": "cyclonedx-gomod",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "tooling"
+  },
+  {
+   "name": "go-licenses",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "tooling"
+  },
+  {
+   "name": "gofumpt",
+   "version": "proposed",
+   "license": "BSD-3-Clause",
+   "scope": "tooling"
+  },
+  {
+   "name": "zaproxy",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "tooling"
+  },
+  {
+   "name": "nuclei",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "tooling"
+  },
+  {
+   "name": "vegeta",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "tooling"
+  },
+  {
+   "name": "ghz",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "tooling"
+  },
+  {
+   "name": "testcontainers-go",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "tooling"
+  },
+  {
+   "name": "playwright",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "tooling"
+  },
+  {
+   "name": "vitest",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "tooling"
+  },
+  {
+   "name": "prettier",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "tooling"
+  },
+  {
+   "name": "qwen3-weights",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "model-weights"
+  },
+  {
+   "name": "gpt-oss-weights",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "model-weights"
+  },
+  {
+   "name": "granite-weights",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "model-weights"
+  }
+ ]
+}

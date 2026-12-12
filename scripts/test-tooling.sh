@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Tests for the repository's own guard rails (M0 acceptance A7, A8, A11).
+# Fake secrets are assembled at runtime so that no secret-shaped string is ever committed.
+set -uo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
+pass=0 fail=0
+ok() { echo "ok   $1"; pass=$((pass + 1)); }
+ko() { echo "FAIL $1"; fail=$((fail + 1)); }
+
+expect_hook() { # <expected-exit> <description> <json>
+  local want="$1" desc="$2" json="$3" got
+  CLAUDE_PROJECT_DIR="$root" .claude/hooks/pre-tool-guard.sh <<<"$json" >/dev/null 2>&1
+  got=$?
+  [[ "$got" == "$want" ]] && ok "pre-tool hook: $desc (exit $got)" || ko "pre-tool hook: $desc (want $want, got $got)"
+}
+write_json() { jq -cn --arg p "$1" --arg c "$2" '{tool_name:"Write",tool_input:{file_path:$p,content:$c}}'; }
+edit_json() { jq -cn --arg p "$1" --arg c "$2" '{tool_name:"Edit",tool_input:{file_path:$p,old_string:"x",new_string:$c}}'; }
+bash_json() { jq -cn --arg c "$1" '{tool_name:"Bash",tool_input:{command:$c}}'; }
+
+aws="AKIA""QWERTYUIOPASDFGH"
+pk="-----BEGIN ""RSA PRIVATE KEY-----"
+ghp="ghp_""$(printf 'a%.0s' {1..36})"
+ant="sk-ant-""api03-$(printf 'Z%.0s' {1..30})"
+dsn="postgres://surya:""hunter22@db:5432/app"
+
+echo "== Claude Code pre-tool hook"
+expect_hook 2 "blocks writing .env" "$(write_json "$root/.env" 'A=1')"
+expect_hook 2 "blocks writing a .pem file" "$(write_json "$root/certs/tls.pem" 'x')"
+expect_hook 0 "allows .env.example" "$(write_json "$root/.env.example" 'DATABASE_URL=')"
+expect_hook 2 "blocks AWS access key in Go file" "$(write_json "$root/internal/x/x.go" "var k = \"$aws\"")"
+expect_hook 2 "blocks private key in Edit" "$(edit_json "$root/deploy/x.yaml" "$pk")"
+expect_hook 2 "blocks GitHub token" "$(write_json "$root/a.md" "token: $ghp")"
+expect_hook 2 "blocks Anthropic API key" "$(write_json "$root/a.ts" "const k='$ant'")"
+expect_hook 2 "blocks DSN with inline password" "$(write_json "$root/deploy/c.yaml" "url: $dsn")"
+expect_hook 0 "allows benign Go source" "$(write_json "$root/internal/x/x.go" 'package x')"
+expect_hook 2 "blocks git commit --no-verify" "$(bash_json 'git commit -m x --no-verify')"
+expect_hook 2 "blocks git push --force" "$(bash_json 'git push --force origin main')"
+expect_hook 2 "blocks core.hooksPath change" "$(bash_json 'git config core.hooksPath /dev/null')"
+expect_hook 0 "allows ordinary commands" "$(bash_json 'make verify-all')"
+
+echo "== Claude Code post-tool hook"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+printf '{bad json' > "$tmp/bad.json"
+jq -cn --arg p "$tmp/bad.json" '{tool_input:{file_path:$p}}' | .claude/hooks/post-tool-format.sh >/dev/null 2>&1
+[[ $? == 2 ]] && ok "post-tool hook rejects invalid JSON" || ko "post-tool hook rejects invalid JSON"
+mkdir -p "$tmp/contracts/jsonschema"
+echo '{"type":"object"}' > "$tmp/contracts/jsonschema/s.json"
+jq -cn --arg p "$tmp/contracts/jsonschema/s.json" '{tool_input:{file_path:$p}}' | .claude/hooks/post-tool-format.sh >/dev/null 2>&1
+[[ $? == 2 ]] && ok "post-tool hook requires \$schema/\$id on contracts" || ko "post-tool hook requires \$schema/\$id"
+
+echo "== hooks are wired in .claude/settings.json"
+jq -e '.hooks.PreToolUse[0].hooks[0].command | test("pre-tool-guard.sh")' .claude/settings.json >/dev/null &&
+  ok "PreToolUse wired" || ko "PreToolUse wired"
+jq -e '.hooks.PostToolUse[0].hooks[0].command | test("post-tool-format.sh")' .claude/settings.json >/dev/null &&
+  ok "PostToolUse wired" || ko "PostToolUse wired"
+
+echo "== GitHub Actions supply chain"
+unpinned=$(grep -hE '^\s*-?\s*uses:' .github/workflows/*.yml | grep -vE '@[0-9a-f]{40}(\s|$)' || true)
+[[ -z "$unpinned" ]] && ok "every action pinned to a full commit SHA" || ko "unpinned actions: $unpinned"
+for wf in .github/workflows/*.yml; do
+  grep -qE '^permissions:\s*$' "$wf" && grep -A2 -E '^permissions:' "$wf" | grep -qE 'contents:\s*read' &&
+    ok "$wf: top-level token is read-only" || ko "$wf: missing read-only top-level permissions"
+  grep -q 'pull_request_target' "$wf" && ko "$wf uses pull_request_target" || ok "$wf: no pull_request_target"
+done
+
+echo "== suite runner never passes silently"
+mkdir -p "$tmp/suite"
+out=$(scripts/suite.sh demo M9 "$tmp/suite" false 2>&1)
+[[ $? == 0 && "$out" == PENDING\(M9\)* ]] && ok "empty suite reports PENDING" || ko "empty suite reports PENDING"
+touch "$tmp/suite/x_test.go"
+scripts/suite.sh demo M9 "$tmp/suite" false >/dev/null 2>&1
+[[ $? != 0 ]] && ok "existing suite propagates failure" || ko "existing suite propagates failure"
+
+echo "== license gate on SBOMs (deny-by-default)"
+sbom_case() { # <expected-exit> <desc> <components-json>
+  jq -n --argjson c "$3" '{metadata:{component:{"bom-ref":"root"}},components:$c}' > "$tmp/s.cdx.json"
+  SBOM="$tmp/s.cdx.json" SBOM_INPUT_OUT="$tmp/in.json" scripts/license-audit.sh >/dev/null 2>&1
+  local got=$?
+  [[ "$got" == "$1" ]] && ok "license gate: $2" || ko "license gate: $2 (want $1, got $got)"
+}
+sbom_case 0 "MIT library passes" '[{"type":"library","name":"a","purl":"pkg:golang/x/a@v1","licenses":[{"license":{"id":"MIT"}}]}]'
+sbom_case 1 "unlicensed library denied" '[{"type":"library","name":"m","purl":"pkg:golang/x/m@v1"}]'
+sbom_case 1 "AGPL library denied" '[{"type":"library","name":"g","purl":"pkg:npm/g@1","licenses":[{"license":{"id":"AGPL-3.0-only"}}]}]'
+sbom_case 1 "MIT AND GPL expression denied" '[{"type":"library","name":"e","purl":"pkg:npm/e@1","licenses":[{"expression":"MIT AND GPL-3.0-only"}]}]'
+sbom_case 0 "curated override applies" '[{"type":"library","name":"actions/checkout","purl":"pkg:github/actions/checkout@v7"}]'
+
+echo "== tools.lock integrity"
+bad=$(awk '$1=="bin" && $5 !~ /^[0-9a-f]{64}$/' scripts/tools.lock)
+[[ -z "$bad" ]] && ok "every binary tool has a SHA-256 pin" || ko "tool without sha256: $bad"
+
+echo "== tampered tool download is refused"
+mkdir -p "$tmp/mirror" "$tmp/tbin"
+printf 'not-the-real-binary' > "$tmp/mirror/opa"
+printf 'bin opa v0 https://example.invalid/opa %s\n' "$(printf '0%.0s' {1..64})" > "$tmp/tools.lock"
+out=$(TOOLS_LOCK="$tmp/tools.lock" TOOLS_BIN="$tmp/tbin" TOOLS_MIRROR="file://$tmp/mirror" scripts/install-tools.sh 2>&1)
+rc=$?
+[[ $rc != 0 && "$out" == *"CHECKSUM MISMATCH"* && ! -e "$tmp/tbin/opa" ]] && ok "checksum mismatch aborts install" ||
+  ko "checksum mismatch aborts install (rc=$rc)"
+
+echo "== structural limits are enforced"
+mkdir -p "$tmp/lim/internal"
+seq 1 210 > "$tmp/lim/CLAUDE.md"
+ln -s CLAUDE.md "$tmp/lim/AGENTS.md"
+scripts/check-limits.sh "$tmp/lim" >/dev/null 2>&1 && ko "210-line CLAUDE.md rejected" || ok "210-line CLAUDE.md rejected"
+seq 1 10 > "$tmp/lim/CLAUDE.md"
+{ echo "package x"; seq 1 300 | sed 's#^#// #'; } > "$tmp/lim/internal/big.go"
+scripts/check-limits.sh "$tmp/lim" >/dev/null 2>&1 && ko "300+ line source file rejected" || ok "300+ line source file rejected"
+rm "$tmp/lim/internal/big.go" "$tmp/lim/AGENTS.md"
+cp "$tmp/lim/CLAUDE.md" "$tmp/lim/AGENTS.md"
+scripts/check-limits.sh "$tmp/lim" >/dev/null 2>&1 && ko "AGENTS.md copy (not symlink) rejected" || ok "AGENTS.md copy (not symlink) rejected"
+
+echo "tooling tests: $pass passed, $fail failed"
+(( fail == 0 ))

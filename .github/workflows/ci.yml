@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: make verify-all
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks scans full history
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install pinned tools (SHA-256 verified)
+        run: make tools
+      - name: lint
+        run: make lint
+      - name: unit tests + coverage gate
+        run: make test-unit
+      - name: integration / RLS suites
+        run: make test-int test-rls
+      - name: policy tests (100% coverage)
+        run: make test-policy
+      - name: guard-rail tests
+        run: make test-tooling
+      - name: SAST
+        run: make sec-sast
+      - name: secret scan
+        run: make sec-secrets
+      - name: vulnerability scan
+        run: make sec-vuln
+      - name: SBOM + license gate
+        run: make sec-license
+      - name: DAST
+        run: make sec-dast
+      - name: upload SBOMs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: build/sbom/
+          retention-days: 30

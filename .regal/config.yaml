@@ -1,0 +1,7 @@
+rules:
+  imports:
+    unresolved-reference:
+      level: error
+      except-paths:
+        - data.surya.license.allowlist
+        - data.surya.license.exceptions

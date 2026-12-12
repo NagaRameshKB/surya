@@ -1,0 +1,12 @@
+# Every path needs the owner's review; gate files are listed explicitly so they stay owned
+# even if the default rule is later narrowed.
+*                         @NagaRameshKB
+/CLAUDE.md                @NagaRameshKB
+/Makefile                 @NagaRameshKB
+/.claude/                 @NagaRameshKB
+/.github/                 @NagaRameshKB
+/scripts/                 @NagaRameshKB
+/policy/                  @NagaRameshKB
+/supply-chain/            @NagaRameshKB
+/contracts/               @NagaRameshKB
+/migrations/              @NagaRameshKB

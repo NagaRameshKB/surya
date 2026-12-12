@@ -1,0 +1,8 @@
+{
+  "_comment": "Curated SPDX for components whose SBOM entry has no license metadata. Key = purl without version. Every entry needs CODEOWNERS review and a source URL.",
+  "overrides": {
+    "pkg:github/actions/checkout": {"license": "MIT", "source": "https://github.com/actions/checkout/blob/main/LICENSE"},
+    "pkg:github/actions/setup-go": {"license": "MIT", "source": "https://github.com/actions/setup-go/blob/main/LICENSE"},
+    "pkg:github/actions/upload-artifact": {"license": "MIT", "source": "https://github.com/actions/upload-artifact/blob/main/LICENSE"}
+  }
+}
