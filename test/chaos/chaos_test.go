@@ -122,8 +122,10 @@ func TestIdPOutageNoNewSessions(t *testing.T) {
 	}
 	// A token signed by any other key, claiming this issuer, is refused (no JWKS to trust).
 	other := testoidc.New(t)
-	forged := "Bearer " + other.Token(t, aud, map[string]any{"iss": tg.is.URL, "sub": "mallory",
-		"surya_tenant": tg.tid, "surya_env": tg.env, "surya_env_kind": "dev", "surya_roles": []string{"platform_admin"}})
+	forged := "Bearer " + other.Token(t, aud, map[string]any{
+		"iss": tg.is.URL, "sub": "mallory",
+		"surya_tenant": tg.tid, "surya_env": tg.env, "surya_env_kind": "dev", "surya_roles": []string{"platform_admin"},
+	})
 	if r := tg.send("GET", "/v1/runs", forged, "", nil); r.status != 401 {
 		t.Fatalf("forged token with the IdP down: %d %s", r.status, r.body)
 	}
