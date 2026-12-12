@@ -1,6 +1,6 @@
 # M3 Tier-A CoVe report: MCP/A2A gateways, signed registries, HITL, orchestrator, sandbox spec
 
-Status: PROPOSED, awaiting approval. Design: `docs/milestones/M3-design.md` (build notes in §8).
+Status: APPROVED 2026-12-12 (Ram, "Approve M3 as recommended"). Design: `docs/milestones/M3-design.md` (build notes in §8).
 Every answer below comes from a command run on branch `m3/mcp-a2a-registries-orchestrator` on
 2026-12-13, against a real PostgreSQL 16 + pgvector cluster (`scripts/pg-test.sh`), the
 in-process OIDC issuer, the embedded OPA policy and the Temporal Go SDK test environment.

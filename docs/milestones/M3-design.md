@@ -1,6 +1,6 @@
 # M3 design: MCP and A2A gateways, signed registries, HITL, orchestrator, sandbox spec
 
-Status: PROPOSED (awaiting approval at the M3 gate). Build notes: §8. Verification: `M3-cove-report.md`
+Status: APPROVED 2026-12-12 (Ram, "Approve M3 as recommended"). Build notes: §8. Verification: `M3-cove-report.md`
 Depends on: M1 (tenancy, authn, authz, audit, secrets) and M2 (llmgw), approved 2026-12-12.
 Protocol baselines: MCP `2026-07-28` and A2A `v1.0` (M0-design §0). The MCP changelog was re-checked 2026-12-13.
 
