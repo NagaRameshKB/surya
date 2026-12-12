@@ -1,0 +1,67 @@
+package surya.supplychain.license_test
+
+import rego.v1
+
+import data.surya.supplychain.license
+
+comp(l) := {"components": [{"name": "x", "version": "1", "license": l, "scope": "go"}]}
+
+test_each_allowlisted_license_passes if {
+	every l in data.surya.license.allowlist {
+		license.allow with input as comp(l)
+	}
+}
+
+test_case_insensitive if license.allow with input as comp("apache-2.0")
+
+test_or_elects_permissive_alternative if license.allow with input as comp("GPL-2.0-only OR BSD-2-Clause")
+
+test_wrapped_or_passes if license.allow with input as comp("(MIT OR Apache-2.0)")
+
+test_and_of_permissive_passes if license.allow with input as comp("MIT AND BSD-3-Clause")
+
+test_lowercase_operators if license.allow with input as comp("mit and isc")
+
+forbidden := [
+	"GPL-3.0-only", "GPL-2.0-or-later", "LGPL-2.1-only", "AGPL-3.0-only",
+	"SSPL-1.0", "BUSL-1.1", "MPL-2.0", "Elastic-2.0", "RSALv2", "EPL-2.0",
+	"LicenseRef-Proprietary", "NOASSERTION", "", "Apache-2.0+",
+]
+
+test_each_forbidden_license_denied if {
+	every l in forbidden {
+		not license.allow with input as comp(l)
+	}
+}
+
+test_and_with_copyleft_denied if not license.allow with input as comp("MIT AND GPL-3.0-only")
+
+test_or_of_forbidden_denied if not license.allow with input as comp("AGPL-3.0-only OR SSPL-1.0")
+
+test_with_exception_denied if not license.allow with input as comp("Apache-2.0 WITH LLVM-exception")
+
+test_nested_parentheses_denied if not license.allow with input as comp("(MIT OR (Apache-2.0 AND GPL-3.0-only))")
+
+test_missing_license_field_denied if {
+	not license.allow with input as {"components": [{"name": "nolicense"}]}
+}
+
+test_deny_message_names_component if {
+	redis := {"name": "redis", "version": "8.0", "license": "AGPL-3.0-only", "scope": "service"}
+	msgs := license.deny with input as {"components": [redis]}
+	msgs == {`redis@8.0 [service]: license "AGPL-3.0-only" is not on the permissive allowlist`}
+}
+
+test_listed_exception_passes if {
+	license.allow with input as comp("Apache-2.0 WITH LLVM-exception")
+		with data.surya.license.exceptions as ["Apache-2.0 WITH LLVM-exception"]
+}
+
+test_empty_inventory_allows if license.allow with input as {"components": []}
+
+test_one_bad_component_fails_whole_inventory if {
+	not license.allow with input as {"components": [
+		{"name": "a", "license": "MIT"},
+		{"name": "b", "license": "GPL-3.0-only"},
+	]}
+}

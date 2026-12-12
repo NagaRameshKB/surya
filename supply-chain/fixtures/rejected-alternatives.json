@@ -1,0 +1,118 @@
+{
+ "components": [
+  {
+   "name": "redis",
+   "version": "proposed",
+   "license": "RSALv2 OR SSPL-1.0 OR AGPL-3.0-only",
+   "scope": "cache"
+  },
+  {
+   "name": "minio",
+   "version": "proposed",
+   "license": "AGPL-3.0-only",
+   "scope": "storage"
+  },
+  {
+   "name": "garage",
+   "version": "proposed",
+   "license": "AGPL-3.0-only",
+   "scope": "storage"
+  },
+  {
+   "name": "grafana",
+   "version": "proposed",
+   "license": "AGPL-3.0-only",
+   "scope": "observability"
+  },
+  {
+   "name": "loki",
+   "version": "proposed",
+   "license": "AGPL-3.0-only",
+   "scope": "observability"
+  },
+  {
+   "name": "tempo",
+   "version": "proposed",
+   "license": "AGPL-3.0-only",
+   "scope": "observability"
+  },
+  {
+   "name": "mimir",
+   "version": "proposed",
+   "license": "AGPL-3.0-only",
+   "scope": "observability"
+  },
+  {
+   "name": "elasticsearch",
+   "version": "proposed",
+   "license": "Elastic-2.0 OR SSPL-1.0 OR AGPL-3.0-only",
+   "scope": "observability"
+  },
+  {
+   "name": "hashicorp-vault",
+   "version": "proposed",
+   "license": "BUSL-1.1",
+   "scope": "secrets"
+  },
+  {
+   "name": "openbao",
+   "version": "proposed",
+   "license": "MPL-2.0",
+   "scope": "secrets"
+  },
+  {
+   "name": "restate",
+   "version": "proposed",
+   "license": "BUSL-1.1",
+   "scope": "workflow"
+  },
+  {
+   "name": "zitadel-v3",
+   "version": "proposed",
+   "license": "AGPL-3.0-only",
+   "scope": "identity"
+  },
+  {
+   "name": "k6",
+   "version": "proposed",
+   "license": "AGPL-3.0-only",
+   "scope": "tooling"
+  },
+  {
+   "name": "golangci-lint",
+   "version": "proposed",
+   "license": "GPL-3.0-only",
+   "scope": "tooling"
+  },
+  {
+   "name": "shellcheck",
+   "version": "proposed",
+   "license": "GPL-3.0-only",
+   "scope": "tooling"
+  },
+  {
+   "name": "hadolint",
+   "version": "proposed",
+   "license": "GPL-3.0-only",
+   "scope": "tooling"
+  },
+  {
+   "name": "semgrep-ce",
+   "version": "proposed",
+   "license": "LGPL-2.1-only",
+   "scope": "tooling"
+  },
+  {
+   "name": "llama-3-weights",
+   "version": "proposed",
+   "license": "LicenseRef-Llama3-Community",
+   "scope": "model-weights"
+  },
+  {
+   "name": "mozilla-ca-bundle",
+   "version": "proposed",
+   "license": "MPL-2.0",
+   "scope": "container-base"
+  }
+ ]
+}

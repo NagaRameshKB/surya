@@ -1,0 +1,4 @@
+title = "surya gitleaks config"
+
+[extend]
+useDefault = true

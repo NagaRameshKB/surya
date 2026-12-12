@@ -1,0 +1,8 @@
+.bin/
+build/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+node_modules/
