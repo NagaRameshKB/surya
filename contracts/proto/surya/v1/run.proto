@@ -2,6 +2,10 @@ syntax = "proto3";
 
 package surya.v1;
 
+import "google/protobuf/timestamp.proto";
+import "surya/v1/common.proto";
+import "surya/v1/trace_event.proto";
+
 option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
 
 // PlanStep is one tool invocation proposed by the planner. It is untrusted model output:
@@ -42,4 +46,29 @@ message AgentRunResult {
   repeated string tool_calls = 5;
   double sentinel_score = 6;
   repeated string proposed_calls = 7; // dry runs: gated calls the run would have made
+}
+
+// RunSummary is the console's read model of one agent run (M6), kept in surya.agent_runs.
+message RunSummary {
+  string run_id = 1;
+  Scope scope = 2;
+  string agent = 3;
+  string requested_by = 4;
+  string state = 5; // A2A v1.0 TaskState name
+  string step = 6; // current step, e.g. "before demo-ops/restart_service"
+  repeated string plan = 7; // planned tools in order
+  repeated string proposed_calls = 8;
+  double sentinel_score = 9;
+  string detail = 10;
+  google.protobuf.Timestamp started_at = 11;
+  google.protobuf.Timestamp updated_at = 12;
+  google.protobuf.Timestamp finished_at = 13;
+}
+
+// RunEvent is one message on a run's live stream (server-sent events).
+message RunEvent {
+  string run_id = 1;
+  string kind = 2; // "state", "trace" or "halt"
+  RunSummary summary = 3;
+  TraceEvent trace = 4;
 }

@@ -56,6 +56,15 @@ type Config struct {
 		Endpoint         string `json:"endpoint"`
 		SubjectTokenFile string `json:"subject_token_file"`
 	} `json:"token_exchange"`
+	OTel *struct {
+		Endpoint string `json:"endpoint"`
+		Service  string `json:"service"`
+		Queue    int    `json:"queue"`
+	} `json:"otel"`
+	Console *struct {
+		ClientID          string `json:"client_id"`
+		MaxStreamsPerUser int    `json:"max_streams_per_user"`
+	} `json:"console"`
 	Release *struct {
 		KeyID         string `json:"key_id"`
 		SigningKeyEnv string `json:"signing_key_env"`

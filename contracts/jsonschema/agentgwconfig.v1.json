@@ -102,6 +102,27 @@
         "reap_interval_seconds": {"type": "integer", "minimum": 5, "maximum": 3600}
       }
     },
+    "otel": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "M6 decision traces: optional OTLP/HTTP (JSON) export of redacted GenAI spans. Traces are always stored in PostgreSQL; leave this out in air-gapped installs without a collector.",
+      "required": ["endpoint"],
+      "properties": {
+        "endpoint": {"type": "string", "pattern": "^https?://[^/?#@]+(/[^?#@]*)?$"},
+        "service": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+        "queue": {"type": "integer", "minimum": 1, "maximum": 100000}
+      }
+    },
+    "console": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "M6 web console served by surya-agentgw. The browser signs in with OIDC authorization code + PKCE as client_id (a public client).",
+      "required": ["client_id"],
+      "properties": {
+        "client_id": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$"},
+        "max_streams_per_user": {"type": "integer", "minimum": 1, "maximum": 32}
+      }
+    },
     "token_exchange": {
       "type": "object",
       "additionalProperties": false,

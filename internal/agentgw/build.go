@@ -26,6 +26,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/release/eval"
 	"github.com/NagaRameshKB/surya/internal/secrets"
 	"github.com/NagaRameshKB/surya/internal/sentinel"
+	"github.com/NagaRameshKB/surya/internal/telemetry"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -55,6 +56,8 @@ type Built struct {
 	A2A     *a2agw.Server
 	Halts   *killswitch.Controller
 	Release *release.Service // nil unless configured (M5)
+	Traces  *telemetry.Recorder
+	OTLP    *telemetry.OTLP // nil unless otel is configured (M6)
 }
 
 // Build wires the services. A2A needs temporal (enforced by the schema and here).
@@ -75,6 +78,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	}
 	rec := audit.Recorder{DB: d.DB}
 	b := &Built{HITL: &hitl.Store{DB: d.DB, Authz: az, TTL: time.Duration(cfg.HITLTTLSeconds) * time.Second}}
+	b.Traces, b.OTLP = buildTraces(ctx, cfg, d)
 	backends := map[string]string{}
 	for _, s := range cfg.MCPServers {
 		backends[s.Name] = s.Credential
@@ -118,7 +122,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 			}
 			a := &orchestrator.Activities{
 				LLM: d.LLM, Tools: mcpgw.LocalClient{GW: b.MCP}, Audit: rec, DB: d.DB,
-				Prompts: d.Prompts, Risk: reg, Halts: b.Halts,
+				Prompts: d.Prompts, Risk: reg, Halts: b.Halts, Traces: b.Traces,
 			}
 			if s := cfg.Sentinel; s != nil {
 				a.Sentinel = sentinel.Sentinel{FlagAt: s.FlagAt, QuarantineAt: s.QuarantineAt}

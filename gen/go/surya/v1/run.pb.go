@@ -9,6 +9,7 @@ package suryav1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -354,11 +355,221 @@ func (x *AgentRunResult) GetProposedCalls() []string {
 	return nil
 }
 
+// RunSummary is the console's read model of one agent run (M6), kept in surya.agent_runs.
+type RunSummary struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Scope         *Scope                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
+	Agent         string                 `protobuf:"bytes,3,opt,name=agent,proto3" json:"agent,omitempty"`
+	RequestedBy   string                 `protobuf:"bytes,4,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`
+	State         string                 `protobuf:"bytes,5,opt,name=state,proto3" json:"state,omitempty"` // A2A v1.0 TaskState name
+	Step          string                 `protobuf:"bytes,6,opt,name=step,proto3" json:"step,omitempty"`   // current step, e.g. "before demo-ops/restart_service"
+	Plan          []string               `protobuf:"bytes,7,rep,name=plan,proto3" json:"plan,omitempty"`   // planned tools in order
+	ProposedCalls []string               `protobuf:"bytes,8,rep,name=proposed_calls,json=proposedCalls,proto3" json:"proposed_calls,omitempty"`
+	SentinelScore float64                `protobuf:"fixed64,9,opt,name=sentinel_score,json=sentinelScore,proto3" json:"sentinel_score,omitempty"`
+	Detail        string                 `protobuf:"bytes,10,opt,name=detail,proto3" json:"detail,omitempty"`
+	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	FinishedAt    *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunSummary) Reset() {
+	*x = RunSummary{}
+	mi := &file_surya_v1_run_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunSummary) ProtoMessage() {}
+
+func (x *RunSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_surya_v1_run_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunSummary.ProtoReflect.Descriptor instead.
+func (*RunSummary) Descriptor() ([]byte, []int) {
+	return file_surya_v1_run_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *RunSummary) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *RunSummary) GetScope() *Scope {
+	if x != nil {
+		return x.Scope
+	}
+	return nil
+}
+
+func (x *RunSummary) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *RunSummary) GetRequestedBy() string {
+	if x != nil {
+		return x.RequestedBy
+	}
+	return ""
+}
+
+func (x *RunSummary) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *RunSummary) GetStep() string {
+	if x != nil {
+		return x.Step
+	}
+	return ""
+}
+
+func (x *RunSummary) GetPlan() []string {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+func (x *RunSummary) GetProposedCalls() []string {
+	if x != nil {
+		return x.ProposedCalls
+	}
+	return nil
+}
+
+func (x *RunSummary) GetSentinelScore() float64 {
+	if x != nil {
+		return x.SentinelScore
+	}
+	return 0
+}
+
+func (x *RunSummary) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *RunSummary) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *RunSummary) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *RunSummary) GetFinishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return nil
+}
+
+// RunEvent is one message on a run's live stream (server-sent events).
+type RunEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"` // "state", "trace" or "halt"
+	Summary       *RunSummary            `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
+	Trace         *TraceEvent            `protobuf:"bytes,4,opt,name=trace,proto3" json:"trace,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunEvent) Reset() {
+	*x = RunEvent{}
+	mi := &file_surya_v1_run_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunEvent) ProtoMessage() {}
+
+func (x *RunEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_surya_v1_run_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunEvent.ProtoReflect.Descriptor instead.
+func (*RunEvent) Descriptor() ([]byte, []int) {
+	return file_surya_v1_run_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RunEvent) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *RunEvent) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *RunEvent) GetSummary() *RunSummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+func (x *RunEvent) GetTrace() *TraceEvent {
+	if x != nil {
+		return x.Trace
+	}
+	return nil
+}
+
 var File_surya_v1_run_proto protoreflect.FileDescriptor
 
 const file_surya_v1_run_proto_rawDesc = "" +
 	"\n" +
-	"\x12surya/v1/run.proto\x12\bsurya.v1\"E\n" +
+	"\x12surya/v1/run.proto\x12\bsurya.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15surya/v1/common.proto\x1a\x1asurya/v1/trace_event.proto\"E\n" +
 	"\bPlanStep\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12%\n" +
 	"\x0earguments_json\x18\x02 \x01(\tR\rargumentsJson\"\xe6\x02\n" +
@@ -389,7 +600,31 @@ const file_surya_v1_run_proto_rawDesc = "" +
 	"\n" +
 	"tool_calls\x18\x05 \x03(\tR\ttoolCalls\x12%\n" +
 	"\x0esentinel_score\x18\x06 \x01(\x01R\rsentinelScore\x12%\n" +
-	"\x0eproposed_calls\x18\a \x03(\tR\rproposedCallsB7Z5github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1b\x06proto3"
+	"\x0eproposed_calls\x18\a \x03(\tR\rproposedCalls\"\xda\x03\n" +
+	"\n" +
+	"RunSummary\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12%\n" +
+	"\x05scope\x18\x02 \x01(\v2\x0f.surya.v1.ScopeR\x05scope\x12\x14\n" +
+	"\x05agent\x18\x03 \x01(\tR\x05agent\x12!\n" +
+	"\frequested_by\x18\x04 \x01(\tR\vrequestedBy\x12\x14\n" +
+	"\x05state\x18\x05 \x01(\tR\x05state\x12\x12\n" +
+	"\x04step\x18\x06 \x01(\tR\x04step\x12\x12\n" +
+	"\x04plan\x18\a \x03(\tR\x04plan\x12%\n" +
+	"\x0eproposed_calls\x18\b \x03(\tR\rproposedCalls\x12%\n" +
+	"\x0esentinel_score\x18\t \x01(\x01R\rsentinelScore\x12\x16\n" +
+	"\x06detail\x18\n" +
+	" \x01(\tR\x06detail\x129\n" +
+	"\n" +
+	"started_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12;\n" +
+	"\vfinished_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"finishedAt\"\x91\x01\n" +
+	"\bRunEvent\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12.\n" +
+	"\asummary\x18\x03 \x01(\v2\x14.surya.v1.RunSummaryR\asummary\x12*\n" +
+	"\x05trace\x18\x04 \x01(\v2\x14.surya.v1.TraceEventR\x05traceB7Z5github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1b\x06proto3"
 
 var (
 	file_surya_v1_run_proto_rawDescOnce sync.Once
@@ -403,20 +638,31 @@ func file_surya_v1_run_proto_rawDescGZIP() []byte {
 	return file_surya_v1_run_proto_rawDescData
 }
 
-var file_surya_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_surya_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_surya_v1_run_proto_goTypes = []any{
-	(*PlanStep)(nil),       // 0: surya.v1.PlanStep
-	(*AgentRunInput)(nil),  // 1: surya.v1.AgentRunInput
-	(*DelegationLink)(nil), // 2: surya.v1.DelegationLink
-	(*AgentRunResult)(nil), // 3: surya.v1.AgentRunResult
+	(*PlanStep)(nil),              // 0: surya.v1.PlanStep
+	(*AgentRunInput)(nil),         // 1: surya.v1.AgentRunInput
+	(*DelegationLink)(nil),        // 2: surya.v1.DelegationLink
+	(*AgentRunResult)(nil),        // 3: surya.v1.AgentRunResult
+	(*RunSummary)(nil),            // 4: surya.v1.RunSummary
+	(*RunEvent)(nil),              // 5: surya.v1.RunEvent
+	(*Scope)(nil),                 // 6: surya.v1.Scope
+	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
+	(*TraceEvent)(nil),            // 8: surya.v1.TraceEvent
 }
 var file_surya_v1_run_proto_depIdxs = []int32{
 	2, // 0: surya.v1.AgentRunInput.delegation:type_name -> surya.v1.DelegationLink
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	6, // 1: surya.v1.RunSummary.scope:type_name -> surya.v1.Scope
+	7, // 2: surya.v1.RunSummary.started_at:type_name -> google.protobuf.Timestamp
+	7, // 3: surya.v1.RunSummary.updated_at:type_name -> google.protobuf.Timestamp
+	7, // 4: surya.v1.RunSummary.finished_at:type_name -> google.protobuf.Timestamp
+	4, // 5: surya.v1.RunEvent.summary:type_name -> surya.v1.RunSummary
+	8, // 6: surya.v1.RunEvent.trace:type_name -> surya.v1.TraceEvent
+	7, // [7:7] is the sub-list for method output_type
+	7, // [7:7] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_surya_v1_run_proto_init() }
@@ -424,13 +670,15 @@ func file_surya_v1_run_proto_init() {
 	if File_surya_v1_run_proto != nil {
 		return
 	}
+	file_surya_v1_common_proto_init()
+	file_surya_v1_trace_event_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_surya_v1_run_proto_rawDesc), len(file_surya_v1_run_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

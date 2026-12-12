@@ -23,6 +23,8 @@ message TraceEvent {
   repeated PolicyCheck policy_checks = 11;
   TrustLevel input_trust = 12;
   bool redacted = 13;
+  // M6: which decision this records: plan, guard, tool, answer or state.
+  string decision_kind = 14;
 }
 
 message PolicyCheck {
