@@ -37,13 +37,19 @@ import (
 type temporalBridge struct {
 	env     *testsuite.TestWorkflowEnvironment
 	started []*suryav1.AgentRunInput
+	cancels chan string // run ids the kill-switch enforcer asked Temporal to cancel
 }
 
 func (b *temporalBridge) ExecuteWorkflow(_ context.Context, _ client.StartWorkflowOptions, _ any, args ...any) (client.WorkflowRun, error) {
 	b.started = append(b.started, args[0].(*suryav1.AgentRunInput))
 	return nil, nil
 }
-func (b *temporalBridge) CancelWorkflow(context.Context, string, string) error { return nil }
+
+func (b *temporalBridge) CancelWorkflow(_ context.Context, id, _ string) error {
+	b.cancels <- id // the test environment is single-threaded; the test applies it
+	return nil
+}
+
 func (b *temporalBridge) SignalWorkflow(_ context.Context, _, _, sig string, arg any) error {
 	b.env.SignalWorkflow(sig, arg)
 	return nil
@@ -79,12 +85,23 @@ func (s *scriptedLLM) Invoke(_ context.Context, c llmgw.Call, _ func(llmgw.Chunk
 	return llmgw.Result{Response: llmgw.Response{Content: out}, PromptSHA256: pinnedSHA}, nil
 }
 
-// TestAgentSlice: A2A peer -> task -> AgentRun -> MCP gateway (registry, policy, audit) ->
-// HITL pause -> reviewer approves over HTTP -> signal -> approved write -> verified answer.
-func TestAgentSlice(t *testing.T) {
+// agentSlice is a running agent gateway over a Temporal test environment and a scripted LLM.
+type agentSlice struct {
+	db      *testpg.DB
+	tid     string
+	envs    map[string]string
+	env     *testsuite.TestWorkflowEnvironment
+	bridge  *temporalBridge
+	upCalls func() []string
+	call    func(method, path, sub, body string, roles ...string) (int, map[string]any)
+}
+
+func newAgentSlice(t *testing.T) *agentSlice {
+	t.Helper()
 	ctx := context.Background()
 	db := testpg.New(t)
 	tid, envs := db.Seed(t, "acme", map[string]string{"dev": "dev"})
+	var mu sync.Mutex
 	var upCalls []string
 	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -99,10 +116,12 @@ func TestAgentSlice(t *testing.T) {
 			fmt.Fprint(w, `{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","tools":[],"ttlMs":0,"cacheScope":"public"}}`)
 			return
 		}
+		mu.Lock()
 		upCalls = append(upCalls, req.Params.Name+string(req.Params.Args))
+		mu.Unlock()
 		fmt.Fprint(w, `{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","content":[{"type":"text","text":"cpu=93%"}]}}`)
 	}))
-	defer up.Close()
+	t.Cleanup(up.Close)
 	keys, priv := regtest.Keys(t)
 	pubB64 := base64.StdEncoding.EncodeToString(keys[regtest.KeyID])
 	pubCtx := regtest.Ctx(tid, envs["dev"], "dev", "publisher", "tenant_admin")
@@ -125,7 +144,7 @@ func TestAgentSlice(t *testing.T) {
 	}
 	var s testsuite.WorkflowTestSuite
 	env := s.NewTestWorkflowEnvironment()
-	bridge := &temporalBridge{env: env}
+	bridge := &temporalBridge{env: env, cancels: make(chan string, 8)}
 	d := agentgw.Deps{
 		DB: db.App, Authn: v.Middleware, Upstream: up.Client(), LLM: &scriptedLLM{},
 		Getenv: getenv, Runs: &orchestrator.Runs{C: bridge}, Plane: rig.Plane, Prompts: pinnedPrompts{},
@@ -137,7 +156,7 @@ func TestAgentSlice(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(b.Handler)
-	defer srv.Close()
+	t.Cleanup(srv.Close)
 	call := func(method, path, sub, body string, roles ...string) (int, map[string]any) {
 		tok := is.Token(t, "surya-agentgw", map[string]any{
 			"sub": sub, "surya_tenant": tid, "surya_env": envs["dev"],
@@ -156,6 +175,18 @@ func TestAgentSlice(t *testing.T) {
 		return resp.StatusCode, out
 	}
 
+	return &agentSlice{
+		db: db, tid: tid, envs: envs, env: env, bridge: bridge, call: call,
+		upCalls: func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), upCalls...) },
+	}
+}
+
+// TestAgentSlice: A2A peer -> task -> AgentRun -> MCP gateway (registry, policy, audit) ->
+// HITL pause -> reviewer approves over HTTP -> signal -> approved write -> verified answer.
+func TestAgentSlice(t *testing.T) {
+	ctx := context.Background()
+	as := newAgentSlice(t)
+	db, tid, env, bridge, call := as.db, as.tid, as.env, as.bridge, as.call
 	code, out := call("POST", "/message:send", "peer-1",
 		`{"message":{"messageId":"m1","role":"ROLE_USER","parts":[{"text":"checkout is slow; fix it"}]}}`, "operator")
 	if code != 200 || len(bridge.started) != 1 {
@@ -182,8 +213,8 @@ func TestAgentSlice(t *testing.T) {
 		res.SentinelScore < 0.5 || res.SentinelScore >= 0.8 {
 		t.Fatalf("run %+v %v", &res, err)
 	}
-	if strings.Join(upCalls, "|") != `read_metrics{"service":"checkout"}|restart_service{"service":"checkout"}` {
-		t.Fatalf("upstream calls %v", upCalls)
+	if strings.Join(as.upCalls(), "|") != `read_metrics{"service":"checkout"}|restart_service{"service":"checkout"}` {
+		t.Fatalf("upstream calls %v", as.upCalls())
 	}
 	code, got := call("GET", "/tasks/"+taskID, "peer-1", "", "operator")
 	if code != 200 || got["status"].(map[string]any)["state"] != "TASK_STATE_COMPLETED" || got["artifacts"] == nil {

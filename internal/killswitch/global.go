@@ -25,7 +25,7 @@ func uuidOK(s string) bool { return uuidRE.MatchString(s) }
 // LiftRequest is the first half of a dual-control lift.
 type LiftRequest struct {
 	ID          string `json:"id"`
-	RequestedBy string `json:"requested_by"`
+	RequestedBy string `json:"requested_by"` // subject only; the issuer stays internal
 	Reason      string `json:"reason"`
 }
 
@@ -94,7 +94,7 @@ func (c *Controller) RequestLift(ctx context.Context, reason string) (LiftReques
 	if err := c.authorize(ctx, "killswitch.lift_global", p, ""); err != nil {
 		return LiftRequest{}, err
 	}
-	lr := LiftRequest{ID: newID(), RequestedBy: p.Actor(), Reason: reason}
+	lr := LiftRequest{ID: newID(), RequestedBy: p.Subject, Reason: reason}
 	if err := c.cfg.Audit.Record(ctx, audit.Event{Type: "killswitch.lift.request", Payload: map[string]any{
 		"lift_id": lr.ID, "reason": reason,
 	}}); err != nil {
