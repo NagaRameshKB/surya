@@ -1,0 +1,141 @@
+import { getToken } from "./auth.ts";
+
+export type Run = {
+  id: string;
+  agent: string;
+  requested_by: string;
+  state: string;
+  step: string;
+  plan: string[];
+  proposed: string[];
+  sentinel_score: number;
+  detail: string;
+  started_at: string;
+  updated_at: string;
+  finished_at?: string;
+};
+
+export type Check = { name: string; passed: boolean; detail?: string };
+
+export type Trace = {
+  seq: number;
+  trace_id: string;
+  span_id: string;
+  kind: "plan" | "guard" | "tool" | "answer" | "state";
+  reasoning_summary: string;
+  considered_options: string[];
+  selected_action: string;
+  confidence: number;
+  policy_checks: Check[];
+  input_trust: string;
+  occurred_at: string;
+};
+
+export type Metrics = {
+  window_seconds: number;
+  runs_by_state: Record<string, number>;
+  success_rate: number | null;
+  active_runs: number;
+  avg_sentinel_score: number;
+  llm_calls: number;
+  cache_hits: number;
+  cache_hit_rate: number | null;
+  cost_micro_usd: number;
+  budget_limit_micro_usd: number | null;
+  budget_spent_micro_usd: number;
+  pending_approvals: number;
+  halt_events: number;
+};
+
+export type Approval = {
+  id: string;
+  server: string;
+  tool: string;
+  args_sha256: string;
+  requested_by: string;
+  run_id?: string;
+  status: string;
+  decided_by?: string;
+  reason?: string;
+  created_at: string;
+  expires_at: string;
+  args: Record<string, unknown>;
+};
+
+export type Tool = {
+  name: string;
+  server: string;
+  access_mode: "read" | "write";
+  destructive: boolean;
+  requires_hitl: boolean;
+  status: string;
+  key_id: string;
+  digest: string;
+};
+
+export type Agent = { agent: string; commit_sha: string; bundle_digest: string; prompt_sha256: string; deployed_at: string };
+
+export type Environment = {
+  id: string;
+  name: string;
+  environment_kind: string;
+  requires_approval_for_write: boolean;
+  policy_profile: string;
+  secret_backend: string;
+  mcp_endpoints: string[];
+  monthly_limit_micro_usd: number;
+  per_run_limit_micro_usd: number;
+  promote_from?: string;
+  eval_required: boolean;
+  approvals_required: number;
+};
+
+export type Release = { id: string; environment_id: string; digest: string; commit_sha: string; action: string; released_at: string; actor?: string };
+
+export type Promotion = {
+  id: string;
+  environment_id: string;
+  source_environment_id: string;
+  digest: string;
+  requested_by: string;
+  status: string;
+  approvals: number;
+  approvals_required: number;
+  expires_at: string;
+};
+
+export class APIError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const headers: Record<string, string> = { Authorization: "Bearer " + getToken() };
+  let body: string | undefined;
+  if (init.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(init.body);
+  }
+  const res = await fetch(path, { method: init.method ?? "GET", headers, body });
+  const text = await res.text();
+  let data: unknown = undefined;
+  try {
+    data = text ? JSON.parse(text) : undefined;
+  } catch {
+    data = undefined;
+  }
+  if (!res.ok && res.status !== 422) {
+    const msg = (data as { error?: { message?: string } } | undefined)?.error?.message ?? res.statusText;
+    throw new APIError(res.status, msg);
+  }
+  return data as T;
+}
+
+export const usd = (micro: number | null | undefined): string =>
+  micro === null || micro === undefined ? "—" : "$" + (micro / 1e6).toFixed(micro < 10000 ? 4 : 2);
+
+export const pct = (r: number | null | undefined): string => (r === null || r === undefined ? "—" : (r * 100).toFixed(1) + "%");

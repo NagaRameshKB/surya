@@ -16,8 +16,9 @@ import (
 
 // Issuer is a discovery + JWKS server with one RS256 signing key.
 type Issuer struct {
-	URL string
-	key *rsa.PrivateKey
+	URL  string
+	key  *rsa.PrivateKey
+	flow *codeFlow // nil until EnableCodeFlow
 }
 
 // New starts an issuer that stops when the test ends.
@@ -32,14 +33,21 @@ func New(t testing.TB) *Issuer {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	is.URL = srv.URL
-	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"issuer": is.URL, "jwks_uri": is.URL + "/jwks"})
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", r.Header.Get("Origin")) // browser (SPA) discovery
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"issuer": is.URL, "jwks_uri": is.URL + "/jwks",
+			"authorization_endpoint": is.URL + "/authorize", "token_endpoint": is.URL + "/token",
+			"code_challenge_methods_supported": []string{"S256"},
+		})
 	})
 	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{
 			{Key: &key.PublicKey, KeyID: "k1", Algorithm: "RS256", Use: "sig"},
 		}})
 	})
+	mux.HandleFunc("/authorize", is.authorize)
+	mux.HandleFunc("/token", is.token)
 	return is
 }
 

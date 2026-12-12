@@ -19,7 +19,8 @@ TRIVY_FLAGS := --skip-version-check --disable-telemetry
 PG := scripts/pg-test.sh
 
 .PHONY: help tools fmt gen check-gen lint check-limits test-unit test-int test-policy test-rls test-tooling \
-        sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean
+        sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean \
+        web-deps web-build check-web test-web
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -43,7 +44,7 @@ lint: tools check-limits check-gen ## gofumpt, vet, staticcheck, buf lint/breaki
 	@test -z "$$(gofumpt -l $(GO_SRC))" || { gofumpt -l $(GO_SRC); echo "run make fmt"; exit 1; }
 	go vet $(GO_PKGS)
 	staticcheck $(GO_PKGS)
-	go vet -tags=rls,integration,dast,bench ./test/...
+	go vet -tags=rls,integration,dast,bench,web ./test/...
 	buf lint
 	@scripts/buf-breaking.sh
 	opa fmt --fail -l policy/rego
@@ -97,7 +98,7 @@ bench-killswitch: ## Kill-switch SLA: 20 processes, 3,000 bound contexts, teleme
 sbom: tools ## CycloneDX + SPDX SBOMs into build/sbom/
 	@mkdir -p $(BUILD)/sbom
 	SYFT_CHECK_FOR_APP_UPDATE=false SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES=true syft scan dir:. -q \
-	  --exclude './.bin/**' --exclude './build/**' \
+	  --exclude './.bin/**' --exclude './build/**' --exclude './web/node_modules/**' \
 	  -o cyclonedx-json=$(BUILD)/sbom/repo.cdx.json -o spdx-json=$(BUILD)/sbom/repo.spdx.json
 	cyclonedx-gomod mod -licenses -json -output $(BUILD)/sbom/go-mod.cdx.json .
 	@echo "sbom: $$(jq '.components | length' $(BUILD)/sbom/repo.cdx.json) components -> $(BUILD)/sbom/"
@@ -105,7 +106,21 @@ sbom: tools ## CycloneDX + SPDX SBOMs into build/sbom/
 sec-license: tools sbom ## Permissive license gate (deny-by-default, OPA)
 	@scripts/license-audit.sh
 
-verify-all: lint test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast bench-killswitch ## Everything CI runs
+web-deps: ## Install the console's locked npm dependencies (web/package-lock.json)
+	cd web && npm ci --no-audit --no-fund --ignore-scripts
+
+web-build: web-deps ## Typecheck and build the console into web/dist (embedded by surya-agentgw)
+	cd web && npm run -s build
+
+check-web: web-build ## Fail if the committed web/dist does not match a fresh build of web/src
+	@if [ -n "$$(git status --porcelain -- web/dist)" ]; then git status --short -- web/dist; \
+	  echo "FAIL web/dist is stale: commit the output of make web-build"; exit 1; fi; echo "ok   web/dist matches web/src"
+
+test-web: web-deps ## Console logic tests (node:test) + browser e2e in Chromium against a real agentgw
+	cd web && npm test && npm run -s typecheck
+	@scripts/suite.sh test-web M6 test/web $(PG) go test -tags=web -count=1 ./test/web/...
+
+verify-all: lint check-web test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast bench-killswitch ## Everything CI runs
 	@echo "verify-all: PASS"
 
 clean: ## Remove build outputs

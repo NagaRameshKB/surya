@@ -1,0 +1,128 @@
+// OIDC authorization code flow with PKCE for a public client (no client secret).
+// The access token lives only in this module's memory: never in localStorage, cookies or the
+// URL. The PKCE verifier and state survive the redirect in sessionStorage and are removed on use.
+
+export type Claims = {
+  sub?: string;
+  exp?: number;
+  surya_tenant?: string;
+  surya_env?: string;
+  surya_env_kind?: string;
+  surya_roles?: string[];
+  acr?: string;
+};
+
+type Discovery = { issuer: string; authorization_endpoint: string; token_endpoint: string };
+type Config = { issuer: string; client_id: string };
+
+let token = "";
+let claims: Claims = {};
+
+const PENDING = "surya.console.pkce";
+
+export function b64url(bytes: Uint8Array): string {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function randomString(n = 32): string {
+  const b = new Uint8Array(n);
+  crypto.getRandomValues(b);
+  return b64url(b);
+}
+
+export async function challenge(verifier: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return b64url(new Uint8Array(d));
+}
+
+// decodeClaims reads a JWT payload for display only; the server verifies every token.
+export function decodeClaims(jwt: string): Claims {
+  const part = jwt.split(".")[1];
+  if (!part) return {};
+  try {
+    const pad = part.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((part.length + 3) % 4);
+    return JSON.parse(atob(pad)) as Claims;
+  } catch {
+    return {};
+  }
+}
+
+async function config(): Promise<{ cfg: Config; disc: Discovery }> {
+  const cfg = (await (await fetch("/console/config.json")).json()) as Config;
+  const res = await fetch(cfg.issuer.replace(/\/$/, "") + "/.well-known/openid-configuration");
+  const disc = (await res.json()) as Discovery;
+  if (disc.issuer !== cfg.issuer) throw new Error("issuer mismatch in discovery");
+  return { cfg, disc };
+}
+
+export function redirectURI(): string {
+  return location.origin + "/console/callback";
+}
+
+export async function login(): Promise<void> {
+  const { cfg, disc } = await config();
+  const verifier = randomString(48);
+  const state = randomString(16);
+  sessionStorage.setItem(PENDING, JSON.stringify({ verifier, state, back: location.pathname }));
+  const q = new URLSearchParams({
+    response_type: "code",
+    client_id: cfg.client_id,
+    redirect_uri: redirectURI(),
+    scope: "openid",
+    state,
+    code_challenge: await challenge(verifier),
+    code_challenge_method: "S256",
+  });
+  location.assign(disc.authorization_endpoint + "?" + q.toString());
+}
+
+// completeLogin finishes the redirect; it returns the path to go back to.
+export async function completeLogin(params: URLSearchParams): Promise<string> {
+  const raw = sessionStorage.getItem(PENDING);
+  sessionStorage.removeItem(PENDING);
+  if (!raw) throw new Error("no sign-in in progress");
+  const pending = JSON.parse(raw) as { verifier: string; state: string; back: string };
+  const { cfg, disc } = await config();
+  if (params.get("state") !== pending.state) throw new Error("state mismatch");
+  const iss = params.get("iss"); // RFC 9207 mix-up defence
+  if (iss !== null && iss !== cfg.issuer) throw new Error("issuer mismatch in response");
+  const code = params.get("code");
+  if (!code) throw new Error(params.get("error") ?? "no authorization code");
+  const res = await fetch(disc.token_endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: redirectURI(),
+      client_id: cfg.client_id,
+      code_verifier: pending.verifier,
+    }),
+  });
+  if (!res.ok) throw new Error("token exchange failed");
+  const body = (await res.json()) as { access_token?: string };
+  if (!body.access_token) throw new Error("no access token");
+  setToken(body.access_token);
+  return pending.back.startsWith("/console/") && pending.back !== "/console/callback" ? pending.back : "/console/";
+}
+
+export function setToken(t: string): void {
+  token = t;
+  claims = decodeClaims(t);
+}
+
+export function getToken(): string {
+  if (token && claims.exp && claims.exp * 1000 < Date.now()) token = "";
+  return token;
+}
+
+export function getClaims(): Claims {
+  return claims;
+}
+
+export function logout(): void {
+  token = "";
+  claims = {};
+}

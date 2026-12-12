@@ -19,34 +19,16 @@
    "scope": "frontend"
   },
   {
-   "name": "vite",
+   "name": "react-dom",
    "version": "proposed",
    "license": "MIT",
    "scope": "frontend"
   },
   {
-   "name": "@xyflow/react",
+   "name": "esbuild",
    "version": "proposed",
    "license": "MIT",
-   "scope": "frontend"
-  },
-  {
-   "name": "@tanstack/react-query",
-   "version": "proposed",
-   "license": "MIT",
-   "scope": "frontend"
-  },
-  {
-   "name": "tailwindcss",
-   "version": "proposed",
-   "license": "MIT",
-   "scope": "frontend"
-  },
-  {
-   "name": "monaco-editor",
-   "version": "proposed",
-   "license": "MIT",
-   "scope": "frontend"
+   "scope": "tooling"
   },
   {
    "name": "protobuf",
@@ -409,15 +391,9 @@
    "scope": "tooling"
   },
   {
-   "name": "playwright",
+   "name": "playwright-core",
    "version": "proposed",
    "license": "Apache-2.0",
-   "scope": "tooling"
-  },
-  {
-   "name": "vitest",
-   "version": "proposed",
-   "license": "MIT",
    "scope": "tooling"
   },
   {
