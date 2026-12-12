@@ -1,0 +1,35 @@
+# surya-agentgw example configuration (validated by contracts/jsonschema/agentgwconfig.v1.json).
+apiVersion: surya.dev/v1
+kind: AgentGatewayConfig
+listen: ":8444"
+tls: {cert_file: /etc/surya/tls/tls.crt, key_file: /etc/surya/tls/tls.key}
+oidc:
+  issuer: https://idp.example.internal/realms/surya
+  audience: surya-agentgw
+database_dsn_env: SURYA_DB_DSN
+# Trusted tool-manifest publishers (key id -> base64 Ed25519 public key).
+tool_keys:
+  "release:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+mcp_servers:
+  - {name: demo-ops, credential: none}
+call_timeout_seconds: 30
+hitl_ttl_seconds: 86400
+temporal:
+  host_port: temporal-frontend:7233
+  namespace: surya
+  llm_gateway_config: /etc/surya/gateway.yaml
+  hitl_timeout_seconds: 86400
+a2a:
+  agent: triage
+  allowed_tools: [demo-ops/read_metrics, demo-ops/restart_service]
+  card_kid: "surya:card:2026-12"
+  card_key_env: SURYA_A2A_CARD_KEY
+  card:
+    name: SURYA triage agent
+    description: Reads service metrics and proposes restarts under human approval.
+    version: 1.0.0
+    url: https://agents.example.internal/a2a
+    organization: Example Corp
+    org_url: https://example.com
+    skills:
+      - {id: triage, name: Service triage, description: Diagnose an unhealthy service, tags: [ops]}

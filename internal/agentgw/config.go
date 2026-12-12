@@ -1,0 +1,93 @@
+// Package agentgw assembles cmd/surya-agentgw from its configuration: the MCP gateway,
+// the HITL approvals API, the A2A server and the orchestrator worker. (M3)
+package agentgw
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/NagaRameshKB/surya/contracts"
+)
+
+// Config is the decoded agentgwconfig.v1 document.
+type Config struct {
+	Listen string `json:"listen"`
+	TLS    *struct {
+		CertFile string `json:"cert_file"`
+		KeyFile  string `json:"key_file"`
+	} `json:"tls"`
+	OIDC struct {
+		Issuer         string   `json:"issuer"`
+		Audience       string   `json:"audience"`
+		AllowedClients []string `json:"allowed_clients"`
+	} `json:"oidc"`
+	DatabaseDSNEnv string            `json:"database_dsn_env"`
+	ToolKeys       map[string]string `json:"tool_keys"`
+	MCPServers     []struct {
+		Name       string `json:"name"`
+		Credential string `json:"credential"`
+	} `json:"mcp_servers"`
+	CallTimeoutSeconds int `json:"call_timeout_seconds"`
+	HITLTTLSeconds     int `json:"hitl_ttl_seconds"`
+	Temporal           *struct {
+		HostPort           string `json:"host_port"`
+		Namespace          string `json:"namespace"`
+		LLMGatewayConfig   string `json:"llm_gateway_config"`
+		HITLTimeoutSeconds int    `json:"hitl_timeout_seconds"`
+	} `json:"temporal"`
+	A2A *struct {
+		Agent        string   `json:"agent"`
+		AllowedTools []string `json:"allowed_tools"`
+		CardKID      string   `json:"card_kid"`
+		CardKeyEnv   string   `json:"card_key_env"`
+		Card         struct {
+			Name         string `json:"name"`
+			Description  string `json:"description"`
+			Version      string `json:"version"`
+			URL          string `json:"url"`
+			Organization string `json:"organization"`
+			OrgURL       string `json:"org_url"`
+			Skills       []struct {
+				ID          string   `json:"id"`
+				Name        string   `json:"name"`
+				Description string   `json:"description"`
+				Tags        []string `json:"tags"`
+			} `json:"skills"`
+		} `json:"card"`
+	} `json:"a2a"`
+}
+
+// Load reads and validates a YAML configuration file.
+func Load(path string) (Config, error) {
+	raw, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return Config{}, err
+	}
+	return Parse(raw)
+}
+
+// Parse validates YAML against the schema and decodes it.
+func Parse(raw []byte) (Config, error) {
+	doc, err := contracts.ValidateYAML(contracts.SchemaAgentGWConfig, raw)
+	if err != nil {
+		return Config{}, fmt.Errorf("agentgw: %w", err)
+	}
+	js, _ := json.Marshal(doc)
+	var c Config
+	if err := json.Unmarshal(js, &c); err != nil {
+		return Config{}, err
+	}
+	seen := map[string]bool{}
+	for _, s := range c.MCPServers {
+		if seen[s.Name] {
+			return Config{}, fmt.Errorf("agentgw: duplicate mcp server %q", s.Name)
+		}
+		if s.Credential != "none" {
+			return Config{}, fmt.Errorf("agentgw: server %q: credential backends are bound per environment by envmgr (M4); only \"none\" is accepted in M3", s.Name)
+		}
+		seen[s.Name] = true
+	}
+	return c, nil
+}
