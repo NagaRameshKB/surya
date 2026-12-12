@@ -21,6 +21,8 @@ const (
 	codeUpstream        = -32011 // upstream MCP server failed
 	codeForbidden       = -32012 // denied by policy or tool quarantined
 	codeUnavailable     = -32013 // a governance dependency failed (fail closed)
+	codeHalted          = -32014 // the run or the platform is halted by the kill switch (M4)
+	codeThrottled       = -32015 // refused by the supervisory governor (M4)
 )
 
 // Meta keys.
@@ -32,6 +34,7 @@ const (
 	metaOnBehalfOf   = "dev.surya/onBehalfOf"
 	metaRunID        = "dev.surya/runId"
 	metaTrust        = "dev.surya/trust"
+	metaForceHITL    = "dev.surya/forceHitl" // sentinel flag: every call needs a human (M4)
 )
 
 type rpcRequest struct {

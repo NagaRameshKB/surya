@@ -12,6 +12,7 @@ import (
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
+	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
@@ -50,6 +51,22 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 		requester = p.metaString(metaOnBehalfOf) // the human who started the run
 		runID = p.metaString(metaRunID)
 	}
+	force := pr.HasRole("agent_runtime") && p.metaString(metaForceHITL) == "true"
+	ctx = tenancy.WithRun(ctx, runID)
+	if g.Halt != nil {
+		if err := g.Halt.Halted(ctx); err != nil {
+			return nil, rpcErr(codeHalted, "halted by the kill switch", nil)
+		}
+		var stop context.CancelFunc
+		ctx, stop = g.Halt.BindRun(ctx) // a halt cancels the upstream call at once
+		defer stop()
+	}
+	if g.Governor != nil {
+		if err := g.Governor.Check(ctx, suryav1.TelemetryKind_TELEMETRY_KIND_TOOL_CALL, pr.Subject, t.Name, digest, nil); err != nil {
+			return nil, rpcErr(codeThrottled, "throttled by the platform governor", nil)
+		}
+	}
+	gated := t.Gated() || force
 	approvalID := p.metaString(metaApproval)
 	action := "tool.call.read"
 	if t.AccessMode != "read" {
@@ -58,7 +75,7 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	d, err := g.Authz.Decide(ctx, action, authz.Resource{
 		TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID,
 		EnvKind: pr.EnvKind, Destructive: t.Destructive, RequiresHITL: t.RequiresHITL,
-		HITLApproved: t.Gated(),
+		HITLApproved: gated,
 	}) // a gated call is forwarded only after an approval is consumed below
 	if err != nil {
 		return nil, rpcErr(codeUnavailable, "policy unavailable", nil)
@@ -66,7 +83,7 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	if !d.Allow {
 		return nil, rpcErr(codeForbidden, "not permitted", nil)
 	}
-	if t.Gated() {
+	if gated {
 		if e := g.gate(ctx, t, digest, requester, approvalID, runID); e != nil {
 			return nil, e
 		}
@@ -103,7 +120,11 @@ func (g *Gateway) forward(ctx context.Context, t tools.Tool, args json.RawMessag
 	}}); err != nil {
 		return nil, rpcErr(codeUnavailable, "audit unavailable", nil)
 	}
-	bearer, release, err := g.credential(ctx, t.Server, callID, t.Name, t.ServerURL)
+	task := tenancy.RunFrom(ctx) // run-scoped leases are revocable by the kill switch (M4)
+	if task == "" {
+		task = callID
+	}
+	bearer, release, err := g.credential(ctx, t.Server, task, t.Name, t.ServerURL)
 	if err != nil {
 		g.result(ctx, callID, t.Name, digest, nil, "lease failed")
 		return nil, rpcErr(codeUnavailable, "credential unavailable", nil)
@@ -115,6 +136,9 @@ func (g *Gateway) forward(ctx context.Context, t tools.Tool, args json.RawMessag
 		map[string]any{"name": shortName(t.Name), "arguments": args})
 	if err != nil {
 		g.result(ctx, callID, t.Name, digest, nil, err.Error())
+		if g.Halt != nil && g.Halt.Halted(ctx) != nil {
+			return nil, rpcErr(codeHalted, "halted by the kill switch", nil)
+		}
 		return nil, rpcErr(codeUpstream, "upstream tool server failed", nil)
 	}
 	var res struct {

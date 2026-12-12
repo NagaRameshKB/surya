@@ -45,6 +45,11 @@ func (g *Gateway) prepare(ctx context.Context, c Call) (prepared, error) {
 			return prepared{}, fmt.Errorf("%w: system prompt for %q unavailable: %w", ErrForbidden, c.Agent, err)
 		}
 		p.system, p.promptSHA = pr.Text, pr.SHA256
+		if c.PromptSHA256 != "" && c.PromptSHA256 != pr.SHA256 {
+			return prepared{}, fmt.Errorf("%w: system prompt for %q changed during the run", ErrForbidden, c.Agent)
+		}
+	} else if c.PromptSHA256 != "" {
+		return prepared{}, fmt.Errorf("%w: a prompt pin needs an agent", ErrBadRequest)
 	}
 	if p.model == "" {
 		p.model = "auto"
@@ -98,6 +103,14 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 	if err := g.authorize(ctx, pr); err != nil {
 		return Result{}, err
 	}
+	if b, ok := g.Failover.Halt.(Binder); ok { // a halt cancels this call at once (M4)
+		var stop context.CancelFunc
+		ctx, stop = b.BindRun(ctx)
+		defer stop()
+	}
+	if err := g.Failover.halted(ctx); err != nil {
+		return Result{}, err
+	}
 	p, err := g.prepare(ctx, c)
 	if err != nil {
 		return Result{}, err
@@ -106,6 +119,11 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 	if cacheable {
 		if res, ok, err := g.lookup(ctx, entry, p, emit); ok || err != nil {
 			return res, err
+		}
+	}
+	if g.Governor != nil {
+		if err := g.Governor.Check(ctx, suryav1.TelemetryKind_TELEMETRY_KIND_LLM_CALL, c.Agent, "", "", nil); err != nil {
+			return Result{}, errors.Join(ErrThrottled, err)
 		}
 	}
 	headroom, err := g.Budget.Headroom(ctx)
@@ -169,6 +187,14 @@ func (g *Gateway) call(ctx context.Context, p prepared, d router.Decision, resv 
 	}
 	g.settle(ctx, resv, actual)
 	bg := context.WithoutCancel(ctx)
+	if g.Governor != nil {
+		g.Governor.Spent(bg, actual)
+	}
+	if callErr != nil && ctx.Err() != nil && !errors.Is(callErr, ErrHalted) {
+		if herr := g.Failover.halted(bg); herr != nil {
+			callErr = errors.Join(herr, callErr) // cancelled by the kill switch, not the caller
+		}
+	}
 	finish := resp.FinishReason
 	if errors.Is(callErr, ErrHalted) {
 		finish = "halted"
@@ -182,7 +208,7 @@ func (g *Gateway) call(ctx context.Context, p prepared, d router.Decision, resv 
 	}}); err != nil {
 		g.log().Error("llm.complete audit failed", "digest", p.digest, "err", err.Error())
 	}
-	res := Result{Response: resp, Served: out.Served, Failovers: out.Failovers, Tainted: p.tainted}
+	res := Result{Response: resp, Served: out.Served, Failovers: out.Failovers, Tainted: p.tainted, PromptSHA256: p.promptSHA}
 	if callErr != nil {
 		return res, callErr
 	}

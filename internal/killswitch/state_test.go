@@ -89,7 +89,7 @@ func runCtx(run string) context.Context {
 	ctx := tenancy.WithPrincipal(context.Background(), tenancy.Principal{
 		Issuer: "i", Subject: "s", TenantID: tenantA, EnvironmentID: envA, EnvKind: "dev",
 	})
-	return WithRun(ctx, run)
+	return tenancy.WithRun(ctx, run)
 }
 
 func TestRunHaltCancelsOnlyThatRun(t *testing.T) {
@@ -223,7 +223,7 @@ func TestBindReleaseAndNoRun(t *testing.T) {
 	if !errors.Is(context.Cause(ctx), context.Canceled) || len(st.waiters) != 0 {
 		t.Fatalf("stop must release the binding (%v, %d waiters)", context.Cause(ctx), len(st.waiters))
 	}
-	if RunKey("", envA, runA) != "" || RunFrom(context.Background()) != "" {
+	if RunKey("", envA, runA) != "" || tenancy.RunFrom(context.Background()) != "" {
 		t.Fatal("empty scope must give an empty key")
 	}
 	if NewState(nil, 0, nil).maxSilence != time.Second {

@@ -127,23 +127,8 @@ func (sw *Switch) watchOnce(ctx context.Context) error {
 	}
 }
 
-// Context helpers: the run a request belongs to, for Halted and BindRun.
-
-type runCtxKey struct{}
-
-// WithRun marks ctx as work for runID (tenant and environment come from the principal).
-func WithRun(ctx context.Context, runID string) context.Context {
-	return context.WithValue(ctx, runCtxKey{}, runID)
-}
-
-// RunFrom returns the run id set by WithRun, or "".
-func RunFrom(ctx context.Context) string {
-	s, _ := ctx.Value(runCtxKey{}).(string)
-	return s
-}
-
 func runKeyFrom(ctx context.Context) string {
-	run := RunFrom(ctx)
+	run := tenancy.RunFrom(ctx)
 	if run == "" {
 		return ""
 	}

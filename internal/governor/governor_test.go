@@ -1,6 +1,8 @@
 package governor
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -9,6 +11,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
 	"github.com/NagaRameshKB/surya/internal/testnats"
 )
 
@@ -267,4 +270,34 @@ func mustMarshal(t *testing.T, e *suryav1.TelemetryEvent) []byte {
 		t.Fatal(err)
 	}
 	return raw
+}
+
+func TestCheckAndSpent(t *testing.T) {
+	srv := testnats.Server(t)
+	b := &Bus{G: New(DefaultLimits(), nil), Source: "x"}
+	if err := b.Attach(testnats.Conn(t, srv)); err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if err := b.Check(context.Background(), call, "a", "t", "x", nil); !errors.Is(err, ErrDenied) {
+		t.Fatalf("no principal: %v", err)
+	}
+	ctx := tenancy.WithRun(tenancy.WithPrincipal(context.Background(), tenancy.Principal{
+		Issuer: "i", Subject: "s", TenantID: tA, EnvironmentID: eA, EnvKind: "dev",
+	}), "r1")
+	for range 2 {
+		if err := b.Check(ctx, call, "a", "t", "x", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := b.Check(ctx, call, "a", "t", "x", nil)
+	var d *Denial
+	if !errors.As(err, &d) || d.V.Detector != "tool-loop" || !errors.Is(err, ErrDenied) || d.Error() == "" {
+		t.Fatalf("third identical call: %v", err)
+	}
+	b.Spent(ctx, 5_000_000)
+	if err := b.Check(ctx, llm, "a", "", "", nil); err == nil {
+		t.Fatal("LLM call allowed after a cost spike")
+	}
+	b.Spent(context.Background(), 1) // no principal: ignored
 }
