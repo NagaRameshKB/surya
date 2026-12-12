@@ -6,12 +6,14 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/NagaRameshKB/surya/internal/a2agw"
 	"github.com/NagaRameshKB/surya/internal/audit"
+	"github.com/NagaRameshKB/surya/internal/console"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/envmgr"
 	"github.com/NagaRameshKB/surya/internal/httpx"
@@ -46,6 +48,8 @@ type Deps struct {
 	// GitHub Actions OIDC verifier (tests), otherwise built by discovery from the config.
 	EvalWorker func(*eval.Activities)
 	Actions    release.TokenVerifier
+	// M6: the built web console (web.Dist()); served at /console/ when console is configured.
+	ConsoleUI fs.FS
 }
 
 // Built is the assembled service.
@@ -56,6 +60,7 @@ type Built struct {
 	A2A     *a2agw.Server
 	Halts   *killswitch.Controller
 	Release *release.Service // nil unless configured (M5)
+	Console *console.Service
 	Traces  *telemetry.Recorder
 	OTLP    *telemetry.OTLP // nil unless otel is configured (M6)
 }
@@ -110,6 +115,11 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	mux.Handle("POST /mcp/{server}", d.Authn(b.MCP))
 	b.HITL.Routes(mux, d.Authn)
 	(&envmgr.Manager{DB: d.DB, Authz: az}).Routes(mux, d.Authn)
+	b.Console = &console.Service{DB: d.DB, Authz: az, Issuer: cfg.OIDC.Issuer}
+	if c := cfg.Console; c != nil {
+		b.Console.Static, b.Console.ClientID, b.Console.MaxStreams = d.ConsoleUI, c.ClientID, c.MaxStreamsPerUser
+	}
+	b.Console.Routes(mux, d.Authn)
 	if b.Release, err = buildRelease(ctx, cfg, d, az, keys); err != nil {
 		return nil, err
 	}
