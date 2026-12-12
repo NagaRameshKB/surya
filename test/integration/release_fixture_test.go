@@ -51,7 +51,9 @@ func (b *evalBridge) ExecuteWorkflow(_ context.Context, _ client.StartWorkflowOp
 	}
 	return nil, nil
 }
-func (b *evalBridge) CancelWorkflow(context.Context, string, string) error               { return nil }
+
+func (b *evalBridge) CancelWorkflow(context.Context, string, string) error { return nil }
+
 func (b *evalBridge) SignalWorkflow(context.Context, string, string, string, any) error { return nil }
 
 // goalLLM plans a read for every goal and a restart only when asked to fix something.

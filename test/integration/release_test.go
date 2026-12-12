@@ -114,8 +114,10 @@ func TestReleasePipeline(t *testing.T) {
 	d2 := ship(strings.Repeat("b2", 20), "You are triage. v2")
 	toProd(d2)
 	reg := &prompts.Registry{DB: s.db.App, Keys: s.keys}
-	prodCtx := tenancy.WithPrincipal(context.Background(), tenancy.Principal{Issuer: "surya://llmgw", Subject: "triage",
-		TenantID: s.tid, EnvironmentID: ids["prod"], EnvKind: "prod", Roles: []string{"agent_runtime"}})
+	prodCtx := tenancy.WithPrincipal(context.Background(), tenancy.Principal{
+		Issuer: "surya://llmgw", Subject: "triage",
+		TenantID: s.tid, EnvironmentID: ids["prod"], EnvKind: "prod", Roles: []string{"agent_runtime"},
+	})
 	if p, err := reg.Load(prodCtx, "triage"); err != nil || p.Text != "You are triage. v2" {
 		t.Fatalf("prod prompt before rollback %+v %v", p, err)
 	}

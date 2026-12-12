@@ -132,9 +132,9 @@ func (s *Service) Submit(ctx context.Context, tenant, bindingID, token string, r
 		return Accepted{}, fmt.Errorf("%w: bundle is not for the bound repository and pack path", ErrInvalid)
 	}
 	pack, err := bundle.Validate(bun)
-	if err != nil {
+	if err != nil { // the full reason is audited; `surya release bundle` shows it locally
 		s.reject(sys, b, bun.CommitSHA, err.Error())
-		return Accepted{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+		return Accepted{}, fmt.Errorf("%w: the pack failed validation (schemas, references or CODEOWNERS coverage)", ErrInvalid)
 	}
 	canon, err := bun.Encode()
 	if err != nil {

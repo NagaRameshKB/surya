@@ -63,10 +63,10 @@ type document struct {
 func Parse(raw []byte) (e Env, setBudget bool, err error) {
 	var v any
 	if err := json.Unmarshal(raw, &v); err != nil {
-		return Env{}, false, fmt.Errorf("%w: %v", ErrInvalid, err)
+		return Env{}, false, fmt.Errorf("%w: not JSON", ErrInvalid)
 	}
 	if err := contracts.Validate(contracts.SchemaEnvironment, v); err != nil {
-		return Env{}, false, fmt.Errorf("%w: %v", ErrInvalid, err)
+		return Env{}, false, fmt.Errorf("%w: document does not match environment.v1", ErrInvalid)
 	}
 	var d document
 	_ = json.Unmarshal(raw, &d)
