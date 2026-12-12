@@ -1,6 +1,6 @@
 # M2 Tier-A CoVe report: LLM gateway, partitioned cache, cost/trust router
 
-Status: AWAITING APPROVAL (Rule 22 gate). Design: `docs/milestones/M2-design.md`.
+Status: APPROVED 2026-12-12 (Ram, "Approve M2 as recommended"). Design: `docs/milestones/M2-design.md`.
 Every answer below comes from a command run on branch `m2/llm-gateway-cache-router`, on
 2026-12-12, against a real PostgreSQL 16 + pgvector 0.6.0 cluster (`scripts/pg-test.sh`).
 

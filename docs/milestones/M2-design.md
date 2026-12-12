@@ -1,6 +1,6 @@
 # M2 design: LLM gateway, partitioned cache, cost/trust router
 
-Status: PROPOSED (awaiting approval at the M2 gate)
+Status: APPROVED 2026-12-12 (Ram, "Approve M2 as recommended": Anthropic adapter over raw HTTP, no SDK)
 Depends on: M1 (tenancy, authn, authz, audit, secrets): approved 2026-12-12.
 
 ## 1. Scope
