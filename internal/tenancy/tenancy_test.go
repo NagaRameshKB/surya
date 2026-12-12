@@ -104,3 +104,24 @@ func TestRunContext(t *testing.T) {
 		t.Fatal("run context round trip")
 	}
 }
+
+func TestInEnvironmentKeepsTenantAndSubject(t *testing.T) {
+	if _, err := tenancy.InEnvironment(context.Background(), eA, "dev"); !errors.Is(err, tenancy.ErrNoPrincipal) {
+		t.Fatalf("no principal: %v", err)
+	}
+	ctx := tenancy.WithPrincipal(context.Background(), good())
+	other := "33333333-3333-4333-8333-333333333333"
+	c2, err := tenancy.InEnvironment(ctx, other, "prod")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := tenancy.From(c2)
+	if p.EnvironmentID != other || p.EnvKind != "prod" || p.TenantID != tA || p.Subject != "alice" {
+		t.Fatalf("rescoped principal: %+v", p)
+	}
+	for _, bad := range [][2]string{{"x", "dev"}, {other, "staging"}} {
+		if _, err := tenancy.InEnvironment(ctx, bad[0], bad[1]); err == nil {
+			t.Fatalf("accepted %v", bad)
+		}
+	}
+}

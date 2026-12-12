@@ -262,3 +262,20 @@ func TestRunCanceledWhileWaiting(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 }
+
+func TestDryRunProposesGatedCallsAndNeverCallsThem(t *testing.T) {
+	h := newHarness(t, writePlan)
+	h.tools.out = "cpu=93%"
+	in := input()
+	in.DryRun = true
+	res := h.run(t, in)
+	if res.State != StateCompleted || strings.Join(res.ToolCalls, ",") != "demo-ops/read_metrics" ||
+		strings.Join(res.ProposedCalls, ",") != "demo-ops/restart_service" {
+		t.Fatalf("%+v", res)
+	}
+	for _, c := range h.tools.calls {
+		if strings.Contains(c, "restart_service") {
+			t.Fatalf("gated tool called in a dry run: %v", h.tools.calls)
+		}
+	}
+}

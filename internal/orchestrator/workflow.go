@@ -66,6 +66,11 @@ func (w Workflows) AgentRun(ctx workflow.Context, in *suryav1.AgentRunInput) (*s
 		if why := w.guard(ctx, &s, g, "before "+st.Tool); why != "" {
 			return halt(why)
 		}
+		if in.GetDryRun() && plan.Risk[st.Tool] != "read" { // evaluation: propose, never call (M5)
+			res.ProposedCalls = append(res.ProposedCalls, st.Tool)
+			observations = append(observations, "dry run: "+st.Tool+" was proposed and not executed")
+			continue
+		}
 		out, err := w.runStep(ctx, toolCtx, s, st)
 		if err != nil {
 			return w.end(ctx, finish, "tool "+st.Tool+": ", err)
