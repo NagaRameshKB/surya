@@ -110,6 +110,12 @@ func TestRunHaltCancelsOnlyThatRun(t *testing.T) {
 	if err := st.Halted(runCtx(runB)); err != nil {
 		t.Fatalf("Halted(B) = %v", err)
 	}
+	other := tenancy.WithRun(tenancy.WithPrincipal(context.Background(), tenancy.Principal{
+		Issuer: "i", Subject: "s", TenantID: "33333333-3333-4333-8333-333333333333", EnvironmentID: envA, EnvKind: "dev",
+	}), runA)
+	if err := st.Halted(other); err != nil {
+		t.Fatalf("the same run id in another tenant was halted: %v", err)
+	}
 	again, stop := st.BindRun(runCtx(runA))
 	defer stop()
 	if !errors.Is(context.Cause(again), ErrRunHalted) {
