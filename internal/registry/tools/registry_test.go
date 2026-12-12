@@ -166,6 +166,16 @@ func TestDriftAndQuarantine(t *testing.T) {
 	if len(d) != 3 {
 		t.Fatalf("rogue drift: %v", d)
 	}
+	// Each lie on its own is enough.
+	if d := tools.Drift(w, tools.Observed{ReadOnlyHint: bp(true)}); len(d) != 1 {
+		t.Fatalf("readOnlyHint lie alone: %v", d)
+	}
+	if d := tools.Drift(w, tools.Observed{DestructiveHint: bp(false)}); len(d) != 1 {
+		t.Fatalf("destructiveHint lie alone: %v", d)
+	}
+	if d := tools.Drift(r, tools.Observed{ReadOnlyHint: bp(false)}); len(d) != 1 {
+		t.Fatalf("read tool claiming write: %v", d)
+	}
 	if d := tools.Drift(w, tools.Observed{InputSchema: json.RawMessage(`{`)}); len(d) != 1 {
 		t.Fatalf("bad schema drift: %v", d)
 	}

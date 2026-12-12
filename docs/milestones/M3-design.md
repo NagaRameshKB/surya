@@ -1,6 +1,6 @@
 # M3 design: MCP and A2A gateways, signed registries, HITL, orchestrator, sandbox spec
 
-Status: PROPOSED (awaiting approval at the M3 gate)
+Status: PROPOSED (awaiting approval at the M3 gate). Build notes: §8. Verification: `M3-cove-report.md`
 Depends on: M1 (tenancy, authn, authz, audit, secrets) and M2 (llmgw), approved 2026-12-12.
 Protocol baselines: MCP `2026-07-28` and A2A `v1.0` (M0-design §0). The MCP changelog was re-checked 2026-12-13.
 
@@ -108,3 +108,17 @@ and tested against the RFC 8785 number examples.
 | `go.temporal.io/sdk` v1.53.0 | MIT | already approved as a stack component (M0) |
 | transitive: `go.temporal.io/api`, gRPC, `nexus-rpc/sdk-go`, `robfig/cron`, … | Apache-2.0 / MIT / BSD | gate passes |
 | `nexus-rpc/nexus-proto-annotations` v0.1.0 | MIT (curated override) | module zip predates its LICENSE file; upstream licenses the repo MIT. Override in `supply-chain/license-overrides.json` with source URL; needs CODEOWNERS review |
+
+## 8. Changes made while building (all inside the M3 scope)
+
+| Change | Why |
+|---|---|
+| Policy: `agent_runtime` gains `tool.call.read` and `tool.call.write`; a `tool.call.write` with `resource.hitl_approved` does not need the caller's MFA in prod | An agent's workload token has no `acr`. The strong factor for a prod write is the reviewer's MFA, which `hitl.decide` already requires. The gateway sets `hitl_approved` only for gated calls, and it forwards them only after consuming an approval. Rego 42/42, 100% coverage |
+| `hitl_approvals.run_id` + `hitl.Store.OnDecision` | So a decision signals the waiting `AgentRun` (Temporal workflow id = run id = A2A task id) |
+| `dev.surya/onBehalfOf` and `dev.surya/runId` `_meta` keys, honoured only from `agent_runtime` | Approvals record the human who started the run, so that person cannot approve their own agent's write |
+| `tool_registry` grants UPDATE on the signed columns | Re-registration replaces a manifest. Integrity comes from re-verifying the signature on every read, not from grants. `tenant_id`, `environment_id` and `name` stay non-updatable |
+| LLM gateway: `X-Surya-Agent` header, `Call.Agent`, `prompt_keys` in GatewayConfig, `BuildGateway` | Verified agent prompts in the trusted channel. The prompt hash is part of the cache input and the `llm.invoke` audit |
+| `internal/httpx` (hardening, logging, JSON I/O, graceful serve) and `internal/agentgw` (assembly) | Shared by both binaries; no new behaviour |
+| Upstream credentials: only `credential: none` is accepted in M3 config | Binding secrets backends per environment belongs to envmgr (M4). The lease path itself is implemented and tested with a broker-registered backend |
+| `golang.org/x/net` v0.62.0 → v0.64.0 | GO-2026-7051 (IDNA CPU use) is reachable through the MCP upstream client. Found by `make sec-vuln` |
+| `scripts/buf-breaking.sh` compares against an exported tree | buf cannot clone a SHA-256 object-format repository |
