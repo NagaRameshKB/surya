@@ -27,7 +27,7 @@ func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handl
 	mux.HandleFunc("POST /v1/github/webhooks/{tenant}/{binding}", func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, github.MaxWebhookBytes))
 		if err != nil {
-			writeErr(w, ErrInvalid)
+			WriteError(w, ErrInvalid)
 			return
 		}
 		res, err := s.Webhook(r.Context(), Delivery{
@@ -39,12 +39,12 @@ func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handl
 	mux.HandleFunc("POST /v1/github/bundles/{tenant}/{binding}", func(w http.ResponseWriter, r *http.Request) {
 		tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || tok == "" {
-			writeErr(w, ErrUnauthorized)
+			WriteError(w, ErrUnauthorized)
 			return
 		}
 		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2*bundle.MaxBytes))
 		if err != nil {
-			writeErr(w, ErrInvalid)
+			WriteError(w, ErrInvalid)
 			return
 		}
 		acc, err := s.Submit(r.Context(), r.PathValue("tenant"), r.PathValue("binding"), tok, raw)
@@ -57,7 +57,7 @@ func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handl
 	mux.Handle("POST /v1/github/bindings", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var in Binding
 		if err := httpx.DecodeJSON(w, r, 4096, &in); err != nil {
-			writeErr(w, ErrInvalid)
+			WriteError(w, ErrInvalid)
 			return
 		}
 		b, err := s.Bind(r.Context(), in)
@@ -90,7 +90,7 @@ func digestHandler(fn func(*http.Request, string) (any, error)) http.Handler {
 			Digest string `json:"digest"`
 		}
 		if err := httpx.DecodeJSON(w, r, 1024, &body); err != nil || !digestRE.MatchString(body.Digest) {
-			writeErr(w, ErrInvalid)
+			WriteError(w, ErrInvalid)
 			return
 		}
 		v, err := fn(r, body.Digest)
@@ -100,7 +100,7 @@ func digestHandler(fn func(*http.Request, string) (any, error)) http.Handler {
 
 func reply(w http.ResponseWriter, status int, v any, err error) {
 	if err != nil {
-		writeErr(w, err)
+		WriteError(w, err)
 		return
 	}
 	httpx.WriteJSON(w, status, v)
@@ -110,9 +110,9 @@ func errBody(msg string) map[string]any {
 	return map[string]any{"error": map[string]string{"message": msg}}
 }
 
-// writeErr maps errors without echoing internals; gate and conflict reasons are the caller's
+// WriteError maps errors without echoing internals; gate and conflict reasons are the caller's
 // own data and are returned so that a release manager can act on them.
-func writeErr(w http.ResponseWriter, err error) {
+func WriteError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrUnauthorized):
 		w.Header().Set("WWW-Authenticate", `Bearer realm="surya"`)
