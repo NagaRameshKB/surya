@@ -82,6 +82,11 @@ type AgentRunInput struct {
 	Agent         string                 `protobuf:"bytes,2,opt,name=agent,proto3" json:"agent,omitempty"`
 	Goal          string                 `protobuf:"bytes,3,opt,name=goal,proto3" json:"goal,omitempty"`          // untrusted user or peer content
 	External      bool                   `protobuf:"varint,4,opt,name=external,proto3" json:"external,omitempty"` // true when the goal came from an A2A peer
+	TenantId      string                 `protobuf:"bytes,5,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	EnvironmentId string                 `protobuf:"bytes,6,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"`
+	EnvKind       string                 `protobuf:"bytes,7,opt,name=env_kind,json=envKind,proto3" json:"env_kind,omitempty"`
+	RequestedBy   string                 `protobuf:"bytes,8,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`    // subject of the human or peer that started the run
+	AllowedTools  []string               `protobuf:"bytes,9,rep,name=allowed_tools,json=allowedTools,proto3" json:"allowed_tools,omitempty"` // the agent's pack bindings, resolved by the starter
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -142,6 +147,41 @@ func (x *AgentRunInput) GetExternal() bool {
 		return x.External
 	}
 	return false
+}
+
+func (x *AgentRunInput) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *AgentRunInput) GetEnvironmentId() string {
+	if x != nil {
+		return x.EnvironmentId
+	}
+	return ""
+}
+
+func (x *AgentRunInput) GetEnvKind() string {
+	if x != nil {
+		return x.EnvKind
+	}
+	return ""
+}
+
+func (x *AgentRunInput) GetRequestedBy() string {
+	if x != nil {
+		return x.RequestedBy
+	}
+	return ""
+}
+
+func (x *AgentRunInput) GetAllowedTools() []string {
+	if x != nil {
+		return x.AllowedTools
+	}
+	return nil
 }
 
 // AgentRunResult is the verified outcome of a run.
@@ -228,12 +268,17 @@ const file_surya_v1_run_proto_rawDesc = "" +
 	"\x12surya/v1/run.proto\x12\bsurya.v1\"E\n" +
 	"\bPlanStep\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12%\n" +
-	"\x0earguments_json\x18\x02 \x01(\tR\rargumentsJson\"l\n" +
+	"\x0earguments_json\x18\x02 \x01(\tR\rargumentsJson\"\x93\x02\n" +
 	"\rAgentRunInput\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
 	"\x04goal\x18\x03 \x01(\tR\x04goal\x12\x1a\n" +
-	"\bexternal\x18\x04 \x01(\bR\bexternal\"\xab\x01\n" +
+	"\bexternal\x18\x04 \x01(\bR\bexternal\x12\x1b\n" +
+	"\ttenant_id\x18\x05 \x01(\tR\btenantId\x12%\n" +
+	"\x0eenvironment_id\x18\x06 \x01(\tR\renvironmentId\x12\x19\n" +
+	"\benv_kind\x18\a \x01(\tR\aenvKind\x12!\n" +
+	"\frequested_by\x18\b \x01(\tR\vrequestedBy\x12#\n" +
+	"\rallowed_tools\x18\t \x03(\tR\fallowedTools\"\xab\x01\n" +
 	"\x0eAgentRunResult\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x16\n" +

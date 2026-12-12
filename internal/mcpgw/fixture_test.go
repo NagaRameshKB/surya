@@ -145,15 +145,19 @@ func newFx(t *testing.T) *fx {
 	broker.Register(tid, envs["prod"], "demo-token", be)
 	aud := &flakyAudit{inner: audit.Recorder{DB: db.App}, up: up}
 	appr := &hitl.Store{DB: db.App, Authz: az}
-	gw := &mcpgw.Gateway{Registry: reg, Authz: az, Approvals: appr, Leases: broker, Audit: aud,
-		Upstream: mcpgw.NewUpstream(srv.Client()), Backends: map[string]string{"demo-ops": "demo-token"}}
+	gw := &mcpgw.Gateway{
+		Registry: reg, Authz: az, Approvals: appr, Leases: broker, Audit: aud,
+		Upstream: mcpgw.NewUpstream(srv.Client()), Backends: map[string]string{"demo-ops": "demo-token"},
+	}
 	gw.Upstream.MaxBytes = 2048
 	return &fx{t: t, db: db, gw: gw, up: up, aud: aud, backend: be, appr: appr, reg: reg, tid: tid, envs: envs}
 }
 
 func (f *fx) ctx(env, subject, acr string, roles ...string) context.Context {
-	return tenancy.WithPrincipal(context.Background(), tenancy.Principal{Issuer: "https://idp", Subject: subject,
-		TenantID: f.tid, EnvironmentID: f.envs[env], EnvKind: env, Roles: roles, ACR: acr})
+	return tenancy.WithPrincipal(context.Background(), tenancy.Principal{
+		Issuer: "https://idp", Subject: subject,
+		TenantID: f.tid, EnvironmentID: f.envs[env], EnvKind: env, Roles: roles, ACR: acr,
+	})
 }
 
 type rpcOut struct {
@@ -169,8 +173,10 @@ type rpcOut struct {
 // send posts a well-formed request; hdr overrides headers ("" deletes).
 func (f *fx) send(ctx context.Context, server, method, name string, extra map[string]any, hdr map[string]string) rpcOut {
 	f.t.Helper()
-	meta := map[string]any{"io.modelcontextprotocol/protocolVersion": mcpgw.Version,
-		"io.modelcontextprotocol/clientCapabilities": map[string]any{}}
+	meta := map[string]any{
+		"io.modelcontextprotocol/protocolVersion":    mcpgw.Version,
+		"io.modelcontextprotocol/clientCapabilities": map[string]any{},
+	}
 	p := map[string]any{"_meta": meta}
 	if name != "" {
 		p["name"] = name

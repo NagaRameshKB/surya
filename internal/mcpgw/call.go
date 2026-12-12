@@ -45,18 +45,21 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 		return nil, rpcErr(codeInvalidParams, "arguments do not match the tool schema", nil)
 	}
 	digest := signing.Digest(canon)
-	requester := pr.Subject
+	requester, runID := pr.Subject, ""
 	if pr.HasRole("agent_runtime") && p.metaString(metaOnBehalfOf) != "" {
 		requester = p.metaString(metaOnBehalfOf) // the human who started the run
+		runID = p.metaString(metaRunID)
 	}
 	approvalID := p.metaString(metaApproval)
 	action := "tool.call.read"
 	if t.AccessMode != "read" {
 		action = "tool.call.write"
 	}
-	d, err := g.Authz.Decide(ctx, action, authz.Resource{TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID,
+	d, err := g.Authz.Decide(ctx, action, authz.Resource{
+		TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID,
 		EnvKind: pr.EnvKind, Destructive: t.Destructive, RequiresHITL: t.RequiresHITL,
-		HITLApproved: t.Gated()}) // a gated call is forwarded only after an approval is consumed below
+		HITLApproved: t.Gated(),
+	}) // a gated call is forwarded only after an approval is consumed below
 	if err != nil {
 		return nil, rpcErr(codeUnavailable, "policy unavailable", nil)
 	}
@@ -64,7 +67,7 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 		return nil, rpcErr(codeForbidden, "not permitted", nil)
 	}
 	if t.Gated() {
-		if e := g.gate(ctx, t, digest, requester, approvalID); e != nil {
+		if e := g.gate(ctx, t, digest, requester, approvalID, runID); e != nil {
 			return nil, e
 		}
 	}
@@ -72,13 +75,13 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 }
 
 // gate consumes a matching approval or opens a new one (invariant 5).
-func (g *Gateway) gate(ctx context.Context, t tools.Tool, digest, requester, approvalID string) *rpcError {
+func (g *Gateway) gate(ctx context.Context, t tools.Tool, digest, requester, approvalID, runID string) *rpcError {
 	if approvalID != "" {
 		if err := g.Approvals.Consume(ctx, approvalID, t.Name, digest, requester); err == nil {
 			return nil
 		}
 	}
-	id, err := g.Approvals.Request(ctx, t.Server, t.Name, digest, requester)
+	id, err := g.Approvals.Request(ctx, t.Server, t.Name, digest, requester, runID)
 	if err != nil {
 		g.log().Error("approval request failed", "tool", t.Name, "err", err.Error())
 		return rpcErr(codeUnavailable, "approval store unavailable", nil)
@@ -126,8 +129,10 @@ func (g *Gateway) forward(ctx context.Context, t tools.Tool, args json.RawMessag
 		return nil, rpcErr(codeUpstream, "upstream tool server returned an unsupported result", nil)
 	}
 	g.result(ctx, callID, t.Name, digest, raw, "")
-	out := map[string]any{"resultType": "complete", "content": res.Content, "isError": res.IsError,
-		"_meta": map[string]any{metaTrust: "tool_output", "dev.surya/callId": callID}}
+	out := map[string]any{
+		"resultType": "complete", "content": res.Content, "isError": res.IsError,
+		"_meta": map[string]any{metaTrust: "tool_output", "dev.surya/callId": callID},
+	}
 	if len(res.StructuredContent) > 0 {
 		out["structuredContent"] = res.StructuredContent
 	}
@@ -155,8 +160,10 @@ func (g *Gateway) credential(ctx context.Context, server, taskID, tool, target s
 	case backend == NoCredential:
 		return "", func() {}, nil
 	}
-	lease, err := g.Leases.Issue(ctx, secrets.Request{Backend: backend, TaskID: taskID, Tool: tool,
-		Target: target, TTL: g.leaseTTL()})
+	lease, err := g.Leases.Issue(ctx, secrets.Request{
+		Backend: backend, TaskID: taskID, Tool: tool,
+		Target: target, TTL: g.leaseTTL(),
+	})
 	if err != nil {
 		return "", nil, err
 	}

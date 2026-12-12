@@ -46,6 +46,7 @@ CREATE TABLE surya.hitl_approvals (
   tool           text NOT NULL,
   args_sha256    text NOT NULL CHECK (args_sha256 ~ '^[0-9a-f]{64}$'),
   requested_by   text NOT NULL,
+  run_id         text CHECK (run_id ~ '^[A-Za-z0-9._:-]{1,128}$'), -- agent run to signal on decision
   status         text NOT NULL DEFAULT 'pending'
                  CHECK (status IN ('pending', 'approved', 'rejected', 'consumed', 'expired')),
   decided_by     text,

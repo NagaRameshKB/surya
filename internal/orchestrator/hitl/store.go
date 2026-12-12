@@ -41,6 +41,7 @@ type Approval struct {
 	Tool        string    `json:"tool"`
 	ArgsSHA256  string    `json:"args_sha256"`
 	RequestedBy string    `json:"requested_by"`
+	RunID       string    `json:"run_id,omitempty"`
 	Status      string    `json:"status"`
 	DecidedBy   string    `json:"decided_by,omitempty"`
 	DecidedACR  string    `json:"decided_acr,omitempty"`
@@ -55,6 +56,9 @@ type Store struct {
 	Authz Authorizer
 	TTL   time.Duration
 	Now   func() time.Time
+	// OnDecision, if set, is called after a decision on an approval that names a run is
+	// committed (the orchestrator signals the waiting workflow). Errors are the callee's.
+	OnDecision func(ctx context.Context, a Approval)
 }
 
 func (s *Store) now() time.Time {
@@ -64,8 +68,9 @@ func (s *Store) now() time.Time {
 	return time.Now()
 }
 
-// Request opens a pending approval for a gated call.
-func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy string) (string, error) {
+// Request opens a pending approval for a gated call. runID, when set, names the agent run
+// that waits for the decision.
+func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy, runID string) (string, error) {
 	ttl := s.TTL
 	if ttl <= 0 {
 		ttl = DefaultTTL
@@ -78,23 +83,24 @@ func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy 
 		}
 		if _, err := audit.Append(ctx, tx, audit.Event{Type: "hitl.requested", Payload: map[string]any{
 			"approval_id": id, "server": server, "tool": tool, "args_sha256": argsSHA, "requested_by": requestedBy,
+			"run_id": runID,
 		}}); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO surya.hitl_approvals (tenant_id, environment_id, id, server, tool,
-			args_sha256, requested_by, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			p.TenantID, p.EnvironmentID, id, server, tool, argsSHA, requestedBy, s.now().Add(ttl))
+			args_sha256, requested_by, run_id, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9)`,
+			p.TenantID, p.EnvironmentID, id, server, tool, argsSHA, requestedBy, runID, s.now().Add(ttl))
 		return err
 	})
 	return id, err
 }
 
-const cols = `id::text, server, tool, args_sha256, requested_by, status, coalesce(decided_by, ''),
+const cols = `id::text, server, tool, args_sha256, requested_by, coalesce(run_id, ''), status, coalesce(decided_by, ''),
 	coalesce(decided_acr, ''), coalesce(reason, ''), created_at, expires_at FROM surya.hitl_approvals`
 
 func scan(row pgx.Row) (Approval, error) {
 	var a Approval
-	err := row.Scan(&a.ID, &a.Server, &a.Tool, &a.ArgsSHA256, &a.RequestedBy, &a.Status, &a.DecidedBy,
+	err := row.Scan(&a.ID, &a.Server, &a.Tool, &a.ArgsSHA256, &a.RequestedBy, &a.RunID, &a.Status, &a.DecidedBy,
 		&a.DecidedACR, &a.Reason, &a.CreatedAt, &a.ExpiresAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, ErrNotFound
@@ -178,6 +184,9 @@ func (s *Store) Decide(ctx context.Context, id string, approve bool, reason stri
 	})
 	if errors.Is(err, ErrExpired) {
 		s.expire(ctx, id)
+	}
+	if err == nil && a.RunID != "" && s.OnDecision != nil {
+		s.OnDecision(ctx, a)
 	}
 	return a, err
 }

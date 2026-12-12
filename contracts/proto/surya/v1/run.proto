@@ -17,6 +17,11 @@ message AgentRunInput {
   string agent = 2;
   string goal = 3; // untrusted user or peer content
   bool external = 4; // true when the goal came from an A2A peer
+  string tenant_id = 5;
+  string environment_id = 6;
+  string env_kind = 7;
+  string requested_by = 8; // subject of the human or peer that started the run
+  repeated string allowed_tools = 9; // the agent's pack bindings, resolved by the starter
 }
 
 // AgentRunResult is the verified outcome of a run.

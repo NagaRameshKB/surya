@@ -1,0 +1,160 @@
+package orchestrator
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"go.temporal.io/sdk/temporal"
+
+	"github.com/NagaRameshKB/surya/internal/audit"
+	"github.com/NagaRameshKB/surya/internal/llmgw"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
+)
+
+// Activities hold the side effects of an agent run.
+type Activities struct {
+	LLM   LLM
+	Tools ToolCaller
+	Audit Auditor
+	DB    tenancy.Beginner // a2a_tasks state; nil disables task updates
+}
+
+// PlanInput is the Plan activity's input.
+type PlanInput struct {
+	Scope   Scope    `json:"scope"`
+	Goal    string   `json:"goal"`
+	Allowed []string `json:"allowed"`
+}
+
+// Plan asks the model for a plan and validates it against the pack bindings.
+func (a *Activities) Plan(ctx context.Context, in PlanInput) ([]Step, error) {
+	out, err := a.ask(in.Scope.ctx(ctx), in.Scope, planPrompt(in.Goal, in.Allowed), nil)
+	if err != nil {
+		return nil, err
+	}
+	steps, err := parsePlan(out, in.Allowed)
+	if err != nil {
+		return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidPlan", err)
+	}
+	return steps, nil
+}
+
+// CallInput is the CallTool activity's input.
+type CallInput struct {
+	Scope      Scope  `json:"scope"`
+	Step       Step   `json:"step"`
+	ApprovalID string `json:"approval_id,omitempty"`
+}
+
+// CallTool runs one step through the MCP gateway as the agent, on behalf of the requester.
+func (a *Activities) CallTool(ctx context.Context, in CallInput) (ToolOutcome, error) {
+	server, tool, _ := strings.Cut(in.Step.Tool, "/")
+	meta := map[string]string{"dev.surya/onBehalfOf": in.Scope.RequestedBy, "dev.surya/runId": in.Scope.RunID}
+	if in.ApprovalID != "" {
+		meta["dev.surya/approvalId"] = in.ApprovalID
+	}
+	r, err := a.Tools.CallTool(in.Scope.ctx(ctx), server, tool, in.Step.Arguments, meta)
+	if err != nil {
+		return ToolOutcome{}, temporal.NewNonRetryableApplicationError(err.Error(), "ToolRefused", err)
+	}
+	return ToolOutcome{Text: r.Text, IsError: r.IsError, ApprovalID: r.ApprovalID}, nil
+}
+
+// DraftInput is the Draft activity's input.
+type DraftInput struct {
+	Scope        Scope    `json:"scope"`
+	Goal         string   `json:"goal"`
+	Observations []string `json:"observations"`
+}
+
+// Draft answers from tool observations, which enter the model only as tool turns.
+func (a *Activities) Draft(ctx context.Context, in DraftInput) (string, error) {
+	return a.ask(in.Scope.ctx(ctx), in.Scope, draftPrompt(in.Goal), in.Observations)
+}
+
+// QuestionsInput is the Questions activity's input.
+type QuestionsInput struct {
+	Scope Scope  `json:"scope"`
+	Draft string `json:"draft"`
+}
+
+// Questions derives verification questions from the draft (CoVe step 2).
+func (a *Activities) Questions(ctx context.Context, in QuestionsInput) ([]string, error) {
+	out, err := a.ask(in.Scope.ctx(ctx), Scope{Agent: in.Scope.Agent, External: true}, questionsPrompt(in.Draft), nil)
+	if err != nil {
+		return nil, err
+	}
+	return parseQuestions(out), nil
+}
+
+// AnswerInput is the Answer activity's input. It deliberately has no draft field: each
+// question is answered independently of the draft (factored CoVe).
+type AnswerInput struct {
+	Scope        Scope    `json:"scope"`
+	Question     string   `json:"question"`
+	Observations []string `json:"observations"`
+}
+
+// Answer answers one verification question from the observations only (CoVe step 3).
+func (a *Activities) Answer(ctx context.Context, in AnswerInput) (string, error) {
+	return a.ask(in.Scope.ctx(ctx), in.Scope, in.Question, in.Observations)
+}
+
+// ReviseInput is the Revise activity's input.
+type ReviseInput struct {
+	Scope     Scope    `json:"scope"`
+	Goal      string   `json:"goal"`
+	Draft     string   `json:"draft"`
+	Questions []string `json:"questions"`
+	Answers   []string `json:"answers"`
+}
+
+// Revise produces the final answer from the draft and its verification (CoVe step 4).
+func (a *Activities) Revise(ctx context.Context, in ReviseInput) (string, error) {
+	return a.ask(in.Scope.ctx(ctx), Scope{Agent: in.Scope.Agent, External: true},
+		revisePrompt(in.Goal, in.Draft, in.Questions, in.Answers), nil)
+}
+
+// ask makes one governed model call with the agent's verified system prompt. Anything
+// derived from tool output or peers is marked tainted (hardened models, never cached).
+func (a *Activities) ask(ctx context.Context, s Scope, prompt string, observations []string) (string, error) {
+	msgs := []llmgw.Message{{Role: llmgw.RoleUser, Content: prompt}}
+	for _, o := range observations {
+		msgs = append(msgs, llmgw.Message{Role: llmgw.RoleTool, Content: o})
+	}
+	res, err := a.LLM.Invoke(ctx, llmgw.Call{Agent: s.Agent, Messages: msgs, Tainted: s.External}, nil)
+	if errors.Is(err, llmgw.ErrForbidden) || errors.Is(err, llmgw.ErrBadRequest) {
+		return "", temporal.NewNonRetryableApplicationError(err.Error(), "LLMRefused", err)
+	}
+	return res.Content, err
+}
+
+// TransitionInput is the Transition activity's input.
+type TransitionInput struct {
+	Scope  Scope  `json:"scope"`
+	State  string `json:"state"`
+	Answer string `json:"answer,omitempty"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// Transition audits a run state change and mirrors it onto the A2A task, if one exists.
+func (a *Activities) Transition(ctx context.Context, in TransitionInput) error {
+	ctx = in.Scope.ctx(ctx)
+	if err := a.Audit.Record(ctx, audit.Event{Type: "run.state", Payload: map[string]any{
+		"run_id": in.Scope.RunID, "agent": in.Scope.Agent, "state": in.State, "detail": in.Detail,
+		"requested_by": in.Scope.RequestedBy,
+	}}); err != nil {
+		return err
+	}
+	if a.DB == nil {
+		return nil
+	}
+	return tenancy.WithTx(ctx, a.DB, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE surya.a2a_tasks SET state = $2, answer = NULLIF($3, ''), updated_at = now()
+			WHERE id::text = $1 AND state NOT IN ('TASK_STATE_COMPLETED', 'TASK_STATE_FAILED',
+			'TASK_STATE_CANCELED', 'TASK_STATE_REJECTED')`, in.Scope.RunID, in.State, in.Answer)
+		return err
+	})
+}

@@ -48,7 +48,7 @@ func newEnv(t *testing.T) *env {
 
 func TestApproveAndConsumeOnce(t *testing.T) {
 	e := newEnv(t)
-	id, err := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice")
+	id, err := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestApproveAndConsumeOnce(t *testing.T) {
 func TestProdNeedsMFAAndEnvIsolation(t *testing.T) {
 	e := newEnv(t)
 	req := e.as("prod", "prod", "alice", "mfa", "operator")
-	id, err := e.st.Request(req, "demo-ops", "demo-ops/restart_service", digest, "alice")
+	id, err := e.st.Request(req, "demo-ops", "demo-ops/restart_service", digest, "alice", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,8 +141,8 @@ func TestProdNeedsMFAAndEnvIsolation(t *testing.T) {
 
 func TestExpiry(t *testing.T) {
 	e := newEnv(t)
-	id, _ := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice")
-	id2, _ := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice")
+	id, _ := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice", "")
+	id2, _ := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice", "")
 	bob := e.as("dev", "dev", "bob", "pwd", "hitl_reviewer")
 	if _, err := e.st.Decide(bob, id2, true, ""); err != nil {
 		t.Fatal(err)
@@ -160,7 +160,7 @@ func TestExpiry(t *testing.T) {
 	if err := e.st.Consume(e.requester, id2, "demo-ops/restart_service", digest, "alice"); !errors.Is(err, hitl.ErrNotApproved) {
 		t.Fatalf("approved but expired consumed: %v", err)
 	}
-	if _, err := (&hitl.Store{DB: e.db.App}).Request(context.Background(), "s", "t", digest, "a"); err == nil {
+	if _, err := (&hitl.Store{DB: e.db.App}).Request(context.Background(), "s", "t", digest, "a", ""); err == nil {
 		t.Fatal("no principal must fail")
 	}
 }

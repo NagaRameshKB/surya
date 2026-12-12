@@ -30,6 +30,7 @@ const (
 	metaServerInfo   = "io.modelcontextprotocol/serverInfo"
 	metaApproval     = "dev.surya/approvalId"
 	metaOnBehalfOf   = "dev.surya/onBehalfOf"
+	metaRunID        = "dev.surya/runId"
 	metaTrust        = "dev.surya/trust"
 )
 

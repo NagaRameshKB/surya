@@ -48,8 +48,10 @@ func (g *Gateway) reconcile(ctx context.Context, server string) {
 		if !ok {
 			continue // unregistered upstream tools are simply invisible
 		}
-		reasons := tools.Drift(t, tools.Observed{ReadOnlyHint: o.Annotations.ReadOnlyHint,
-			DestructiveHint: o.Annotations.DestructiveHint, InputSchema: o.InputSchema})
+		reasons := tools.Drift(t, tools.Observed{
+			ReadOnlyHint:    o.Annotations.ReadOnlyHint,
+			DestructiveHint: o.Annotations.DestructiveHint, InputSchema: o.InputSchema,
+		})
 		if len(reasons) == 0 {
 			continue
 		}
