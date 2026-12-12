@@ -1,6 +1,6 @@
 # M4 Tier-A CoVe report: kill switch, supervisory governor, full-flow sentinel, injection defense
 
-Status: PROPOSED (awaiting approval at the M4 gate). Design: `docs/milestones/M4-design.md`.
+Status: APPROVED 2026-12-12 (Ram, "Approve M4 as recommended"). Design: `docs/milestones/M4-design.md`.
 Every answer below comes from a command run on branch `m4/killswitch-governor-sentinel` on
 2026-12-12, against a real PostgreSQL 16 cluster (`scripts/pg-test.sh`), an in-process NATS
 JetStream server (`internal/testnats`), the in-process OIDC issuer, the embedded OPA policy and

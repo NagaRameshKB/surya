@@ -1,6 +1,6 @@
 # M4 design: dual kill switch, supervisory governor, full-flow sentinel, injection defense
 
-Status: PROPOSED (awaiting approval at the M4 gate). Verification: `M4-cove-report.md`
+Status: APPROVED 2026-12-12 (Ram, "Approve M4 as recommended"). Verification: `M4-cove-report.md`
 Depends on: M1 (tenancy, authz, audit, secrets), M2 (llmgw), M3 (registries, HITL, mcpgw,
 a2agw, orchestrator, sandbox), all approved 2026-12-12. Threats closed here: T1, R2, D1, D3,
 E1, E2 (M0-design §4).
