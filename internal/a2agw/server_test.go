@@ -65,7 +65,7 @@ func newA2A(t *testing.T) *a2aFx {
 	runs := &fakeRuns{}
 	srv := &Server{
 		DB: db.App, Authz: az, Audit: audit.Recorder{DB: db.App}, Runs: runs, Agent: "triage",
-		AllowedTools: []string{"demo-ops/read_metrics"}, Card: card,
+		AllowedTools: []string{"demo-ops/read_metrics"}, Card: card, Halt: &fakeHalt{}, Governor: newGov(),
 	}
 	return &a2aFx{t: t, db: db, srv: srv, runs: runs, tid: tid, envs: envs, pub: pub}
 }

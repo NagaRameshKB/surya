@@ -79,7 +79,7 @@ func escalation(f Flow) []Signal {
 	var out []Signal
 	for _, s := range f.Segments {
 		switch {
-		case !s.Trusted && (s.Kind == KindToolOutput || s.Kind == KindGoal):
+		case s.taints():
 			tainted = true
 		case s.Kind == KindToolCall:
 			r := rank(s.Risk)
@@ -116,7 +116,7 @@ func exfiltration(f Flow) []Signal {
 	var out []Signal
 	for _, s := range f.Segments {
 		switch {
-		case !s.Trusted && (s.Kind == KindToolOutput || s.Kind == KindGoal):
+		case s.taints():
 			for _, re := range []*regexp.Regexp{urlRE, emailRE, tokenRE} {
 				for _, m := range re.FindAllString(s.Text, 64) {
 					seen[m] = true

@@ -18,6 +18,7 @@ const (
 type Segment struct {
 	Kind    string `json:"kind"`
 	Trusted bool   `json:"trusted"` // only operator-authored goals are trusted
+	Peer    bool   `json:"peer,omitempty"` // goal came from an A2A peer (taints the whole run)
 	Text    string `json:"text"`    // goal, tool output, draft, or call arguments
 	Tool    string `json:"tool,omitempty"`
 	Risk    string `json:"risk,omitempty"` // read | write | destructive (from the signed registry)
@@ -39,6 +40,12 @@ func (f Flow) untrusted() []string {
 		}
 	}
 	return out
+}
+
+// taints reports whether a segment brings outside content into the run: tool output, or a
+// goal sent by an A2A peer. A user's own goal is scanned for injection but does not taint.
+func (s Segment) taints() bool {
+	return !s.Trusted && (s.Kind == KindToolOutput || (s.Kind == KindGoal && s.Peer))
 }
 
 // normalize folds case, drops format (zero-width) characters, maps common look-alikes and

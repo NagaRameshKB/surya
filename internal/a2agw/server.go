@@ -6,6 +6,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"regexp"
+	"slices"
 	"strings"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
@@ -47,7 +49,24 @@ type Server struct {
 	AllowedTools []string
 	Card         []byte // the signed Agent Card, served as is
 	Log          *slog.Logger
+	Halt         Halter   // kill switch (M4): no new runs while the platform is halted
+	Governor     Governor // trigger storms, delegation depth and cycles (M4)
 }
+
+// Halter is satisfied by *killswitch.State.
+type Halter interface {
+	Halted(ctx context.Context) error
+}
+
+// Governor is satisfied by *governor.Bus.
+type Governor interface {
+	Check(ctx context.Context, kind suryav1.TelemetryKind, agent, tool, argsSHA string, chain []string) error
+}
+
+// MaxChain bounds the delegation chain a peer may declare.
+const MaxChain = 8
+
+var agentNameRE = regexp.MustCompile(`^[A-Za-z0-9:._@/-]{1,128}$`)
 
 func (s *Server) log() *slog.Logger {
 	if s.Log != nil {
@@ -105,6 +124,12 @@ func (s *Server) allowed(ctx context.Context, action string) bool {
 
 type sendRequest struct {
 	Message struct {
+		Metadata struct {
+			// Delegation is the chain of agents that led to this request, outermost first.
+			// It is peer-declared: it can only add hops (the peer itself is always appended),
+			// which is enough to stop recursion between cooperating platforms.
+			Delegation []string `json:"dev.surya/delegation"`
+		} `json:"metadata"`
 		MessageID string `json:"messageId"`
 		Role      string `json:"role"`
 		TaskID    string `json:"taskId"`
@@ -115,6 +140,20 @@ type sendRequest struct {
 			Data json.RawMessage `json:"data"`
 		} `json:"parts"`
 	} `json:"message"`
+}
+
+// chain validates the declared delegation chain and appends the authenticated peer.
+func (r sendRequest) chain(peer string) ([]string, bool) {
+	c := r.Message.Metadata.Delegation
+	if len(c) > MaxChain {
+		return nil, false
+	}
+	for _, a := range c {
+		if !agentNameRE.MatchString(a) {
+			return nil, false
+		}
+	}
+	return append(slices.Clone(c), peer), true
 }
 
 // goal extracts the peer's text; anything else is refused rather than silently dropped.
@@ -152,6 +191,19 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p, _ := tenancy.From(ctx)
+	chain, ok := req.chain(p.Subject)
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "INVALID_ARGUMENT", "INVALID_PARAMS", "invalid delegation metadata")
+		return
+	}
+	if s.Halt == nil || s.Halt.Halted(ctx) != nil {
+		writeErr(w, http.StatusServiceUnavailable, "UNAVAILABLE", "HALTED", "the platform is halted")
+		return
+	}
+	if s.Governor == nil || s.Governor.Check(ctx, suryav1.TelemetryKind_TELEMETRY_KIND_RUN_START, s.Agent, "", "", chain) != nil {
+		writeErr(w, http.StatusTooManyRequests, "RESOURCE_EXHAUSTED", "THROTTLED", "refused by the platform governor")
+		return
+	}
 	t, err := s.create(ctx, p, goal)
 	if err != nil {
 		s.log().Error("a2a task create failed", "err", err.Error())
@@ -161,6 +213,9 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	in := &suryav1.AgentRunInput{
 		RunId: t.ID, Agent: s.Agent, Goal: goal, External: true, TenantId: p.TenantID,
 		EnvironmentId: p.EnvironmentID, EnvKind: p.EnvKind, RequestedBy: p.Subject, AllowedTools: s.AllowedTools,
+	}
+	for _, a := range chain {
+		in.Delegation = append(in.Delegation, &suryav1.DelegationLink{Agent: a, TenantId: p.TenantID})
 	}
 	if err := s.Runs.Start(ctx, in); err != nil {
 		s.log().Error("a2a run start failed", "task", t.ID, "err", err.Error())
