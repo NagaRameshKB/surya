@@ -26,14 +26,26 @@ type prepared struct {
 	canonical []byte
 	digest    string
 	text      string
+	system    string // verified agent prompt, trusted channel
+	promptSHA string
 }
 
-func (g *Gateway) prepare(c Call) (prepared, error) {
+func (g *Gateway) prepare(ctx context.Context, c Call) (prepared, error) {
 	msgs, toolTaint, err := normalize(c.Messages)
 	if err != nil {
 		return prepared{}, err
 	}
 	p := prepared{model: c.Model, msgs: msgs, maxTokens: c.MaxTokens, tainted: c.Tainted || toolTaint}
+	if c.Agent != "" {
+		if g.Prompts == nil {
+			return prepared{}, fmt.Errorf("%w: agent prompts are not configured", ErrForbidden)
+		}
+		pr, err := g.Prompts.Load(ctx, c.Agent)
+		if err != nil {
+			return prepared{}, fmt.Errorf("%w: system prompt for %q unavailable: %w", ErrForbidden, c.Agent, err)
+		}
+		p.system, p.promptSHA = pr.Text, pr.SHA256
+	}
 	if p.model == "" {
 		p.model = "auto"
 	}
@@ -48,7 +60,8 @@ func (g *Gateway) prepare(c Call) (prepared, error) {
 		MaxTokens int       `json:"max_tokens"`
 		Messages  []Message `json:"messages"`
 		Quar      bool      `json:"quarantined"`
-	}{p.model, p.maxTokens, p.msgs, c.Quarantined})
+		Prompt    string    `json:"prompt_sha256,omitempty"`
+	}{p.model, p.maxTokens, p.msgs, c.Quarantined, p.promptSHA})
 	if err != nil {
 		return prepared{}, err
 	}
@@ -85,7 +98,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 	if err := g.authorize(ctx, pr); err != nil {
 		return Result{}, err
 	}
-	p, err := g.prepare(c)
+	p, err := g.prepare(ctx, c)
 	if err != nil {
 		return Result{}, err
 	}
@@ -121,7 +134,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 	if err := g.Audit.Record(ctx, audit.Event{Type: "llm.invoke", Payload: map[string]any{
 		"request_digest": p.digest, "requested_model": p.model, "routed_model": d.Candidates[0].Name,
 		"tier": d.Tier.String(), "input_trust": trust.String(), "reserved_micro_usd": d.Reserve,
-		"complexity": d.Complexity, "stream": emit != nil,
+		"complexity": d.Complexity, "stream": emit != nil, "agent": c.Agent, "prompt_sha256": p.promptSHA,
 	}}); err != nil {
 		g.settle(ctx, resv, 0)
 		return Result{}, errors.Join(ErrUnavailable, err)
@@ -132,9 +145,9 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 func (g *Gateway) call(ctx context.Context, p prepared, d router.Decision, resv budget.Reservation,
 	entry cache.Entry, cacheable bool, emit func(Chunk) error,
 ) (Result, error) {
-	req := Request{Messages: p.msgs, MaxTokens: p.maxTokens}
+	req := Request{System: p.system, Messages: p.msgs, MaxTokens: p.maxTokens}
 	if p.tainted {
-		req.System = untrustedPreamble
+		req.System = strings.TrimSpace(p.system + "\n\n" + untrustedPreamble)
 	}
 	cands := make([]Candidate, 0, len(d.Candidates))
 	for _, m := range d.Candidates {

@@ -42,10 +42,11 @@ type Config struct {
 		Audience       string   `json:"audience"`
 		AllowedClients []string `json:"allowed_clients"`
 	} `json:"oidc"`
-	DatabaseDSNEnv string `json:"database_dsn_env"`
-	KEKEnv         string `json:"kek_env"`
-	CacheKeyEnv    string `json:"cache_key_env"`
-	CommitSHA      string `json:"commit_sha"`
+	DatabaseDSNEnv string            `json:"database_dsn_env"`
+	KEKEnv         string            `json:"kek_env"`
+	CacheKeyEnv    string            `json:"cache_key_env"`
+	CommitSHA      string            `json:"commit_sha"`
+	PromptKeys     map[string]string `json:"prompt_keys"`
 	Cache          struct {
 		Enabled           bool    `json:"enabled"`
 		TTLSeconds        int64   `json:"ttl_seconds"`

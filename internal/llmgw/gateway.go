@@ -12,6 +12,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/llmgw/budget"
 	"github.com/NagaRameshKB/surya/internal/llmgw/cache"
 	"github.com/NagaRameshKB/surya/internal/llmgw/router"
+	"github.com/NagaRameshKB/surya/internal/registry/prompts"
 	"github.com/NagaRameshKB/surya/internal/telemetry"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
@@ -19,6 +20,12 @@ import (
 // Authorizer is satisfied by *authz.Authorizer.
 type Authorizer interface {
 	Decide(ctx context.Context, action string, res authz.Resource) (authz.Decision, error)
+}
+
+// PromptLoader returns the verified system prompt deployed for an agent in the caller's
+// environment (satisfied by *prompts.Registry). Any error means no model call (invariant 4).
+type PromptLoader interface {
+	Load(ctx context.Context, agent string) (prompts.Prompt, error)
 }
 
 // Auditor records an event in the caller's hash-chained ledger.
@@ -70,6 +77,7 @@ type Gateway struct {
 	Router   *router.Router
 	Models   map[string]ModelEntry
 	Failover *Failover
+	Prompts  PromptLoader // nil: calls naming an agent are refused
 	Log      *slog.Logger
 
 	CacheSecret      []byte
@@ -81,6 +89,7 @@ type Gateway struct {
 
 // Call is one caller request after HTTP decoding.
 type Call struct {
+	Agent       string // optional; selects the agent's verified system prompt
 	Model       string // "auto", "" or a configured model name
 	Messages    []Message
 	MaxTokens   int

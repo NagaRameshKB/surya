@@ -18,6 +18,8 @@ import (
 	"github.com/NagaRameshKB/surya/internal/llmgw/cache"
 	"github.com/NagaRameshKB/surya/internal/llmgw/httpapi"
 	"github.com/NagaRameshKB/surya/internal/llmgw/router"
+	"github.com/NagaRameshKB/surya/internal/registry/prompts"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 	"github.com/NagaRameshKB/surya/policy"
 )
@@ -87,6 +89,13 @@ func Build(ctx context.Context, cfg Config, d Deps) (http.Handler, error) {
 		Failover: &llmgw.Failover{Halt: d.Halt}, Log: d.Log, CacheSecret: ck,
 		Scope:            cache.Scope{CommitSHA: cfg.CommitSHA, PolicyVersion: PolicyVersion()},
 		DefaultMaxTokens: 1024, MaxTokensCap: cfg.Router.MaxTokensCap, SLAms: cfg.Router.LatencySLAms,
+	}
+	if len(cfg.PromptKeys) > 0 {
+		keys, err := signing.ParseKeyring(cfg.PromptKeys)
+		if err != nil {
+			return nil, err
+		}
+		g.Prompts = &prompts.Registry{DB: d.DB, Keys: keys}
 	}
 	if g.MaxTokensCap == 0 {
 		g.MaxTokensCap = 16000

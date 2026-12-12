@@ -1,0 +1,29 @@
+syntax = "proto3";
+
+package surya.v1;
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// PlanStep is one tool invocation proposed by the planner. It is untrusted model output:
+// the orchestrator validates it against the agent's pack bindings and the tool registry.
+message PlanStep {
+  string tool = 1;
+  string arguments_json = 2;
+}
+
+// AgentRunInput starts a durable agent run.
+message AgentRunInput {
+  string run_id = 1;
+  string agent = 2;
+  string goal = 3; // untrusted user or peer content
+  bool external = 4; // true when the goal came from an A2A peer
+}
+
+// AgentRunResult is the verified outcome of a run.
+message AgentRunResult {
+  string run_id = 1;
+  string state = 2; // A2A TASK_STATE_* name
+  string answer = 3;
+  repeated string verification_questions = 4;
+  repeated string tool_calls = 5;
+}
