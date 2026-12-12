@@ -252,6 +252,7 @@ func exampleAgentGW(t *testing.T) string {
 func withPlane(cfg *agentgw.Config, rig *kstest.Rig, fallback string) func(string) string {
 	cfg.Killswitch.PublicKeys, cfg.Killswitch.SigningKeyID = rig.Cfg.Killswitch.PublicKeys, kstest.KeyID
 	cfg.Killswitch.Replicas = 1
+	cfg.Sandbox, cfg.Release = nil, nil // M5 sections have their own suites (release_test.go)
 	return func(k string) string {
 		if k == cfg.Killswitch.SigningKeyEnv {
 			return rig.Seed
