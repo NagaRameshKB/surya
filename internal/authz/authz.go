@@ -32,13 +32,28 @@ type Decision struct {
 	Reasons      []string
 }
 
+// ErrUnknownEnvironment is what a ProfileLookup returns for an environment that does not
+// exist in the caller's tenant: a plain deny, not an outage.
+var ErrUnknownEnvironment = errors.New("authz: unknown environment")
+
 // ErrDenied is returned by Authorize for any non-allow decision.
 var ErrDenied = errors.New("authz: denied")
+
+// ProfileLookup returns the policy profile of environment envID of tenantID (Rule 26, M6).
+// It runs in the caller's tenancy scope, so another tenant's environment is not found.
+type ProfileLookup func(ctx context.Context, tenantID, envID string) (string, error)
 
 // Authorizer holds the prepared policy query; it is safe for concurrent use.
 type Authorizer struct {
 	q rego.PreparedEvalQuery
+	// Profiles resolves the target environment's policy profile; a lookup error denies.
+	// Without it every environment is evaluated under the "default" profile.
+	Profiles ProfileLookup
 }
+
+// emergency actions never wait on the profile lookup (a database): a halt must work while
+// PostgreSQL is down (M4 D1). Profiles cannot relax a halt; they only add requirements.
+var emergency = map[string]bool{"run.halt": true, "killswitch.halt_global": true}
 
 // New compiles the embedded policy.
 func New(ctx context.Context) (*Authorizer, error) {
@@ -75,6 +90,20 @@ func (a *Authorizer) Decide(ctx context.Context, action string, res Resource) (D
 		},
 		"action":   action,
 		"resource": res,
+	}
+	if a.Profiles != nil && !emergency[action] {
+		env := res.EnvironmentID
+		if env == "" {
+			env = p.EnvironmentID
+		}
+		prof, err := a.Profiles(ctx, p.TenantID, env)
+		if errors.Is(err, ErrUnknownEnvironment) {
+			return Decision{Reasons: []string{"environment not found in tenant"}}, nil
+		}
+		if err != nil {
+			return Decision{Reasons: []string{"policy profile unavailable"}}, fmt.Errorf("authz: profile: %w", err)
+		}
+		input["env"] = map[string]any{"profile": prof}
 	}
 	rs, err := a.q.Eval(ctx, rego.EvalInput(input))
 	if err != nil {

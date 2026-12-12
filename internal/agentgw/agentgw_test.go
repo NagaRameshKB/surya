@@ -39,14 +39,22 @@ func example(t *testing.T) []byte {
 
 func TestParse(t *testing.T) {
 	c, err := Parse(example(t))
-	if err != nil || c.A2A.Agent != "triage" || c.Temporal.Namespace != "surya" || len(c.MCPServers) != 1 {
+	if err != nil || c.A2A.Agent != "triage" || c.Temporal.Namespace != "surya" || len(c.MCPServers) != 1 ||
+		len(c.SecretBackends) != 1 || c.Console.ClientID != "surya-console" {
 		t.Fatalf("%+v %v", c, err)
+	}
+	env := strings.Replace(string(example(t)), "credential: none}", "credential: environment}", 1)
+	if c, err := Parse([]byte(env)); err != nil || c.MCPServers[0].Credential != "environment" {
+		t.Fatalf("environment credential: %v", err)
 	}
 	bad := map[string]string{
 		"credential backend":   strings.Replace(string(example(t)), "credential: none", "credential: vault", 1),
 		"duplicate server":     strings.Replace(string(example(t)), "  - {name: demo-ops, credential: none}", "  - {name: demo-ops, credential: none}\n  - {name: demo-ops, credential: none}", 1),
 		"a2a without temporal": strings.Replace(string(example(t)), "temporal:\n", "temporal_off:\n", 1),
 		"http issuer":          strings.Replace(string(example(t)), "https://idp", "http://idp", 1),
+		"duplicate backend": strings.Replace(string(example(t)), "secret_backends:\n", "secret_backends:\n  - {name: idp-dev, kind: token_exchange, "+
+			"token_endpoint: \"https://x\", subject_token_file: /t, audiences: {a: b}}\n", 1),
+		"http token endpoint": strings.Replace(string(example(t)), "token_endpoint: https://", "token_endpoint: http://", 1),
 	}
 	for name, raw := range bad {
 		if _, err := Parse([]byte(raw)); err == nil {

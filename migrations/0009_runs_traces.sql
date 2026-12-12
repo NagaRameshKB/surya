@@ -61,3 +61,9 @@ $$;
 GRANT SELECT, INSERT ON surya.agent_runs, surya.trace_events TO surya_app;
 GRANT UPDATE (state, step, plan, proposed, sentinel_score, detail, updated_at, finished_at)
   ON surya.agent_runs TO surya_app;
+
+-- Rule 26: per-run FinOps cap. A reservation made inside an agent run carries the run id so
+-- that the run's total spend can be bounded by environments.per_run_budget_micro_usd.
+ALTER TABLE surya.llm_reservations ADD COLUMN run_id text CHECK (run_id IS NULL OR length(run_id) <= 128);
+CREATE INDEX llm_reservations_run ON surya.llm_reservations (tenant_id, environment_id, run_id, period_start)
+  WHERE run_id IS NOT NULL;

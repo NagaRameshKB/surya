@@ -36,7 +36,27 @@
         "required": ["name", "credential"],
         "properties": {
           "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$"},
-          "credential": {"description": "Secrets backend that mints the per-call lease, or none.", "type": "string", "pattern": "^(none|[a-z0-9][a-z0-9-]{0,62})$"}
+          "credential": {"description": "none, or environment: a per-call lease from the backend the calling environment's secret_backend names (Rule 26).", "enum": ["none", "environment"]}
+        }
+      }
+    },
+    "secret_backends": {
+      "type": "array", "maxItems": 64,
+      "description": "M6: platform-defined secret backends; an environment uses the one its secret_backend names.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "token_endpoint", "subject_token_file", "audiences"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"},
+          "kind": {"const": "token_exchange"},
+          "token_endpoint": {"type": "string", "pattern": "^https://"},
+          "revoke_endpoint": {"type": "string", "pattern": "^https://"},
+          "client_id": {"type": "string", "minLength": 1, "maxLength": 256},
+          "subject_token_file": {"type": "string", "pattern": "^/"},
+          "audiences": {"type": "object", "minProperties": 1, "maxProperties": 64,
+            "description": "MCP server URL -> token audience; servers not listed get no credential.",
+            "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 256}}
         }
       }
     },

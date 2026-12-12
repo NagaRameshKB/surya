@@ -17,12 +17,22 @@ import (
 
 type backendKey struct{ tenant, env, name string }
 
+// EnvironmentBackend is the Backend name of a request that leases from whatever backend the
+// caller's environment names (Rule 26, M6).
+const EnvironmentBackend = "environment"
+
 // Broker issues and revokes leases. It is safe for concurrent use.
 type Broker struct {
 	db       tenancy.Beginner
 	now      func() time.Time
 	mu       sync.RWMutex
 	backends map[backendKey]Backend
+	shared   map[string]Backend
+
+	// EnvBackend returns the secret backend an environment is bound to (envmgr settings).
+	// When set, a lease is only issued from that backend: any other name is refused and
+	// audited, and a lookup failure refuses (fail closed).
+	EnvBackend func(ctx context.Context, tenantID, envID string) (string, error)
 }
 
 // NewBroker creates a broker writing lease metadata and audit records through db.
@@ -37,10 +47,24 @@ func (b *Broker) Register(tenantID, environmentID, name string, be Backend) {
 	b.backends[backendKey{tenantID, environmentID, name}] = be
 }
 
+// RegisterShared makes a platform-defined backend available to every environment whose
+// secret_backend names it. Grants still carry the caller's tenant and environment.
+func (b *Broker) RegisterShared(name string, be Backend) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.shared == nil {
+		b.shared = map[string]Backend{}
+	}
+	b.shared[name] = be
+}
+
 func (b *Broker) backend(p tenancy.Principal, name string) (Backend, error) {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
 	be, ok := b.backends[backendKey{p.TenantID, p.EnvironmentID, name}]
+	if !ok {
+		be, ok = b.shared[name]
+	}
 	if !ok {
 		return nil, fmt.Errorf("%w: %q in environment %s", ErrNoBackend, name, p.EnvironmentID)
 	}
@@ -59,6 +83,9 @@ func (b *Broker) Issue(ctx context.Context, req Request) (Lease, error) {
 	}
 	if req.TaskID == "" || req.Tool == "" || req.Target == "" || req.Backend == "" {
 		return Lease{}, fmt.Errorf("%w: task, tool, target and backend are required", ErrBadRequest)
+	}
+	if req.Backend, err = b.envBackend(ctx, p, req); err != nil {
+		return Lease{}, err
 	}
 	be, err := b.backend(p, req.Backend)
 	if err != nil {
@@ -100,6 +127,28 @@ func (b *Broker) Issue(ctx context.Context, req Request) (Lease, error) {
 		ID: g.LeaseID, Backend: req.Backend, TaskID: g.TaskID, Tool: g.Tool,
 		Target: g.Target, IssuedAt: issued, ExpiresAt: g.ExpiresAt, Credential: cred,
 	}, nil
+}
+
+// envBackend applies the environment's backend binding to req.
+func (b *Broker) envBackend(ctx context.Context, p tenancy.Principal, req Request) (string, error) {
+	if b.EnvBackend == nil {
+		if req.Backend == EnvironmentBackend {
+			return "", fmt.Errorf("%w: environment backends are not configured", ErrNoBackend)
+		}
+		return req.Backend, nil
+	}
+	want, err := b.EnvBackend(ctx, p.TenantID, p.EnvironmentID)
+	if err != nil {
+		return "", fmt.Errorf("%w: environment backend: %v", ErrNoBackend, err)
+	}
+	if req.Backend == EnvironmentBackend || req.Backend == want {
+		return want, nil
+	}
+	g := Grant{TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, TaskID: req.TaskID, Tool: req.Tool, Target: req.Target}
+	if err := b.record(ctx, "secret.lease.refused", g, req.Backend); err != nil {
+		return "", err
+	}
+	return "", fmt.Errorf("%w: backend %q is not this environment's (%q)", ErrScope, req.Backend, want)
 }
 
 func (b *Broker) record(ctx context.Context, typ string, g Grant, backend string) error {

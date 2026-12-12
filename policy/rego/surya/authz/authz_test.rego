@@ -197,3 +197,33 @@ test_tenant_level_scope_does_not_leak_to_other_actions if {
 	p := with_res(req(["tenant_admin"], "testing", "mfa", "release.promote"), "env_kind", "prod")
 	"non-prod principal cannot act on prod" in authz.deny with input as p
 }
+
+with_profile(r, p) := object.union(r, {"env": {"profile": p}})
+
+test_default_profile_when_absent if {
+	authz.decision.allow with input as req(["developer"], "dev", "pwd", "agent.deploy")
+	authz.decision.allow with input as with_profile(req(["developer"], "dev", "pwd", "agent.deploy"), "default")
+}
+
+test_unknown_profile_denies_everything if {
+	r := with_profile(req(["tenant_admin"], "dev", "mfa", "agent.read"), "lenient")
+	"unknown policy profile \"lenient\"" in authz.deny with input as r
+}
+
+test_strict_profile_needs_mfa_for_changes if {
+	r := with_profile(req(["developer"], "dev", "pwd", "agent.deploy"), "strict")
+	"strict profile: every change requires MFA (acr)" in authz.deny with input as r
+	authz.decision.allow with input as with_profile(req(["developer"], "dev", "mfa", "agent.deploy"), "strict")
+	authz.decision.allow with input as with_profile(req(["viewer"], "dev", "pwd", "agent.read"), "strict")
+}
+
+test_strict_profile_pauses_every_write_tool if {
+	w := req(["agent_runtime"], "dev", "", "tool.call.write")
+	not authz.requires_hitl with input as w
+	authz.requires_hitl with input as with_profile(w, "strict")
+	authz.decision.allow with input as with_profile(w, "strict")
+	review := with_profile(req(["hitl_reviewer"], "dev", "pwd", "hitl.decide"), "strict")
+	"strict profile: every change requires MFA (acr)" in authz.deny with input as review
+	approved := with_res(with_profile(w, "strict"), "hitl_approved", true)
+	authz.decision.allow with input as approved
+}

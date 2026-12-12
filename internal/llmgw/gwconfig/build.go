@@ -13,6 +13,7 @@ import (
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/envmgr"
 	"github.com/NagaRameshKB/surya/internal/llmgw"
 	"github.com/NagaRameshKB/surya/internal/llmgw/budget"
 	"github.com/NagaRameshKB/surya/internal/llmgw/cache"
@@ -92,6 +93,7 @@ func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, erro
 	if err != nil {
 		return nil, err
 	}
+	az.Profiles = (&envmgr.Profiles{DB: d.DB}).Profile // Rule 26 policy profiles (M6)
 	kek, err := key32(d.Getenv, cfg.KEKEnv)
 	if err != nil {
 		return nil, err

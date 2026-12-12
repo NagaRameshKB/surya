@@ -72,6 +72,8 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	if err != nil {
 		return nil, err
 	}
+	profiles := &envmgr.Profiles{DB: d.DB}
+	az.Profiles = profiles.Profile // Rule 26 policy profiles (M6)
 	keys, err := signing.ParseKeyring(cfg.ToolKeys)
 	if err != nil {
 		return nil, err
@@ -89,6 +91,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	}
 	reg := &tools.Registry{DB: d.DB, Keys: keys}
 	broker := secrets.NewBroker(d.DB)
+	bindSecrets(cfg, broker, profiles, secretsClient)
 	b.MCP = &mcpgw.Gateway{
 		Registry: reg, Authz: az, Approvals: b.HITL,
 		Leases: broker, Audit: rec, Upstream: mcpgw.NewUpstream(up), Backends: backends,
