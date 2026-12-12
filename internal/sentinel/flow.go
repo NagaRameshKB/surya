@@ -17,9 +17,9 @@ const (
 // Segment is one element of a run's history, in order.
 type Segment struct {
 	Kind    string `json:"kind"`
-	Trusted bool   `json:"trusted"` // only operator-authored goals are trusted
+	Trusted bool   `json:"trusted"`        // only operator-authored goals are trusted
 	Peer    bool   `json:"peer,omitempty"` // goal came from an A2A peer (taints the whole run)
-	Text    string `json:"text"`    // goal, tool output, draft, or call arguments
+	Text    string `json:"text"`           // goal, tool output, draft, or call arguments
 	Tool    string `json:"tool,omitempty"`
 	Risk    string `json:"risk,omitempty"` // read | write | destructive (from the signed registry)
 }

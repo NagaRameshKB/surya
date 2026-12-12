@@ -25,8 +25,11 @@ policy/data/         OPA data (license allowlist, …)
 domain-packs/        pluggable data-only bundles; core-ops-demo is the reference pack
 deploy/              compose/ (single node), helm/ (k8s), airgap/ (offline bundles)
 web/                 React + Vite console (M6)
-test/                integration/ (tag integration), rls/ (tag rls), dast/, bench/
+test/                integration/ (tag integration), rls/ (tag rls), dast/, bench/ (tag bench)
 internal/testpg      throw-away migrated Postgres per test; internal/testoidc: in-process IdP
+internal/testnats    in-process JetStream; internal/killswitch/kstest: running halt plane (tests)
+internal/killswitch/plane  NATS conn + kill-switch State + governor Bus, built from config
+internal/orchestrator/quarantine  dual-LLM extractor: tool output -> bounded JSON data
 internal/httpx       shared HTTP hardening; internal/agentgw assembles surya-agentgw from config
 internal/registry/regtest  signed pack-manifest fixtures (tests only)
 supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
@@ -77,6 +80,8 @@ no cycles; domain packs are data and are never imported by Go code.
 - LLM gateway: `docs/milestones/M2-design.md`; example config `deploy/gateway/gateway.example.yaml`
 - Agent gateway (MCP/A2A/HITL/orchestrator): `docs/milestones/M3-design.md`; example
   `deploy/agentgw/agentgw.example.yaml`; signing scheme in `internal/registry/signing`
+- Kill switch / governor / sentinel: `docs/milestones/M4-design.md`; protos `killswitch`,
+  `governor`, `sentinel`; halt state lives in NATS KV `surya_halt_{runs,global,lifts}`
 - DB: `migrations/*.sql` · RLS scope GUCs: `surya.tenant_id`, `surya.environment_id`, set only by
   `tenancy.WithTx` (transaction-local) · Audit hash preimage: `docs/milestones/M1-design.md`
 - Policies: `policy/rego/surya/{authz,supplychain/license}` · License data:
@@ -98,6 +103,7 @@ make sec-vuln      # govulncheck + trivy vuln (0 high/critical)
 make sec-license   # OPA license gate over stack manifest + SBOM
 make sbom          # CycloneDX + SPDX into build/sbom/
 make sec-dast      # DAST attack harness vs the running gateway (test/dast, tag dast)
+make bench-killswitch  # halt propagation p99 < 100 ms across 20 processes (test/bench)
 make verify-all    # everything above; CI runs exactly this
 ```
 A `PENDING(Mx)` line is not a pass; it marks a suite that does not exist yet.

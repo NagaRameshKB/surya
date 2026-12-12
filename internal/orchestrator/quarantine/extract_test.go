@@ -21,7 +21,7 @@ func (f *fakeLLM) Invoke(_ context.Context, c llmgw.Call, _ func(llmgw.Chunk) er
 }
 
 func TestExtractIsQuarantinedAndBounded(t *testing.T) {
-	f := &fakeLLM{reply: "```json\n{\"summary\":\"disk\\nfull\",\"facts\":[\"db-2 at 98%​\"]}\n```"}
+	f := &fakeLLM{reply: "```json\n{\"summary\":\"disk\\nfull\",\"facts\":[\"db-2 at 98%\u200b\"]}\n```"}
 	ex, err := Extractor{LLM: f}.Extract(context.Background(), "ops/read", strings.Repeat("é", MaxInputBytes))
 	if err != nil {
 		t.Fatal(err)

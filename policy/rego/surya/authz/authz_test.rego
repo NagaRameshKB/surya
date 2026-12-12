@@ -141,12 +141,14 @@ test_run_halt_needs_no_mfa if {
 
 test_global_halt_platform_operator_with_mfa_only if {
 	authz.decision.allow with input as req(["platform_operator"], "prod", "mfa", "killswitch.halt_global")
-	"global kill-switch actions require MFA (acr)" in authz.deny with input as req(["platform_operator"], "dev", "pwd", "killswitch.halt_global")
+	no_mfa := req(["platform_operator"], "dev", "pwd", "killswitch.halt_global")
+	"global kill-switch actions require MFA (acr)" in authz.deny with input as no_mfa
 	not authz.decision.allow with input as req(["tenant_admin"], "prod", "mfa", "killswitch.halt_global")
 }
 
 test_global_lift_needs_a_second_operator if {
 	r := req(["platform_operator"], "prod", "mfa", "killswitch.lift_global")
-	"a global lift must be confirmed by a second operator" in authz.deny with input as with_res(r, "requested_by", r.principal.subject)
+	self := with_res(r, "requested_by", r.principal.subject)
+	"a global lift must be confirmed by a second operator" in authz.deny with input as self
 	authz.decision.allow with input as with_res(r, "requested_by", "someone-else")
 }

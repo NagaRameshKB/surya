@@ -34,7 +34,7 @@ func (g *Governor) storm(ev *suryav1.TelemetryEvent, now time.Time) Verdict {
 		w = newWindow(g.lim.StormRuns + 1)
 		g.storms[k] = w
 	}
-	w.add(now, g.lim.StormWindow, 1)
+	w.add(now, g.lim.StormWindow)
 	if w.count(now, g.lim.StormWindow) > g.lim.StormRuns {
 		g.throttled[k] = now.Add(g.lim.Cooldown)
 		return verdict(throttle, "trigger-storm", k,
@@ -62,7 +62,7 @@ func (g *Governor) toolCall(ev *suryav1.TelemetryEvent, now time.Time) Verdict {
 		w = newWindow(g.lim.RunCalls + 1)
 		g.runCalls[run] = w
 	}
-	w.add(now, g.lim.RunWindow, 1)
+	w.add(now, g.lim.RunWindow)
 	if w.count(now, g.lim.RunWindow) > g.lim.RunCalls {
 		return g.mark(ev, verdict(suspend, "run-flood", run,
 			fmt.Sprintf("more than %d tool calls in %v", g.lim.RunCalls, g.lim.RunWindow)))

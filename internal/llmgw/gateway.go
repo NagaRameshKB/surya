@@ -2,10 +2,10 @@ package llmgw
 
 import (
 	"context"
-
-	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"log/slog"
 	"strings"
+
+	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
