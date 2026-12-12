@@ -32,6 +32,11 @@ internal/killswitch/plane  NATS conn + kill-switch State + governor Bus, built f
 internal/orchestrator/quarantine  dual-LLM extractor: tool output -> bounded JSON data
 internal/httpx       shared HTTP hardening; internal/agentgw assembles surya-agentgw from config
 internal/registry/regtest  signed pack-manifest fixtures (tests only)
+internal/envmgr      org-defined environments (Rule 26 profile, budget, MCP allowlist, promote_from)
+internal/release     GitHub webhook + Actions OIDC ingest, signed bundles, promotion, rollback;
+                     bundle/ (canonical bundle), github/ (HMAC + OIDC checks), eval/ (EvalRun gate)
+internal/sandbox     reaper + kube.go (cluster deletion of sandbox pods / network policies)
+deploy/github/       example keyless release workflow (Actions pinned by SHA)
 supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
 scripts/             verification scripts; tools.lock pins every tool by version + SHA-256
 docs/                architecture/, milestones/, compliance/
@@ -82,6 +87,8 @@ no cycles; domain packs are data and are never imported by Go code.
   `deploy/agentgw/agentgw.example.yaml`; signing scheme in `internal/registry/signing`
 - Kill switch / governor / sentinel: `docs/milestones/M4-design.md`; protos `killswitch`,
   `governor`, `sentinel`; halt state lives in NATS KV `surya_halt_{runs,global,lifts}`
+- Release / environments / promotion: `docs/milestones/M5-design.md`; protos `release`, `environment`;
+  schemas `environment.v1`, `evalsuite.v1`; bundle format in `internal/release/bundle`; red-team corpus in `release/eval`
 - DB: `migrations/*.sql` · RLS scope GUCs: `surya.tenant_id`, `surya.environment_id`, set only by
   `tenancy.WithTx` (transaction-local) · Audit hash preimage: `docs/milestones/M1-design.md`
 - Policies: `policy/rego/surya/{authz,supplychain/license}` · License data:
@@ -102,7 +109,7 @@ make sec-secrets   # gitleaks tree + history
 make sec-vuln      # govulncheck + trivy vuln (0 high/critical)
 make sec-license   # OPA license gate over stack manifest + SBOM
 make sbom          # CycloneDX + SPDX into build/sbom/
-make sec-dast      # DAST attack harness vs the running gateway (test/dast, tag dast)
+make sec-dast      # DAST attack harness vs surya-gw and surya-agentgw incl. release (tag dast)
 make bench-killswitch  # halt propagation p99 < 100 ms across 20 processes (test/bench)
 make verify-all    # everything above; CI runs exactly this
 ```
