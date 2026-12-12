@@ -13,6 +13,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/a2agw"
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/envmgr"
 	"github.com/NagaRameshKB/surya/internal/httpx"
 	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
@@ -21,6 +22,8 @@ import (
 	"github.com/NagaRameshKB/surya/internal/orchestrator/hitl"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
+	"github.com/NagaRameshKB/surya/internal/release"
+	"github.com/NagaRameshKB/surya/internal/release/eval"
 	"github.com/NagaRameshKB/surya/internal/secrets"
 	"github.com/NagaRameshKB/surya/internal/sentinel"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
@@ -38,6 +41,10 @@ type Deps struct {
 	Worker   func(*orchestrator.Activities) // registers activities on the worker, if any
 	Plane    *plane.Plane                   // kill switch + governor runtime (M4, required)
 	Prompts  orchestrator.PromptLoader      // verified prompts for the Tier-B pin check (with temporal)
+	// M5: registers the eval workflow's activities on the worker; Actions overrides the
+	// GitHub Actions OIDC verifier (tests), otherwise built by discovery from the config.
+	EvalWorker func(*eval.Activities)
+	Actions    release.TokenVerifier
 }
 
 // Built is the assembled service.
@@ -47,6 +54,7 @@ type Built struct {
 	HITL    *hitl.Store
 	A2A     *a2agw.Server
 	Halts   *killswitch.Controller
+	Release *release.Service // nil unless configured (M5)
 }
 
 // Build wires the services. A2A needs temporal (enforced by the schema and here).
@@ -91,6 +99,14 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.Handle("POST /mcp/{server}", d.Authn(b.MCP))
 	b.HITL.Routes(mux, d.Authn)
+	(&envmgr.Manager{DB: d.DB, Authz: az}).Routes(mux, d.Authn)
+	if b.Release, err = buildRelease(ctx, cfg, d, az, keys); err != nil {
+		return nil, err
+	}
+	if b.Release != nil {
+		b.Release.Routes(mux, d.Authn)
+		mountEval(cfg, d, az, b.Release, mux)
+	}
 	if d.Runs != nil {
 		b.HITL.OnDecision = d.Runs.Signal
 		if d.Worker != nil {

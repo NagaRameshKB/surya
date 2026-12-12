@@ -45,6 +45,14 @@ type Config struct {
 		LLMGatewayConfig   string `json:"llm_gateway_config"`
 		HITLTimeoutSeconds int    `json:"hitl_timeout_seconds"`
 	} `json:"temporal"`
+	Release *struct {
+		KeyID         string `json:"key_id"`
+		SigningKeyEnv string `json:"signing_key_env"`
+		GitHub        struct {
+			Issuer   string `json:"issuer"`
+			Audience string `json:"audience"`
+		} `json:"github"`
+	} `json:"release"`
 	A2A *struct {
 		Agent        string   `json:"agent"`
 		AllowedTools []string `json:"allowed_tools"`

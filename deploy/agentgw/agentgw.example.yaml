@@ -31,6 +31,13 @@ temporal:
   namespace: surya
   llm_gateway_config: /etc/surya/gateway.yaml
   hitl_timeout_seconds: 86400
+# Release pipeline (M5): GitHub sync, signed bundles, promotion. The release key's seed is in
+# SURYA_RELEASE_KEY; its public half is trusted in tool_keys under the same id. Bundle uploads
+# carry a GitHub Actions OIDC token whose audience must be the one below.
+release:
+  key_id: "release:2026-12"
+  signing_key_env: SURYA_RELEASE_KEY
+  github: {issuer: https://token.actions.githubusercontent.com, audience: surya-release}
 a2a:
   agent: triage
   allowed_tools: [demo-ops/read_metrics, demo-ops/restart_service]

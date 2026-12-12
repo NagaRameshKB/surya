@@ -89,6 +89,25 @@
         "hitl_timeout_seconds": {"type": "integer", "minimum": 60, "maximum": 604800}
       }
     },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "M5 release pipeline. The release key signs bundles and the prompts and tool manifests they materialize; its public half must be listed in tool_keys under key_id.",
+      "required": ["key_id", "signing_key_env", "github"],
+      "properties": {
+        "key_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]{0,63}$"},
+        "signing_key_env": {"$ref": "#/$defs/envName"},
+        "github": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["audience"],
+          "properties": {
+            "issuer": {"type": "string", "pattern": "^https://"},
+            "audience": {"type": "string", "minLength": 1, "maxLength": 200}
+          }
+        }
+      }
+    },
     "a2a": {
       "type": "object",
       "additionalProperties": false,

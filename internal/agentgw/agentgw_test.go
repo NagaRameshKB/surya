@@ -13,8 +13,14 @@ import (
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/registry/prompts"
+	"github.com/NagaRameshKB/surya/internal/release/eval"
+	"github.com/NagaRameshKB/surya/internal/release/github"
 	"github.com/NagaRameshKB/surya/internal/testpg"
 )
+
+type noActions struct{}
+
+func (noActions) Verify(context.Context, string) (github.Claims, error) { return github.Claims{}, github.ErrToken }
 
 type noPrompts struct{}
 
@@ -56,19 +62,26 @@ func TestBuild(t *testing.T) {
 	c.Killswitch.PublicKeys, c.Killswitch.SigningKeyID = rig.Cfg.Killswitch.PublicKeys, kstest.KeyID
 	c.Killswitch.Replicas = 1
 	seed := make([]byte, ed25519.SeedSize)
+	relSeed := make([]byte, ed25519.SeedSize)
+	relSeed[0] = 7
+	relPub, _ := ed25519.NewKeyFromSeed(relSeed).Public().(ed25519.PublicKey)
+	c.ToolKeys["release:2026-12"] = base64.StdEncoding.EncodeToString(relPub)
 	env := map[string]string{
 		"SURYA_A2A_CARD_KEY": base64.StdEncoding.EncodeToString(seed), "SURYA_HALT_KEY": rig.Seed,
+		"SURYA_RELEASE_KEY": base64.StdEncoding.EncodeToString(relSeed),
 	}
 	pass := func(h http.Handler) http.Handler { return h }
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	d := Deps{DB: db.App, Authn: pass, Getenv: func(k string) string { return env[k] }, Plane: rig.Plane}
+	d := Deps{DB: db.App, Authn: pass, Getenv: func(k string) string { return env[k] }, Plane: rig.Plane, Actions: noActions{}}
 	if _, err := Build(ctx, c, d); err == nil {
 		t.Fatal("a2a without runs accepted")
 	}
 	var registered *orchestrator.Activities
+	var evals *eval.Activities
 	d.Runs = &orchestrator.Runs{}
 	d.Worker = func(a *orchestrator.Activities) { registered = a }
+	d.EvalWorker = func(a *eval.Activities) { evals = a }
 	if _, err := Build(ctx, c, d); err == nil {
 		t.Fatal("worker without prompt registry accepted")
 	}
@@ -77,16 +90,29 @@ func TestBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if registered == nil || registered.Tools == nil || registered.Halts == nil || b.HITL.OnDecision == nil {
+	if registered == nil || registered.Tools == nil || registered.Halts == nil || b.HITL.OnDecision == nil ||
+		evals == nil || b.Release == nil {
 		t.Fatal("worker not wired")
 	}
-	for path, want := range map[string]int{"/healthz": 200, "/.well-known/agent-card.json": 200, "/v1/halts/status": 200} {
+	for path, want := range map[string]int{
+		"/healthz": 200, "/.well-known/agent-card.json": 200, "/v1/halts/status": 200,
+		"/v1/environments": 503, "/v1/releases": 503, "/v1/releases/evaluations": 503,
+	} {
 		rec := httptest.NewRecorder()
 		b.Handler.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
 		if rec.Code != want || rec.Header().Get("X-Frame-Options") != "DENY" {
 			t.Errorf("%s: %d", path, rec.Code)
 		}
 	}
+	env["SURYA_RELEASE_KEY"] = base64.StdEncoding.EncodeToString(seed)
+	if _, err := Build(ctx, c, d); err == nil || !strings.Contains(err.Error(), "does not trust release key") {
+		t.Fatalf("untrusted release key accepted: %v", err)
+	}
+	env["SURYA_RELEASE_KEY"] = "short"
+	if _, err := Build(ctx, c, d); err == nil {
+		t.Fatal("bad release key accepted")
+	}
+	env["SURYA_RELEASE_KEY"] = base64.StdEncoding.EncodeToString(relSeed)
 	env["SURYA_HALT_KEY"] = base64.StdEncoding.EncodeToString(seed)
 	if _, err := Build(ctx, c, d); err == nil || !strings.Contains(err.Error(), "does not match") {
 		t.Fatalf("foreign halt key accepted: %v", err)
@@ -107,7 +133,7 @@ func TestBuild(t *testing.T) {
 	if _, err := Build(ctx, c, Deps{DB: db.App, Authn: pass, Getenv: os.Getenv}); err == nil {
 		t.Fatal("missing plane accepted")
 	}
-	c.A2A, c.ToolKeys = nil, map[string]string{"k": base64.StdEncoding.EncodeToString(make([]byte, 32))}
+	c.A2A, c.Release, c.ToolKeys = nil, nil, map[string]string{"k": base64.StdEncoding.EncodeToString(make([]byte, 32))}
 	if _, err := Build(ctx, c, Deps{DB: db.App, Authn: pass, Getenv: d.Getenv, Plane: rig.Plane}); err != nil {
 		t.Fatal(err)
 	}
