@@ -1,6 +1,6 @@
 # M5 design: GitHub sync, org-defined environments, commit-SHA promotion and rollback
 
-Status: PROPOSED (awaiting approval at the M5 gate). Verification: `M5-cove-report.md`
+Status: APPROVED 2026-12-12. Verification: `M5-cove-report.md`
 Depends on: M1–M4, all approved 2026-12-12. Threats closed here: S3, T4, E4 (M0-design §4),
 plus the M4 deferrals. GitHub facts checked 2026-12-12 against
 `token.actions.githubusercontent.com/.well-known/openid-configuration` (RS256; claims include

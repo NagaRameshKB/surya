@@ -4,8 +4,8 @@ Keep this file < 200 lines. It holds only: map, boundaries, invariants, schema l
 Full design: `docs/milestones/M<N>-design.md`. Stack + licenses: `docs/architecture/oss-stack.md`.
 
 ## Milestone gate (Rule 22)
-- Current milestone: **M5**. M0, M1, M2, M3 and M4 approved 2026-12-12. Do not start M6 work
-  until M5 is approved.
+- Current milestone: **M6**. M0, M1, M2, M3, M4 and M5 approved 2026-12-12. M6 is the last
+  milestone; stop for approval at its gate like the others.
 - Each milestone: write `docs/milestones/M<N>-design.md` first, then contracts, code, tests.
 - Close with `docs/milestones/M<N>-cove-report.md` (Tier-A CoVe: >= 6 falsification questions,
   each answered by a command's output) and **stop for human approval**.

@@ -1,6 +1,6 @@
 # M5 Tier-A CoVe report: GitHub sync, org-defined environments, commit-SHA promotion, rollback
 
-Status: AWAITING APPROVAL. Design: `docs/milestones/M5-design.md`.
+Status: APPROVED 2026-12-12 (Ram, "Approve M5 as recommended"). Design: `docs/milestones/M5-design.md`.
 Every answer below comes from a command run on branch `m5/github-environments-promotion` on
 2026-12-12, against a real PostgreSQL 16 cluster (`scripts/pg-test.sh`), an in-process NATS
 JetStream server, the in-process OIDC issuer (which also plays GitHub Actions' token issuer,
