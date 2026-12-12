@@ -1,5 +1,5 @@
 # METADATA
-# title: SURYA RBAC + ABAC authorization (M1, llm.invoke M2, agent tool calls M3, kill switch M4)
+# title: SURYA RBAC + ABAC authorization (M1, llm.invoke M2, tool calls M3, kill switch M4, releases M5)
 # description: >-
 #   Input: {principal: {subject, tenant_id, environment_id, env_kind, roles, acr},
 #           action, resource: {tenant_id, environment_id, env_kind, requires_hitl,
@@ -10,21 +10,29 @@ package surya.authz
 import rego.v1
 
 permissions := {
-	"viewer": {"agent.read", "run.read", "audit.read"},
+	"viewer": {"agent.read", "run.read", "audit.read", "release.read"},
 	"developer": {
 		"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "tool.call.read",
-		"llm.invoke",
+		"llm.invoke", "release.read", "release.evaluate",
 	},
 	"operator": {
 		"agent.read", "run.read", "audit.read", "run.start", "run.halt",
 		"tool.call.read", "tool.call.write", "llm.invoke",
 	},
 	"hitl_reviewer": {"run.read", "hitl.decide"},
-	"auditor": {"audit.read", "audit.verify"},
+	"auditor": {"audit.read", "audit.verify", "release.read"},
+	# Release pipeline (M5): promotion needs approvals from release approvers other than the
+	# requester; rollback is a single release-manager action.
+	"release_manager": {
+		"agent.read", "run.read", "release.read", "agent.deploy", "release.evaluate",
+		"release.promote", "release.rollback",
+	},
+	"release_approver": {"release.read", "release.approve"},
 	"tenant_admin": {
 		"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "run.halt",
 		"tool.call.read", "tool.call.write", "hitl.decide", "environment.manage",
-		"secret.lease", "audit.verify", "llm.invoke",
+		"secret.lease", "audit.verify", "llm.invoke", "release.read", "release.evaluate",
+		"release.promote", "release.rollback", "release.approve", "github.bind",
 	},
 	# Workload identity of agent runs (M3 orchestrator). Every write it makes is paused for a
 	# human approval by the MCP gateway (invariant 5).
@@ -37,7 +45,14 @@ permissions := {
 global_killswitch := {"killswitch.halt_global", "killswitch.lift_global"}
 
 # Actions that change state in the target environment.
-mutating := {"agent.deploy", "tool.call.write", "environment.manage", "secret.lease", "hitl.decide"}
+mutating := {
+	"agent.deploy", "tool.call.write", "environment.manage", "secret.lease", "hitl.decide",
+	"release.promote", "release.approve", "release.rollback", "github.bind",
+}
+
+# Tenant-level configuration (M5): not bound to the principal's environment. The target
+# environment's kind is in the resource, so changing a prod environment still needs MFA.
+tenant_level := {"environment.manage", "github.bind"}
 
 strong_acr := {"mfa", "phr", "phrh"}
 
@@ -52,11 +67,25 @@ granted contains action if {
 # entrypoint: true
 deny contains "tenant mismatch" if input.resource.tenant_id != input.principal.tenant_id
 
-deny contains "environment mismatch" if input.resource.environment_id != input.principal.environment_id
+deny contains "environment mismatch" if {
+	not input.action in tenant_level
+	input.resource.environment_id != input.principal.environment_id
+}
 
 deny contains "non-prod principal cannot act on prod" if {
+	not input.action in tenant_level
 	input.resource.env_kind == "prod"
 	input.principal.env_kind != "prod"
+}
+
+deny contains "repository bindings require MFA (acr)" if {
+	input.action == "github.bind"
+	not input.principal.acr in strong_acr
+}
+
+deny contains "approver cannot approve their own promotion" if {
+	input.action == "release.approve"
+	input.resource.requested_by == input.principal.subject
 }
 
 deny contains sprintf("action %q not granted by roles", [input.action]) if not input.action in granted
