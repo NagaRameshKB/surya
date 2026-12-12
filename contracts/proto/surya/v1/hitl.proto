@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package surya.v1;
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// ApprovalStatus is the human-in-the-loop state of one gated tool call.
+enum ApprovalStatus {
+  APPROVAL_STATUS_UNSPECIFIED = 0;
+  APPROVAL_STATUS_PENDING = 1;
+  APPROVAL_STATUS_APPROVED = 2;
+  APPROVAL_STATUS_REJECTED = 3;
+  APPROVAL_STATUS_CONSUMED = 4; // approved and used once; never reusable
+  APPROVAL_STATUS_EXPIRED = 5;
+}
+
+// Approval is a request to run one write/destructive/HITL tool call with exact arguments.
+message Approval {
+  string id = 1; // UUID
+  string tool = 2;
+  string server = 3;
+  string args_sha256 = 4; // binds the decision to the arguments
+  string requested_by = 5; // audit actor of the requester
+  ApprovalStatus status = 6;
+  string decided_by = 7;
+  string decided_acr = 8;
+  string reason = 9;
+}
+
+// ApprovalDecision is what a reviewer submits.
+message ApprovalDecision {
+  string approval_id = 1;
+  bool approve = 2;
+  string reason = 3;
+}

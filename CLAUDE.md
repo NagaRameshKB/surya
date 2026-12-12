@@ -4,15 +4,15 @@ Keep this file < 200 lines. It holds only: map, boundaries, invariants, schema l
 Full design: `docs/milestones/M<N>-design.md`. Stack + licenses: `docs/architecture/oss-stack.md`.
 
 ## Milestone gate (Rule 22)
-- Current milestone: **M3 (MCP/A2A gateways, tool + prompt registries, orchestrator)**. M0, M1
-  and M2 approved 2026-12-12. Do not start M4 work until M3 is approved.
+- Current milestone: **M4**. M0, M1, M2 and M3 approved 2026-12-12. Do not start M5 work
+  until M4 is approved.
 - Each milestone: write `docs/milestones/M<N>-design.md` first, then contracts, code, tests.
 - Close with `docs/milestones/M<N>-cove-report.md` (Tier-A CoVe: >= 6 falsification questions,
   each answered by a command's output) and **stop for human approval**.
 
 ## Directory map
 ```
-cmd/                 thin mains; cmd/surya = operator CLI, cmd/surya-gw = LLM gateway
+cmd/                 thin mains; surya = operator CLI, surya-gw = LLM gateway, surya-agentgw = MCP/A2A/HITL
 contracts/           Go: embedded JSON Schemas + domain-pack loader (LoadPack)
 internal/<module>/   one module per boundary below; files < 300 lines, single responsibility
 contracts/proto/     canonical Protobuf (buf) — source of truth for APIs and events
@@ -27,6 +27,8 @@ deploy/              compose/ (single node), helm/ (k8s), airgap/ (offline bundl
 web/                 React + Vite console (M6)
 test/                integration/ (tag integration), rls/ (tag rls), dast/, bench/
 internal/testpg      throw-away migrated Postgres per test; internal/testoidc: in-process IdP
+internal/httpx       shared HTTP hardening; internal/agentgw assembles surya-agentgw from config
+internal/registry/regtest  signed pack-manifest fixtures (tests only)
 supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
 scripts/             verification scripts; tools.lock pins every tool by version + SHA-256
 docs/                architecture/, milestones/, compliance/
@@ -73,6 +75,8 @@ no cycles; domain packs are data and are never imported by Go code.
 - APIs/events: `contracts/proto/surya/v1/*.proto` (M1)
 - Agent / DomainPack / ToolManifest / GatewayConfig YAML: `contracts/jsonschema/*.v1.json`
 - LLM gateway: `docs/milestones/M2-design.md`; example config `deploy/gateway/gateway.example.yaml`
+- Agent gateway (MCP/A2A/HITL/orchestrator): `docs/milestones/M3-design.md`; example
+  `deploy/agentgw/agentgw.example.yaml`; signing scheme in `internal/registry/signing`
 - DB: `migrations/*.sql` · RLS scope GUCs: `surya.tenant_id`, `surya.environment_id`, set only by
   `tenancy.WithTx` (transaction-local) · Audit hash preimage: `docs/milestones/M1-design.md`
 - Policies: `policy/rego/surya/{authz,supplychain/license}` · License data:

@@ -30,6 +30,12 @@
     "kek_env": {"$ref": "#/$defs/envName"},
     "cache_key_env": {"$ref": "#/$defs/envName"},
     "commit_sha": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+    "prompt_keys": {
+      "description": "Trusted Ed25519 publisher keys (key id -> base64 public key) for signed agent system prompts. Omit to refuse calls that name an agent.",
+      "type": "object", "maxProperties": 16,
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9:._-]{0,63}$"},
+      "additionalProperties": {"type": "string", "pattern": "^[A-Za-z0-9+/]{43}=$"}
+    },
     "cache": {
       "type": "object",
       "additionalProperties": false,

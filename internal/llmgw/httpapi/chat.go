@@ -86,7 +86,7 @@ func decode(r *http.Request, w http.ResponseWriter) (chatRequest, llmgw.Call, er
 		return req, llmgw.Call{}, errDecode // trailing data
 	}
 	c := llmgw.Call{
-		Model: req.Model, MaxTokens: req.MaxTokens,
+		Agent: r.Header.Get("X-Surya-Agent"), Model: req.Model, MaxTokens: req.MaxTokens,
 		Tainted:     strings.EqualFold(r.Header.Get("X-Surya-Input-Trust"), "tainted"),
 		Quarantined: strings.EqualFold(r.Header.Get("X-Surya-Quarantine"), "true"),
 	}

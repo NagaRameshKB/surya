@@ -1,0 +1,101 @@
+// Command surya-agentgw serves the MCP gateway (/mcp/{server}), the HITL approvals API
+// (/v1/approvals), the A2A interface (/.well-known/agent-card.json, /message:send, /tasks)
+// and, when temporal is configured, runs the AgentRun orchestrator worker.
+//
+//	surya-agentgw -config /etc/surya/agentgw.yaml
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/worker"
+
+	"github.com/NagaRameshKB/surya/internal/agentgw"
+	"github.com/NagaRameshKB/surya/internal/authn"
+	"github.com/NagaRameshKB/surya/internal/httpx"
+	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
+	"github.com/NagaRameshKB/surya/internal/orchestrator"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:], os.Getenv, os.Stderr); err != nil {
+		fmt.Fprintln(os.Stderr, "surya-agentgw:", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, args []string, getenv func(string) string, stderr io.Writer) error {
+	fs := flag.NewFlagSet("surya-agentgw", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	path := fs.String("config", "/etc/surya/agentgw.yaml", "agent gateway configuration file")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := agentgw.Load(*path)
+	if err != nil {
+		return err
+	}
+	log := slog.New(slog.NewJSONHandler(stderr, nil))
+	dsn := getenv(cfg.DatabaseDSNEnv)
+	if dsn == "" {
+		return fmt.Errorf("%s is not set", cfg.DatabaseDSNEnv)
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	v, err := authn.New(ctx, authn.Config{
+		IssuerURL: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience, AllowedClients: cfg.OIDC.AllowedClients,
+	})
+	if err != nil {
+		return err
+	}
+	d := agentgw.Deps{DB: pool, Authn: v.Middleware, Getenv: getenv, Log: log}
+	var w worker.Worker
+	if t := cfg.Temporal; t != nil {
+		gcfg, err := gwconfig.Load(t.LLMGatewayConfig)
+		if err != nil {
+			return err
+		}
+		if d.LLM, err = gwconfig.BuildGateway(ctx, gcfg, gwconfig.Deps{DB: pool, Getenv: getenv, Log: log}); err != nil {
+			return err
+		}
+		c, err := client.DialContext(ctx, client.Options{HostPort: t.HostPort, Namespace: t.Namespace})
+		if err != nil {
+			return err
+		}
+		defer c.Close()
+		d.Runs = &orchestrator.Runs{C: c}
+		w = worker.New(c, orchestrator.TaskQueue, worker.Options{})
+		wf := orchestrator.Workflows{HITLTimeout: time.Duration(t.HITLTimeoutSeconds) * time.Second}
+		d.Worker = func(a *orchestrator.Activities) { orchestrator.Register(w, wf, a) }
+	}
+	b, err := agentgw.Build(ctx, cfg, d)
+	if err != nil {
+		return err
+	}
+	if w != nil {
+		if err := w.Start(); err != nil {
+			return err
+		}
+		defer w.Stop()
+	}
+	cert, key := "", ""
+	if cfg.TLS != nil {
+		cert, key = cfg.TLS.CertFile, cfg.TLS.KeyFile
+	}
+	return httpx.Serve(ctx, gwconfig.Server(cfg.Listen, b.Handler), cert, key, log)
+}

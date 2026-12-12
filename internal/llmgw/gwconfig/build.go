@@ -18,6 +18,8 @@ import (
 	"github.com/NagaRameshKB/surya/internal/llmgw/cache"
 	"github.com/NagaRameshKB/surya/internal/llmgw/httpapi"
 	"github.com/NagaRameshKB/surya/internal/llmgw/router"
+	"github.com/NagaRameshKB/surya/internal/registry/prompts"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 	"github.com/NagaRameshKB/surya/policy"
 )
@@ -66,7 +68,20 @@ func provider(m Model, getenv func(string) string, hc *http.Client) (llmgw.Provi
 
 // Build wires the gateway and returns its HTTP handler.
 func Build(ctx context.Context, cfg Config, d Deps) (http.Handler, error) {
-	if d.DB == nil || d.Authn == nil || d.Getenv == nil {
+	if d.Authn == nil {
+		return nil, errors.New("gwconfig: DB, Authn and Getenv are required")
+	}
+	g, err := BuildGateway(ctx, cfg, d)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.New(g, d.Authn, d.Log), nil
+}
+
+// BuildGateway assembles the governed gateway without its HTTP API (the orchestrator worker
+// embeds it so agent runs take the same path as API callers).
+func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, error) {
+	if d.DB == nil || d.Getenv == nil {
 		return nil, errors.New("gwconfig: DB, Authn and Getenv are required")
 	}
 	az, err := authz.New(ctx)
@@ -87,6 +102,13 @@ func Build(ctx context.Context, cfg Config, d Deps) (http.Handler, error) {
 		Failover: &llmgw.Failover{Halt: d.Halt}, Log: d.Log, CacheSecret: ck,
 		Scope:            cache.Scope{CommitSHA: cfg.CommitSHA, PolicyVersion: PolicyVersion()},
 		DefaultMaxTokens: 1024, MaxTokensCap: cfg.Router.MaxTokensCap, SLAms: cfg.Router.LatencySLAms,
+	}
+	if len(cfg.PromptKeys) > 0 {
+		keys, err := signing.ParseKeyring(cfg.PromptKeys)
+		if err != nil {
+			return nil, err
+		}
+		g.Prompts = &prompts.Registry{DB: d.DB, Keys: keys}
 	}
 	if g.MaxTokensCap == 0 {
 		g.MaxTokensCap = 16000
@@ -124,7 +146,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (http.Handler, error) {
 		}
 		g.Cache = st
 	}
-	return httpapi.New(g, d.Authn, d.Log), nil
+	return g, nil
 }
 
 // Server returns an http.Server with conservative timeouts for handler h.

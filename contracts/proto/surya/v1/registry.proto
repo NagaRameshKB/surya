@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package surya.v1;
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// ToolStatus is a registered tool's lifecycle state. Quarantined tools cannot be called.
+enum ToolStatus {
+  TOOL_STATUS_UNSPECIFIED = 0;
+  TOOL_STATUS_ACTIVE = 1;
+  TOOL_STATUS_QUARANTINED = 2;
+}
+
+// SignedManifest is a registry entry: the canonical manifest JSON and an Ed25519 signature
+// over "surya.tool.v1\n" || sha256(canonical). The verifying key comes from the gateway's
+// trust configuration, never from the artifact.
+message SignedManifest {
+  string canonical_json = 1;
+  string digest = 2; // sha256 hex of canonical_json
+  string key_id = 3;
+  bytes signature = 4;
+}
+
+// PromptRecord binds an agent's system prompt to the commit it was released from.
+// Signature: Ed25519 over "surya.prompt.v1\n" || agent || "\n" || commit_sha || "\n" || sha256(text).
+message PromptRecord {
+  string agent = 1;
+  string commit_sha = 2;
+  string prompt_sha256 = 3;
+  string key_id = 4;
+  bytes signature = 5;
+}

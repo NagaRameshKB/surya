@@ -22,6 +22,7 @@ type Resource struct {
 	Destructive              bool   `json:"destructive,omitempty"`
 	RequiresApprovalForWrite bool   `json:"requires_approval_for_write,omitempty"`
 	RequestedBy              string `json:"requested_by,omitempty"`
+	HITLApproved             bool   `json:"hitl_approved,omitempty"` // a consumed human approval backs this write
 }
 
 // Decision is the policy outcome.

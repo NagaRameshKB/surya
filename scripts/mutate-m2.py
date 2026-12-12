@@ -44,7 +44,7 @@ muts = [
  ("M12 cache table loses FORCE RLS", "migrations/0005_llm_cache.sql",
   'ALTER TABLE surya.llm_cache FORCE ROW LEVEL SECURITY;', '',
   PG + " go test -tags=rls -count=1 ./test/rls/"),
- ("M13 hardening headers removed", "internal/llmgw/httpapi/server.go",
+ ("M13 hardening headers removed", "internal/httpx/httpx.go",
   '		h.Set("Content-Security-Policy", "default-src \'none\'; frame-ancestors \'none\'")\n', '',
   PG + " go test -tags=dast -count=1 ./test/dast/ -run InputValidation"),
 ]

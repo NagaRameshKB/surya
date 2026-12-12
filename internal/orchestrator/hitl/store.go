@@ -1,0 +1,223 @@
+// Package hitl stores human-in-the-loop approvals for gated tool calls. An approval is bound
+// to (tool, sha256 of canonical arguments, requester), decided by a different person through
+// the hitl.decide policy (MFA in prod), consumed at most once and expires. Every transition
+// is audited before it is written (invariant 7). (M3)
+package hitl
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/NagaRameshKB/surya/internal/audit"
+	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
+)
+
+// Errors.
+var (
+	ErrNotFound    = errors.New("hitl: approval not found")
+	ErrNotApproved = errors.New("hitl: no approved, unconsumed approval matches this call")
+	ErrDecided     = errors.New("hitl: approval already decided")
+	ErrExpired     = errors.New("hitl: approval expired")
+	ErrForbidden   = errors.New("hitl: decision not permitted")
+)
+
+// DefaultTTL is how long a pending approval stays open.
+const DefaultTTL = 24 * time.Hour
+
+// Authorizer is satisfied by *authz.Authorizer.
+type Authorizer interface {
+	Decide(ctx context.Context, action string, res authz.Resource) (authz.Decision, error)
+}
+
+// Approval is one approval record.
+type Approval struct {
+	ID          string    `json:"id"`
+	Server      string    `json:"server"`
+	Tool        string    `json:"tool"`
+	ArgsSHA256  string    `json:"args_sha256"`
+	RequestedBy string    `json:"requested_by"`
+	RunID       string    `json:"run_id,omitempty"`
+	Status      string    `json:"status"`
+	DecidedBy   string    `json:"decided_by,omitempty"`
+	DecidedACR  string    `json:"decided_acr,omitempty"`
+	Reason      string    `json:"reason,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	ExpiresAt   time.Time `json:"expires_at"`
+}
+
+// Store persists approvals under RLS.
+type Store struct {
+	DB    tenancy.Beginner
+	Authz Authorizer
+	TTL   time.Duration
+	Now   func() time.Time
+	// OnDecision, if set, is called after a decision on an approval that names a run is
+	// committed (the orchestrator signals the waiting workflow). Errors are the callee's.
+	OnDecision func(ctx context.Context, a Approval)
+}
+
+func (s *Store) now() time.Time {
+	if s.Now != nil {
+		return s.Now()
+	}
+	return time.Now()
+}
+
+// Request opens a pending approval for a gated call. runID, when set, names the agent run
+// that waits for the decision.
+func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy, runID string) (string, error) {
+	ttl := s.TTL
+	if ttl <= 0 {
+		ttl = DefaultTTL
+	}
+	var id string
+	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+		p, _ := tenancy.From(ctx)
+		if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
+			return err
+		}
+		if _, err := audit.Append(ctx, tx, audit.Event{Type: "hitl.requested", Payload: map[string]any{
+			"approval_id": id, "server": server, "tool": tool, "args_sha256": argsSHA, "requested_by": requestedBy,
+			"run_id": runID,
+		}}); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO surya.hitl_approvals (tenant_id, environment_id, id, server, tool,
+			args_sha256, requested_by, run_id, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9)`,
+			p.TenantID, p.EnvironmentID, id, server, tool, argsSHA, requestedBy, runID, s.now().Add(ttl))
+		return err
+	})
+	return id, err
+}
+
+const cols = `id::text, server, tool, args_sha256, requested_by, coalesce(run_id, ''), status, coalesce(decided_by, ''),
+	coalesce(decided_acr, ''), coalesce(reason, ''), created_at, expires_at FROM surya.hitl_approvals`
+
+func scan(row pgx.Row) (Approval, error) {
+	var a Approval
+	err := row.Scan(&a.ID, &a.Server, &a.Tool, &a.ArgsSHA256, &a.RequestedBy, &a.RunID, &a.Status, &a.DecidedBy,
+		&a.DecidedACR, &a.Reason, &a.CreatedAt, &a.ExpiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return a, ErrNotFound
+	}
+	return a, err
+}
+
+// Get returns one approval in the caller's environment. Malformed ids are not found.
+func (s *Store) Get(ctx context.Context, id string) (Approval, error) {
+	var a Approval
+	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+		var err error
+		a, err = scan(tx.QueryRow(ctx, `SELECT `+cols+` WHERE id::text = $1`, id))
+		return err
+	})
+	return a, err
+}
+
+// Pending lists open, unexpired approvals, oldest first.
+func (s *Store) Pending(ctx context.Context) ([]Approval, error) {
+	out := []Approval{}
+	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT `+cols+` WHERE status = 'pending' AND expires_at > $1
+			ORDER BY created_at, id LIMIT 200`, s.now())
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			a, err := scan(rows)
+			if err != nil {
+				return err
+			}
+			out = append(out, a)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+// Decide records a reviewer's decision. The policy rejects self-approval and, in prod,
+// reviewers without MFA. The audit record carries the reviewer, their acr and the digest.
+func (s *Store) Decide(ctx context.Context, id string, approve bool, reason string) (Approval, error) {
+	p, err := tenancy.From(ctx)
+	if err != nil {
+		return Approval{}, errors.Join(ErrForbidden, err)
+	}
+	var a Approval
+	err = tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+		a, err = scan(tx.QueryRow(ctx, `SELECT `+cols+` WHERE id::text = $1 FOR UPDATE`, id))
+		if err != nil {
+			return err
+		}
+		if a.Status != "pending" {
+			return ErrDecided
+		}
+		if !s.now().Before(a.ExpiresAt) {
+			return ErrExpired
+		}
+		d, err := s.Authz.Decide(ctx, "hitl.decide", authz.Resource{
+			TenantID:      p.TenantID,
+			EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind, RequestedBy: a.RequestedBy,
+		})
+		if err != nil || !d.Allow {
+			return fmt.Errorf("%w: %v", ErrForbidden, d.Reasons)
+		}
+		a.Status, a.DecidedBy, a.DecidedACR, a.Reason = "rejected", p.Subject, p.ACR, reason
+		if approve {
+			a.Status = "approved"
+		}
+		if _, err := audit.Append(ctx, tx, audit.Event{Type: "hitl.decision", Payload: map[string]any{
+			"approval_id": a.ID, "tool": a.Tool, "args_sha256": a.ArgsSHA256, "requested_by": a.RequestedBy,
+			"decision": a.Status, "reviewer": p.Subject, "acr": p.ACR, "reason": reason,
+		}}); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE surya.hitl_approvals SET status = $2, decided_by = $3,
+			decided_acr = $4, reason = $5, decided_at = $6 WHERE id::text = $1`,
+			a.ID, a.Status, p.Subject, p.ACR, reason, s.now())
+		return err
+	})
+	if errors.Is(err, ErrExpired) {
+		s.expire(ctx, id)
+	}
+	if err == nil && a.RunID != "" && s.OnDecision != nil {
+		s.OnDecision(ctx, a)
+	}
+	return a, err
+}
+
+// expire marks a stale pending approval expired (best effort; it is unusable either way).
+func (s *Store) expire(ctx context.Context, id string) {
+	_ = tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE surya.hitl_approvals SET status = 'expired'
+			WHERE id::text = $1 AND status = 'pending'`, id)
+		return err
+	})
+}
+
+// Consume atomically spends an approved approval for exactly this call. It is the only way
+// a gated call proceeds, and it can succeed once.
+func (s *Store) Consume(ctx context.Context, id, tool, argsSHA, requestedBy string) error {
+	return tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+		a, err := scan(tx.QueryRow(ctx, `SELECT `+cols+` WHERE id::text = $1 FOR UPDATE`, id))
+		if err != nil {
+			return ErrNotApproved
+		}
+		if a.Status != "approved" || a.Tool != tool || a.ArgsSHA256 != argsSHA ||
+			a.RequestedBy != requestedBy || !s.now().Before(a.ExpiresAt) {
+			return ErrNotApproved
+		}
+		if _, err := audit.Append(ctx, tx, audit.Event{Type: "hitl.consumed", Payload: map[string]any{
+			"approval_id": a.ID, "tool": tool, "args_sha256": argsSHA, "approved_by": a.DecidedBy,
+		}}); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE surya.hitl_approvals SET status = 'consumed' WHERE id::text = $1`, id)
+		return err
+	})
+}

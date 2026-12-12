@@ -6,20 +6,18 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/NagaRameshKB/surya/internal/authn"
+	"github.com/NagaRameshKB/surya/internal/httpx"
 	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
 )
 
@@ -63,31 +61,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if err != nil {
 		return err
 	}
-	return serve(ctx, gwconfig.Server(cfg.Listen, h), cfg, log)
-}
-
-func serve(ctx context.Context, srv *http.Server, cfg gwconfig.Config, log *slog.Logger) error {
-	errc := make(chan error, 1)
-	go func() {
-		log.Info("listening", "addr", srv.Addr, "tls", cfg.TLS != nil)
-		if cfg.TLS != nil {
-			errc <- srv.ListenAndServeTLS(cfg.TLS.CertFile, cfg.TLS.KeyFile)
-			return
-		}
-		errc <- srv.ListenAndServe()
-	}()
-	select {
-	case err := <-errc:
-		return err
-	case <-ctx.Done():
+	cert, key := "", ""
+	if cfg.TLS != nil {
+		cert, key = cfg.TLS.CertFile, cfg.TLS.KeyFile
 	}
-	shutdown, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(shutdown); err != nil {
-		return err
-	}
-	if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
-		return err
-	}
-	return nil
+	return httpx.Serve(ctx, gwconfig.Server(cfg.Listen, h), cert, key, log)
 }

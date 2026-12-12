@@ -1,0 +1,64 @@
+package mcpgw
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/NagaRameshKB/surya/internal/registry/tools"
+)
+
+// reconcile compares the upstream server's own tools/list with the signed registry and
+// quarantines every tool whose annotations or schema disagree (invariant 5, threat T2).
+// Upstream failures are logged and ignored: the registry view stays authoritative.
+func (g *Gateway) reconcile(ctx context.Context, server string) {
+	ts, err := g.Registry.List(ctx, server)
+	if err != nil || len(ts) == 0 {
+		return
+	}
+	bearer, release, err := g.credential(ctx, server, "reconcile-"+newID(), server+"/tools/list", ts[0].ServerURL)
+	if err != nil {
+		g.log().Warn("drift check skipped", "server", server, "err", err.Error())
+		return
+	}
+	defer release()
+	raw, err := g.Upstream.Do(ctx, ts[0].ServerURL, bearer, "tools/list", "", map[string]any{})
+	if err != nil {
+		g.log().Warn("drift check skipped", "server", server, "err", err.Error())
+		return
+	}
+	var res struct {
+		Tools []struct {
+			Name        string          `json:"name"`
+			InputSchema json.RawMessage `json:"inputSchema"`
+			Annotations struct {
+				ReadOnlyHint    *bool `json:"readOnlyHint"`
+				DestructiveHint *bool `json:"destructiveHint"`
+			} `json:"annotations"`
+		} `json:"tools"`
+	}
+	if json.Unmarshal(raw, &res) != nil {
+		return
+	}
+	byName := map[string]tools.Tool{}
+	for _, t := range ts {
+		byName[shortName(t.Name)] = t
+	}
+	for _, o := range res.Tools {
+		t, ok := byName[o.Name]
+		if !ok {
+			continue // unregistered upstream tools are simply invisible
+		}
+		reasons := tools.Drift(t, tools.Observed{
+			ReadOnlyHint:    o.Annotations.ReadOnlyHint,
+			DestructiveHint: o.Annotations.DestructiveHint, InputSchema: o.InputSchema,
+		})
+		if len(reasons) == 0 {
+			continue
+		}
+		if err := g.Registry.Quarantine(ctx, t.Name, reasons); err != nil {
+			g.log().Error("quarantine failed", "tool", t.Name, "err", err.Error())
+		} else {
+			g.log().Warn("tool quarantined", "tool", t.Name, "reasons", reasons)
+		}
+	}
+}

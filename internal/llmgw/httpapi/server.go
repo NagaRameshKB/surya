@@ -9,10 +9,9 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"time"
 
+	"github.com/NagaRameshKB/surya/internal/httpx"
 	"github.com/NagaRameshKB/surya/internal/llmgw"
-	"github.com/NagaRameshKB/surya/internal/telemetry"
 )
 
 // MaxBody is the request body limit.
@@ -34,45 +33,7 @@ func New(inv Invoker, authn func(http.Handler) http.Handler, log *slog.Logger) h
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	mux.Handle("POST /v1/chat/completions", authn(&chat{inv: inv, log: log}))
-	return harden(logRequests(mux, log))
-}
-
-// harden sets security headers on every response, including errors and 404s.
-func harden(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Cache-Control", "no-store")
-		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-		h.Set("X-Frame-Options", "DENY")
-		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Cross-Origin-Resource-Policy", "same-origin")
-		h.Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
-		next.ServeHTTP(w, r)
-	})
-}
-
-type statusWriter struct {
-	http.ResponseWriter
-	status int
-}
-
-func (s *statusWriter) WriteHeader(c int) { s.status = c; s.ResponseWriter.WriteHeader(c) }
-
-func (s *statusWriter) Flush() {
-	if f, ok := s.ResponseWriter.(http.Flusher); ok {
-		f.Flush()
-	}
-}
-
-func logRequests(next http.Handler, log *slog.Logger) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		sw := &statusWriter{ResponseWriter: w, status: http.StatusOK}
-		next.ServeHTTP(sw, r)
-		log.Info("http", "method", r.Method, "path", telemetry.Redact(r.URL.Path),
-			"status", sw.status, "ms", time.Since(start).Milliseconds())
-	})
+	return httpx.Harden(httpx.LogRequests(mux, log))
 }
 
 type apiError struct {
