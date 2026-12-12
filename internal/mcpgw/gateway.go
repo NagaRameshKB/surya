@@ -65,8 +65,9 @@ type Gateway struct {
 	CallTimeout time.Duration
 	LeaseTTL    time.Duration
 	Log         *slog.Logger
-	Halt        Halter   // kill switch (M4); nil only in unit tests of M3 paths
-	Governor    Governor // supervisory admission (M4); nil only in unit tests of M3 paths
+	Halt        Halter     // kill switch (M4); nil only in unit tests of M3 paths
+	Governor    Governor   // supervisory admission (M4); nil only in unit tests of M3 paths
+	Delegation  *Delegator // outbound A2A for a2a/<peer> tools (M5); nil refuses them
 }
 
 // Halter is satisfied by *killswitch.State.

@@ -1,0 +1,42 @@
+# Example release workflow for a repository bound to SURYA (M5). Copy it to
+# .github/workflows/release.yaml in the agents repository; the binding pins this exact path.
+#
+# Keyless: the job requests a GitHub Actions OIDC token (audience = release.github.audience in
+# surya-agentgw) and uploads the bundle with it. SURYA accepts the bundle only if the token is
+# for the bound repository, a push to the bound *protected* branch, this workflow, and exactly
+# the commit inside the bundle, and if the signed push webhook already reported that commit.
+# No GitHub or SURYA secret is stored in the repository.
+name: release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  id-token: write # request the OIDC token; nothing else
+concurrency: {group: surya-release, cancel-in-progress: false}
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    environment: surya-release
+    env:
+      SURYA_URL: https://agents.example.internal
+      SURYA_TENANT: 00000000-0000-4000-8000-000000000000 # tenant id (not a secret)
+      SURYA_BINDING: 00000000-0000-4000-8000-000000000000 # binding id from POST /v1/github/bindings
+      SURYA_AUDIENCE: surya-release
+      SURYA_CLI_VERSION: v0.5.0 # pin an exact release of the SURYA CLI (verified by the Go checksum DB)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: {go-version: "1.27.5"}
+      - name: Build and validate the bundle
+        run: |
+          go run github.com/NagaRameshKB/surya/cmd/surya@"$SURYA_CLI_VERSION" release bundle \
+            --pack domain-packs/core-ops-demo --repository "$GITHUB_REPOSITORY" \
+            --repository-id "$GITHUB_REPOSITORY_ID" --commit "$GITHUB_SHA" --out bundle.json
+      - name: Upload with the job's OIDC token
+        run: |
+          token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$SURYA_AUDIENCE" | jq -r .value)
+          curl -sSf -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/json" \
+            --data-binary @bundle.json "$SURYA_URL/v1/github/bundles/$SURYA_TENANT/$SURYA_BINDING"

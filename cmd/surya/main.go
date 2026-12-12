@@ -1,7 +1,8 @@
-// Command surya is the operator CLI. M1 provides the audit ledger tools:
+// Command surya is the operator CLI: the audit ledger tools (M1) and release bundling (M5):
 //
 //	surya audit verify --tenant <uuid> [--expect-head <seq>:<hash>] [--file chain.jsonl]
 //	surya audit export --tenant <uuid> > chain.jsonl
+//	surya release bundle --pack <dir> --repository <o/r> --repository-id <n> --commit <sha>
 //
 // Database access uses SURYA_AUDIT_DSN (connect as surya_auditor; never pass passwords as flags).
 package main
@@ -25,8 +26,12 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, out, errOut io.Writer, env func(string) string) int {
+	if len(args) >= 2 && args[0] == "release" && args[1] == "bundle" {
+		return releaseBundle(args[2:], out, errOut)
+	}
 	if len(args) < 2 || args[0] != "audit" || (args[1] != "verify" && args[1] != "export") {
 		fmt.Fprintln(errOut, "usage: surya audit {verify|export} --tenant <uuid> [--expect-head seq:hash] [--file path]")
+		fmt.Fprintln(errOut, "       surya release bundle --pack <dir> --repository <o/r> --repository-id <n> --commit <sha>")
 		return 2
 	}
 	fs := flag.NewFlagSet("surya audit "+args[1], flag.ContinueOnError)

@@ -12,7 +12,7 @@ type Object struct {
 	Annots     map[string]string
 }
 
-// Cluster is the narrow API the reaper needs (a client-go adapter in M5).
+// Cluster is the narrow API the reaper needs; Kube implements it over the REST API (M5).
 type Cluster interface {
 	List(ctx context.Context, labelKey string) ([]Object, error)
 	Delete(ctx context.Context, kind, name string) error

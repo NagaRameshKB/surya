@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
@@ -88,7 +89,23 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 			return nil, e
 		}
 	}
+	if t.Protocol == "a2a" {
+		return g.delegate(ctx, t, canon, digest, approvalID, delegationChain(pr, p))
+	}
 	return g.forward(ctx, t, canon, digest, approvalID)
+}
+
+// delegationChain is the run's chain plus the calling agent; only agent runs have one.
+func delegationChain(pr tenancy.Principal, p params) []string {
+	agent, ok := strings.CutPrefix(pr.Subject, "agent:")
+	if !pr.HasRole("agent_runtime") || !ok {
+		return []string{}
+	}
+	var chain []string
+	if c := p.metaString(metaDelegation); c != "" {
+		chain = strings.Split(c, ",")
+	}
+	return append(chain, agent)
 }
 
 // gate consumes a matching approval or opens a new one (invariant 5).

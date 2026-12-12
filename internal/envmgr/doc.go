@@ -1,4 +1,4 @@
-// Package envmgr — Org-defined lifecycle environments with independent policy, secrets, MCP endpoints and budgets. (M5)
-//
-// Boundary: see docs/milestones/M0-design.md section 1. Implementation is gated on milestone approval.
+// Package envmgr manages org-defined lifecycle environments (dev, testing, custom, prod): each
+// has its own policy profile, secret backend, MCP endpoint allowlist, FinOps budget and
+// promotion gate (M5-design §3). Configuration is applied from environment.v1 documents.
 package envmgr

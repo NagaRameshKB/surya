@@ -152,3 +152,48 @@ test_global_lift_needs_a_second_operator if {
 	"a global lift must be confirmed by a second operator" in authz.deny with input as self
 	authz.decision.allow with input as with_res(r, "requested_by", "someone-else")
 }
+
+test_release_roles if {
+	authz.decision.allow with input as req(["release_manager"], "testing", "pwd", "release.promote")
+	authz.decision.allow with input as req(["release_manager"], "prod", "mfa", "release.rollback")
+	authz.decision.allow with input as req(["developer"], "testing", "pwd", "release.evaluate")
+	not authz.decision.allow with input as req(["developer"], "testing", "pwd", "release.promote")
+	not authz.decision.allow with input as req(["release_approver"], "prod", "mfa", "release.promote")
+	authz.decision.allow with input as req(["viewer"], "prod", "pwd", "release.read")
+}
+
+test_prod_release_actions_need_mfa if {
+	some action in ["release.promote", "release.approve", "release.rollback"]
+	r := req(["tenant_admin"], "prod", "pwd", action)
+	"prod changes require MFA (acr)" in authz.deny with input as r
+}
+
+test_approver_cannot_approve_own_promotion if {
+	r := req(["release_approver"], "prod", "mfa", "release.approve")
+	self := with_res(r, "requested_by", "alice")
+	"approver cannot approve their own promotion" in authz.deny with input as self
+	authz.decision.allow with input as with_res(r, "requested_by", "bob")
+}
+
+test_environment_manage_is_tenant_level if {
+	r := with_res(req(["tenant_admin"], "dev", "mfa", "environment.manage"), "environment_id", "other")
+	authz.decision.allow with input as r
+	base := req(["tenant_admin"], "dev", "pwd", "environment.manage")
+	prod := with_res(with_res(base, "env_kind", "prod"), "environment_id", "x")
+	authz.deny == {"prod changes require MFA (acr)"} with input as prod
+	not authz.decision.allow with input as with_res(r, "tenant_id", "x")
+	not authz.decision.allow with input as req(["operator"], "dev", "mfa", "environment.manage")
+}
+
+test_github_bind_needs_admin_and_mfa if {
+	authz.decision.allow with input as req(["tenant_admin"], "dev", "mfa", "github.bind")
+	"repository bindings require MFA (acr)" in authz.deny with input as req(["tenant_admin"], "dev", "pwd", "github.bind")
+	not authz.decision.allow with input as req(["release_manager"], "dev", "mfa", "github.bind")
+}
+
+test_tenant_level_scope_does_not_leak_to_other_actions if {
+	r := with_res(req(["tenant_admin"], "dev", "mfa", "release.promote"), "environment_id", "other")
+	"environment mismatch" in authz.deny with input as r
+	p := with_res(req(["tenant_admin"], "testing", "mfa", "release.promote"), "env_kind", "prod")
+	"non-prod principal cannot act on prod" in authz.deny with input as p
+}

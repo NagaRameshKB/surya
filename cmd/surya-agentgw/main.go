@@ -1,6 +1,7 @@
 // Command surya-agentgw serves the MCP gateway (/mcp/{server}), the HITL approvals API
-// (/v1/approvals), the A2A interface (/.well-known/agent-card.json, /message:send, /tasks)
-// and, when temporal is configured, runs the AgentRun orchestrator worker.
+// (/v1/approvals), the A2A interface (/.well-known/agent-card.json, /message:send, /tasks),
+// environments (/v1/environments), the release pipeline (/v1/github/*, /v1/releases/*) and,
+// when temporal is configured, runs the AgentRun and EvalRun workers.
 //
 //	surya-agentgw -config /etc/surya/agentgw.yaml
 package main
@@ -26,6 +27,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
+	"github.com/NagaRameshKB/surya/internal/release/eval"
 )
 
 func main() {
@@ -92,6 +94,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 		w = worker.New(c, orchestrator.TaskQueue, worker.Options{})
 		wf := orchestrator.Workflows{HITLTimeout: time.Duration(t.HITLTimeoutSeconds) * time.Second}
 		d.Worker = func(a *orchestrator.Activities) { orchestrator.Register(w, wf, a) }
+		d.EvalWorker = func(a *eval.Activities) { eval.Register(w, a) }
 	}
 	b, err := agentgw.Build(ctx, cfg, d)
 	if err != nil {

@@ -54,6 +54,17 @@ func Sign(priv ed25519.PrivateKey, agent, commit, text string) []byte {
 // Register verifies and stores a prompt. Records are immutable: registering the same
 // (agent, commit) again succeeds only for byte-identical text.
 func (r *Registry) Register(ctx context.Context, agent, commit, text, keyID string, sig []byte) (Prompt, error) {
+	var p Prompt
+	err := tenancy.WithTx(ctx, r.DB, func(tx pgx.Tx) error {
+		var err error
+		p, err = r.RegisterTx(ctx, tx, agent, commit, text, keyID, sig)
+		return err
+	})
+	return p, err
+}
+
+// RegisterTx is Register inside the caller's transaction (M5 release materialization).
+func (r *Registry) RegisterTx(ctx context.Context, tx pgx.Tx, agent, commit, text, keyID string, sig []byte) (Prompt, error) {
 	if !agentRE.MatchString(agent) || !commitRE.MatchString(commit) || text == "" {
 		return Prompt{}, ErrInvalid
 	}
@@ -61,29 +72,29 @@ func (r *Registry) Register(ctx context.Context, agent, commit, text, keyID stri
 	if err := r.Keys.Verify(keyID, "prompt", payload(agent, commit, p.SHA256), sig); err != nil {
 		return Prompt{}, err
 	}
-	err := tenancy.WithTx(ctx, r.DB, func(tx pgx.Tx) error {
-		var have string
-		err := tx.QueryRow(ctx, `SELECT prompt_sha256 FROM surya.prompt_registry
-			WHERE agent = $1 AND commit_sha = $2`, agent, commit).Scan(&have)
-		switch {
-		case err == nil && have == p.SHA256:
-			return nil
-		case err == nil:
-			return ErrExists
-		case !errors.Is(err, pgx.ErrNoRows):
-			return err
-		}
-		if _, err := audit.Append(ctx, tx, audit.Event{Type: "prompt.registered", Payload: map[string]any{
-			"agent": agent, "commit_sha": commit, "prompt_sha256": p.SHA256, "key_id": keyID,
-		}}); err != nil {
-			return err
-		}
-		pr, _ := tenancy.From(ctx)
-		_, err = tx.Exec(ctx, `INSERT INTO surya.prompt_registry (tenant_id, environment_id, agent,
-			commit_sha, prompt_text, prompt_sha256, key_id, signature) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-			pr.TenantID, pr.EnvironmentID, agent, commit, text, p.SHA256, keyID, sig)
-		return err
-	})
+	var have string
+	err := tx.QueryRow(ctx, `SELECT prompt_sha256 FROM surya.prompt_registry
+		WHERE agent = $1 AND commit_sha = $2`, agent, commit).Scan(&have)
+	switch {
+	case err == nil && have == p.SHA256:
+		return p, nil
+	case err == nil:
+		return Prompt{}, ErrExists
+	case !errors.Is(err, pgx.ErrNoRows):
+		return Prompt{}, err
+	}
+	if _, err := audit.Append(ctx, tx, audit.Event{Type: "prompt.registered", Payload: map[string]any{
+		"agent": agent, "commit_sha": commit, "prompt_sha256": p.SHA256, "key_id": keyID,
+	}}); err != nil {
+		return Prompt{}, err
+	}
+	pr, err := tenancy.From(ctx)
+	if err != nil {
+		return Prompt{}, err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO surya.prompt_registry (tenant_id, environment_id, agent,
+		commit_sha, prompt_text, prompt_sha256, key_id, signature) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+		pr.TenantID, pr.EnvironmentID, agent, commit, text, p.SHA256, keyID, sig)
 	return p, err
 }
 

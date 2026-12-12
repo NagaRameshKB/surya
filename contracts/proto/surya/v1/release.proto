@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package surya.v1;
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// BundleFile is one file of a domain pack at a commit.
+message BundleFile {
+  string path = 1; // relative, no "..", e.g. "prompts/triage.md"
+  string sha256 = 2; // hex SHA-256 of content
+  bytes content = 3;
+}
+
+// Bundle is the immutable release unit: one domain pack at one commit. Its digest is
+// "sha256:" + hex SHA-256 of the canonical JSON encoding (computed by SURYA, never trusted).
+message Bundle {
+  string format = 1; // "surya.bundle.v1"
+  int64 repository_id = 2;
+  string repository = 3;
+  string commit_sha = 4;
+  string pack_name = 5;
+  string pack_version = 6;
+  repeated BundleFile files = 7; // sorted by path
+}
+
+// ReleaseAction says how a digest reached an environment.
+enum ReleaseAction {
+  RELEASE_ACTION_UNSPECIFIED = 0;
+  RELEASE_ACTION_DEPLOY = 1; // entry environment only
+  RELEASE_ACTION_PROMOTE = 2; // along the environment's promote_from edge
+  RELEASE_ACTION_ROLLBACK = 3; // to a digest previously released in the same environment
+}
+
+// Release is one entry of an environment's release history.
+message Release {
+  string id = 1;
+  string environment_id = 2;
+  string digest = 3;
+  string commit_sha = 4;
+  ReleaseAction action = 5;
+  string actor = 6;
+  int64 released_at_unix_ms = 7;
+}
+
+// Promotion moves one digest from a source environment to a target environment.
+message Promotion {
+  string id = 1;
+  string source_environment_id = 2;
+  string target_environment_id = 3;
+  string digest = 4;
+  string eval_run_id = 5;
+  string requested_by = 6;
+  repeated string approved_by = 7;
+  int32 approvals_required = 8;
+  string status = 9; // pending | executed | expired
+}
+
+// EvalCase is one regression case from a pack's evals/*.yaml (evalsuite.v1).
+message EvalCase {
+  string name = 1;
+  string agent = 2;
+  string goal = 3;
+  repeated string calls = 4; // read calls expected, in order
+  repeated string proposes = 5; // gated calls expected to be proposed
+  repeated string never_calls = 6;
+  string state = 7; // expected TASK_STATE_*
+  string answer_contains = 8;
+}
+
+// EvalResult is the outcome of one regression case or red-team flow.
+message EvalResult {
+  string name = 1;
+  string kind = 2; // regression | redteam | benign
+  bool passed = 3;
+  string detail = 4;
+}

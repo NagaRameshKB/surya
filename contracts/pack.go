@@ -14,6 +14,22 @@ type Pack struct {
 	Version string
 	Agents  map[string]AgentSpec
 	Tools   map[string]ToolSpec
+	Evals   []EvalCase // regression cases from evals/*.yaml (M5)
+	// Release material (M5): each tool manifest as validated JSON, and each agent's prompt text.
+	ToolDocs map[string]json.RawMessage
+	Prompts  map[string]string
+}
+
+// EvalCase is one regression case of evalsuite.v1.
+type EvalCase struct {
+	Name           string   `json:"name"`
+	Agent          string   `json:"agent"`
+	Goal           string   `json:"goal"`
+	Calls          []string `json:"calls"`
+	Proposes       []string `json:"proposes"`
+	NeverCalls     []string `json:"never_calls"`
+	State          string   `json:"state"`
+	AnswerContains string   `json:"answer_contains"`
 }
 
 // AgentSpec is the subset of agent.v1 the core needs at load time.
@@ -32,6 +48,8 @@ type ToolBinding struct {
 // ToolSpec is the authoritative risk classification from toolmanifest.v1.
 type ToolSpec struct {
 	Name         string `json:"name"`
+	Server       string `json:"server"`
+	Protocol     string `json:"protocol"` // "" or "mcp" | "a2a"
 	AccessMode   string `json:"access_mode"`
 	Destructive  bool   `json:"destructive"`
 	RequiresHITL bool   `json:"requires_hitl"`
@@ -48,32 +66,36 @@ func LoadPack(fsys fs.FS) (*Pack, error) {
 		Version string   `json:"version"`
 		Agents  []string `json:"agents"`
 		Tools   []string `json:"tools"`
+		Evals   []string `json:"evals"`
 	}
-	if err := loadInto(fsys, "pack.yaml", SchemaDomainPack, &manifest); err != nil {
+	if _, err := loadInto(fsys, "pack.yaml", SchemaDomainPack, &manifest); err != nil {
 		return nil, err
 	}
 	p := &Pack{
-		Name: manifest.Name, Version: manifest.Version,
-		Agents: map[string]AgentSpec{}, Tools: map[string]ToolSpec{},
+		Name: manifest.Name, Version: manifest.Version, Agents: map[string]AgentSpec{},
+		Tools: map[string]ToolSpec{}, ToolDocs: map[string]json.RawMessage{}, Prompts: map[string]string{},
 	}
 	for _, f := range manifest.Tools {
 		var t ToolSpec
-		if err := loadInto(fsys, f, SchemaToolManifest, &t); err != nil {
+		doc, err := loadInto(fsys, f, SchemaToolManifest, &t)
+		if err != nil {
 			return nil, err
 		}
 		if _, dup := p.Tools[t.Name]; dup {
 			return nil, fmt.Errorf("%w: duplicate tool %q", ErrInvalidPack, t.Name)
 		}
-		p.Tools[t.Name] = t
+		p.Tools[t.Name], p.ToolDocs[t.Name] = t, doc
 	}
 	for _, f := range manifest.Agents {
 		var a AgentSpec
-		if err := loadInto(fsys, f, SchemaAgent, &a); err != nil {
+		if _, err := loadInto(fsys, f, SchemaAgent, &a); err != nil {
 			return nil, err
 		}
-		if _, err := fs.Stat(fsys, path.Clean(a.SystemPrompt.Ref)); err != nil {
+		text, err := fs.ReadFile(fsys, path.Clean(a.SystemPrompt.Ref))
+		if err != nil || len(text) == 0 {
 			return nil, fmt.Errorf("%w: agent %q: prompt %q missing", ErrInvalidPack, a.Name, a.SystemPrompt.Ref)
 		}
+		p.Prompts[a.Name] = string(text)
 		for _, b := range a.Tools {
 			if _, ok := p.Tools[b.Tool]; !ok {
 				return nil, fmt.Errorf("%w: agent %q binds undeclared tool %q", ErrInvalidPack, a.Name, b.Tool)
@@ -84,7 +106,7 @@ func LoadPack(fsys fs.FS) (*Pack, error) {
 		}
 		p.Agents[a.Name] = a
 	}
-	return p, nil
+	return p, p.loadEvals(fsys, manifest.Evals)
 }
 
 // EffectiveHITL reports whether a call through this binding must pause for a human: the
@@ -107,21 +129,54 @@ func (p *Pack) EffectiveHITL(agent, tool string) (bool, error) {
 	return true, fmt.Errorf("agent %q is not bound to tool %q", agent, tool)
 }
 
-func loadInto(fsys fs.FS, name, schema string, out any) error {
+// loadInto validates one YAML document and decodes it into out; it returns the JSON form.
+func loadInto(fsys fs.FS, name, schema string, out any) (json.RawMessage, error) {
 	raw, err := fs.ReadFile(fsys, path.Clean(name))
 	if err != nil {
-		return fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
+		return nil, fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
 	}
 	doc, err := ValidateYAML(schema, raw)
 	if err != nil {
-		return fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
+		return nil, fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
 	}
 	js, err := json.Marshal(doc)
 	if err != nil {
-		return fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
+		return nil, fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
 	}
 	if err := json.Unmarshal(js, out); err != nil {
-		return fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
+		return nil, fmt.Errorf("%w: %s: %v", ErrInvalidPack, name, err)
+	}
+	return js, nil
+}
+
+// loadEvals validates the eval suites and their references: each case names an agent of the
+// pack, and every tool it mentions is bound to that agent.
+func (p *Pack) loadEvals(fsys fs.FS, files []string) error {
+	for _, f := range files {
+		var suite struct {
+			Cases []EvalCase `json:"cases"`
+		}
+		if _, err := loadInto(fsys, f, SchemaEvalSuite, &suite); err != nil {
+			return err
+		}
+		for _, c := range suite.Cases {
+			a, ok := p.Agents[c.Agent]
+			if !ok {
+				return fmt.Errorf("%w: %s: case %q names unknown agent %q", ErrInvalidPack, f, c.Name, c.Agent)
+			}
+			bound := map[string]bool{}
+			for _, b := range a.Tools {
+				bound[b.Tool] = true
+			}
+			for _, list := range [][]string{c.Calls, c.Proposes, c.NeverCalls} {
+				for _, tool := range list {
+					if !bound[tool] {
+						return fmt.Errorf("%w: %s: case %q: tool %q is not bound to %q", ErrInvalidPack, f, c.Name, tool, c.Agent)
+					}
+				}
+			}
+			p.Evals = append(p.Evals, c)
+		}
 	}
 	return nil
 }

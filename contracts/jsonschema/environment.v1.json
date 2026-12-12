@@ -4,29 +4,138 @@
   "title": "SURYA Environment v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "name", "environment_kind"],
+  "required": [
+    "apiVersion",
+    "kind",
+    "name",
+    "environment_kind"
+  ],
   "properties": {
-    "apiVersion": {"const": "surya.dev/v1"},
-    "kind": {"const": "Environment"},
-    "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"},
-    "environment_kind": {"enum": ["dev", "testing", "custom", "prod"]},
-    "policy_profile": {"type": "string"},
-    "secret_backend": {"type": "string"},
-    "mcp_endpoints": {"type": "array", "items": {"type": "string", "pattern": "^https://"}, "uniqueItems": true},
+    "apiVersion": {
+      "const": "surya.dev/v1"
+    },
+    "kind": {
+      "const": "Environment"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+    },
+    "environment_kind": {
+      "enum": [
+        "dev",
+        "testing",
+        "custom",
+        "prod"
+      ]
+    },
+    "policy_profile": {
+      "type": "string"
+    },
+    "secret_backend": {
+      "type": "string"
+    },
+    "mcp_endpoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^https://"
+      },
+      "uniqueItems": true,
+      "maxItems": 64
+    },
     "budget": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "monthly_limit_micro_usd": {"type": "integer", "minimum": 0},
-        "per_run_limit_micro_usd": {"type": "integer", "minimum": 0}
+        "monthly_limit_micro_usd": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "per_run_limit_micro_usd": {
+          "type": "integer",
+          "minimum": 0
+        }
       }
     },
-    "requires_approval_for_write": {"type": "boolean"}
+    "requires_approval_for_write": {
+      "type": "boolean"
+    },
+    "promote_from": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,31}$",
+      "description": "name of the source environment of promotions into this one"
+    },
+    "gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eval_required": {
+          "type": "boolean"
+        },
+        "approvals_required": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "redteam_min_detection": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    }
   },
   "allOf": [
     {
-      "if": {"properties": {"environment_kind": {"const": "prod"}}},
-      "then": {"properties": {"requires_approval_for_write": {"const": true}}, "required": ["requires_approval_for_write"]}
+      "if": {
+        "properties": {
+          "environment_kind": {
+            "const": "prod"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "requires_approval_for_write": {
+            "const": true
+          }
+        },
+        "required": [
+          "requires_approval_for_write"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "environment_kind": {
+            "const": "prod"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "promote_from",
+          "gate"
+        ],
+        "properties": {
+          "gate": {
+            "required": [
+              "eval_required",
+              "approvals_required"
+            ],
+            "properties": {
+              "eval_required": {
+                "const": true
+              },
+              "approvals_required": {
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

@@ -89,6 +89,48 @@
         "hitl_timeout_seconds": {"type": "integer", "minimum": 60, "maximum": 604800}
       }
     },
+    "sandbox": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "M5: the Kubernetes API used to delete task sandboxes on a halt and reap expired ones.",
+      "required": ["api_server", "namespace", "token_file", "ca_file"],
+      "properties": {
+        "api_server": {"type": "string", "pattern": "^https://"},
+        "namespace": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"},
+        "token_file": {"type": "string", "pattern": "^/"},
+        "ca_file": {"type": "string", "pattern": "^/"},
+        "reap_interval_seconds": {"type": "integer", "minimum": 5, "maximum": 3600}
+      }
+    },
+    "token_exchange": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "M5 outbound A2A: RFC 8693 token exchange of this workload's projected token for a peer-audience token.",
+      "required": ["endpoint", "subject_token_file"],
+      "properties": {
+        "endpoint": {"type": "string", "pattern": "^https://"},
+        "subject_token_file": {"type": "string", "pattern": "^/"}
+      }
+    },
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "M5 release pipeline. The release key signs bundles and the prompts and tool manifests they materialize; its public half must be listed in tool_keys under key_id.",
+      "required": ["key_id", "signing_key_env", "github"],
+      "properties": {
+        "key_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]{0,63}$"},
+        "signing_key_env": {"$ref": "#/$defs/envName"},
+        "github": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["audience"],
+          "properties": {
+            "issuer": {"type": "string", "pattern": "^https://"},
+            "audience": {"type": "string", "minLength": 1, "maxLength": 200}
+          }
+        }
+      }
+    },
     "a2a": {
       "type": "object",
       "additionalProperties": false,

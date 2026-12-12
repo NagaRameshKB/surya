@@ -8,3 +8,5 @@ agents:
 tools:
   - tools/read-metrics.yaml
   - tools/restart-service.yaml
+evals:
+  - evals/triage.yaml

@@ -106,6 +106,7 @@ func startAgent(t *testing.T) *agentTarget {
 	at.rig = kstest.Start(t, nil)
 	cfg.Killswitch.PublicKeys, cfg.Killswitch.SigningKeyID = at.rig.Cfg.Killswitch.PublicKeys, kstest.KeyID
 	cfg.Killswitch.Replicas = 1
+	cfg.Sandbox, cfg.Release = nil, nil // M5 sections are attacked in release_attacks_test.go
 	b, err := agentgw.Build(ctx, cfg, agentgw.Deps{
 		DB: db.App, Authn: v.Middleware, Upstream: up.Client(), Plane: at.rig.Plane,
 		Getenv: func(k string) string {

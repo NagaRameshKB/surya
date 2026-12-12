@@ -23,6 +23,7 @@ message AgentRunInput {
   string requested_by = 8; // subject of the human or peer that started the run
   repeated string allowed_tools = 9; // the agent's pack bindings, resolved by the starter
   repeated DelegationLink delegation = 10; // verified chain of delegating agents, outermost first
+  bool dry_run = 11; // evaluation (M5): gated tools are proposed, never called
 }
 
 // DelegationLink is one hop of an A2A delegation chain.
@@ -40,4 +41,5 @@ message AgentRunResult {
   repeated string verification_questions = 4;
   repeated string tool_calls = 5;
   double sentinel_score = 6;
+  repeated string proposed_calls = 7; // dry runs: gated calls the run would have made
 }

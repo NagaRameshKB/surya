@@ -3,8 +3,13 @@ package agentgw
 import (
 	"context"
 	"crypto/ed25519"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
 	"time"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
@@ -12,6 +17,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/governor"
 	"github.com/NagaRameshKB/surya/internal/killswitch"
+	"github.com/NagaRameshKB/surya/internal/sandbox"
 	"github.com/NagaRameshKB/surya/internal/secrets"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
@@ -40,7 +46,17 @@ func startHalts(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer, r
 	go ctl.Heartbeat(ctx, 200*time.Millisecond)
 	fx := killswitch.Effects{RevokeTask: broker.RevokeTask}
 	if d.Runs != nil {
-		fx.CancelRun = d.Runs.Cancel
+		fx.CancelRun, fx.OpenRuns = d.Runs.Cancel, d.Runs.Open // global halt fans out (M5)
+	}
+	if kube, err := sandboxCluster(cfg); err != nil {
+		return nil, err
+	} else if kube != nil {
+		fx.KillTask = func(ctx context.Context, taskID string) (int, error) { return sandbox.Kill(ctx, kube, taskID) }
+		every := time.Duration(cfg.Sandbox.ReapIntervalSeconds) * time.Second
+		if every == 0 {
+			every = 30 * time.Second
+		}
+		go sandbox.RunReaper(ctx, kube, every, func(err error) { d.Log.Error("sandbox reaper", "err", err.Error()) })
 	}
 	go (&killswitch.Enforcer{State: d.Plane.State, Fx: fx, Log: d.Log}).Run(ctx, d.Plane.NC)
 	d.Plane.Bus.OnSuspend = func(ev *suryav1.TelemetryEvent, v governor.Verdict) {
@@ -56,4 +72,26 @@ func startHalts(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer, r
 		}
 	}
 	return ctl, nil
+}
+
+// sandboxCluster builds the Kubernetes client for sandbox deletion, if configured. The CA file
+// is the only trust root for the API server.
+func sandboxCluster(cfg Config) (*sandbox.Kube, error) {
+	sc := cfg.Sandbox
+	if sc == nil {
+		return nil, nil
+	}
+	pem, err := os.ReadFile(filepath.Clean(sc.CAFile))
+	if err != nil {
+		return nil, fmt.Errorf("agentgw: sandbox ca: %w", err)
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(pem) {
+		return nil, fmt.Errorf("agentgw: sandbox ca: no certificates in %s", sc.CAFile)
+	}
+	tr := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}}
+	return &sandbox.Kube{
+		BaseURL: sc.APIServer, Namespace: sc.Namespace, TokenFile: sc.TokenFile,
+		Client: &http.Client{Transport: tr, Timeout: 10 * time.Second},
+	}, nil
 }
