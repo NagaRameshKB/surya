@@ -1,9 +1,9 @@
 # METADATA
-# title: SURYA RBAC + ABAC authorization (M1, llm.invoke added in M2)
+# title: SURYA RBAC + ABAC authorization (M1, llm.invoke in M2, agent tool calls in M3)
 # description: >-
 #   Input: {principal: {subject, tenant_id, environment_id, env_kind, roles, acr},
 #           action, resource: {tenant_id, environment_id, env_kind, requires_hitl,
-#           destructive, requires_approval_for_write, requested_by}}.
+#           destructive, requires_approval_for_write, requested_by, hitl_approved}}.
 #   Undefined or erroneous evaluation is treated as deny by internal/authz.
 package surya.authz
 
@@ -26,8 +26,9 @@ permissions := {
 		"tool.call.read", "tool.call.write", "hitl.decide", "environment.manage",
 		"secret.lease", "audit.verify", "llm.invoke",
 	},
-	# Workload identity of agent runs (M3 orchestrator); model calls only.
-	"agent_runtime": {"llm.invoke"},
+	# Workload identity of agent runs (M3 orchestrator). Every write it makes is paused for a
+	# human approval by the MCP gateway (invariant 5).
+	"agent_runtime": {"llm.invoke", "tool.call.read", "tool.call.write"},
 }
 
 # Actions that change state in the target environment.
@@ -59,6 +60,7 @@ deny contains "prod changes require MFA (acr)" if {
 	input.resource.env_kind == "prod"
 	input.action in mutating
 	not input.principal.acr in strong_acr
+	not approved_tool_write
 }
 
 deny contains "prod deployments only through the promotion pipeline" if {
@@ -69,6 +71,13 @@ deny contains "prod deployments only through the promotion pipeline" if {
 deny contains "reviewer cannot approve their own request" if {
 	input.action == "hitl.decide"
 	input.resource.requested_by == input.principal.subject
+}
+
+# A tool write carrying a consumed human approval: the reviewer's decision already required
+# MFA in prod (hitl.decide is mutating), so the strong factor is the reviewer's.
+approved_tool_write if {
+	input.action == "tool.call.write"
+	input.resource.hitl_approved == true
 }
 
 # METADATA

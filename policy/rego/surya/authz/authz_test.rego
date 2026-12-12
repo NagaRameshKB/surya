@@ -105,9 +105,9 @@ test_read_never_requires_hitl if {
 	not authz.decision.requires_hitl with input as r
 }
 
-test_agent_runtime_may_invoke_llm_only if {
+test_agent_runtime_may_invoke_llm_but_not_deploy if {
 	authz.decision.allow with input as req(["agent_runtime"], "prod", "pwd", "llm.invoke")
-	not authz.decision.allow with input as req(["agent_runtime"], "dev", "pwd", "tool.call.read")
+	not authz.decision.allow with input as req(["agent_runtime"], "dev", "pwd", "agent.deploy")
 }
 
 test_viewer_cannot_invoke_llm if not authz.decision.allow with input as req(["viewer"], "dev", "mfa", "llm.invoke")
@@ -116,4 +116,20 @@ test_llm_invoke_is_not_mutating if {
 	d := authz.decision with input as req(["developer"], "prod", "pwd", "llm.invoke")
 	d.allow
 	not d.requires_hitl
+}
+
+test_agent_runtime_tool_calls_granted if {
+	authz.decision.allow with input as req(["agent_runtime"], "dev", "", "tool.call.read")
+	authz.decision.allow with input as req(["agent_runtime"], "dev", "", "tool.call.write")
+	not authz.decision.allow with input as req(["agent_runtime"], "dev", "", "hitl.decide")
+}
+
+test_prod_write_with_consumed_approval_allowed_without_mfa if {
+	r := with_res(req(["agent_runtime"], "prod", "", "tool.call.write"), "hitl_approved", true)
+	authz.decision.allow with input as r
+}
+
+test_hitl_approved_flag_does_not_waive_mfa_for_other_actions if {
+	r := with_res(req(["tenant_admin"], "prod", "pwd", "secret.lease"), "hitl_approved", true)
+	"prod changes require MFA (acr)" in authz.deny with input as r
 }
