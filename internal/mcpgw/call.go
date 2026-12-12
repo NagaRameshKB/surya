@@ -1,0 +1,216 @@
+package mcpgw
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+
+	"github.com/NagaRameshKB/surya/internal/audit"
+	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
+	"github.com/NagaRameshKB/surya/internal/registry/tools"
+	"github.com/NagaRameshKB/surya/internal/secrets"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
+)
+
+// call runs the enforced tools/call path of M3-design §2.
+func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcError) {
+	pr, err := tenancy.From(ctx)
+	if err != nil {
+		return nil, rpcErr(codeForbidden, "not permitted", nil)
+	}
+	t, err := g.Registry.Lookup(ctx, server+"/"+p.Name)
+	switch {
+	case errors.Is(err, tools.ErrNotFound):
+		return nil, rpcErr(codeInvalidParams, "unknown tool", nil)
+	case errors.Is(err, tools.ErrQuarantined):
+		return nil, rpcErr(codeForbidden, "tool is quarantined", nil)
+	case err != nil:
+		g.log().Error("registry lookup failed", "tool", p.Name, "err", err.Error())
+		return nil, rpcErr(codeUnavailable, "registry unavailable", nil)
+	}
+	args := p.Arguments
+	if len(args) == 0 {
+		args = json.RawMessage(`{}`)
+	}
+	canon, err := validateArgs(t.InputSchema, args)
+	if err != nil {
+		return nil, rpcErr(codeInvalidParams, "arguments do not match the tool schema", nil)
+	}
+	digest := signing.Digest(canon)
+	requester := pr.Subject
+	if pr.HasRole("agent_runtime") && p.metaString(metaOnBehalfOf) != "" {
+		requester = p.metaString(metaOnBehalfOf) // the human who started the run
+	}
+	approvalID := p.metaString(metaApproval)
+	action := "tool.call.read"
+	if t.AccessMode != "read" {
+		action = "tool.call.write"
+	}
+	d, err := g.Authz.Decide(ctx, action, authz.Resource{TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID,
+		EnvKind: pr.EnvKind, Destructive: t.Destructive, RequiresHITL: t.RequiresHITL,
+		HITLApproved: t.Gated()}) // a gated call is forwarded only after an approval is consumed below
+	if err != nil {
+		return nil, rpcErr(codeUnavailable, "policy unavailable", nil)
+	}
+	if !d.Allow {
+		return nil, rpcErr(codeForbidden, "not permitted", nil)
+	}
+	if t.Gated() {
+		if e := g.gate(ctx, t, digest, requester, approvalID); e != nil {
+			return nil, e
+		}
+	}
+	return g.forward(ctx, t, canon, digest, approvalID)
+}
+
+// gate consumes a matching approval or opens a new one (invariant 5).
+func (g *Gateway) gate(ctx context.Context, t tools.Tool, digest, requester, approvalID string) *rpcError {
+	if approvalID != "" {
+		if err := g.Approvals.Consume(ctx, approvalID, t.Name, digest, requester); err == nil {
+			return nil
+		}
+	}
+	id, err := g.Approvals.Request(ctx, t.Server, t.Name, digest, requester)
+	if err != nil {
+		g.log().Error("approval request failed", "tool", t.Name, "err", err.Error())
+		return rpcErr(codeUnavailable, "approval store unavailable", nil)
+	}
+	return rpcErr(codeApproval, "approval required", map[string]any{"approvalId": id, "argsSha256": digest})
+}
+
+// forward audits, leases a credential and calls the upstream server named by the registry.
+func (g *Gateway) forward(ctx context.Context, t tools.Tool, args json.RawMessage, digest, approvalID string) (any, *rpcError) {
+	if _, ok := g.Backends[t.Server]; !ok {
+		g.log().Error("tool call refused", "tool", t.Name, "err", errNoBackend.Error())
+		return nil, rpcErr(codeUnavailable, "server not configured", nil)
+	}
+	callID := newID()
+	// Invariant 7: nothing is sent upstream unless this append succeeds.
+	if err := g.Audit.Record(ctx, audit.Event{Type: "tool.call", Payload: map[string]any{
+		"call_id": callID, "tool": t.Name, "server_url": t.ServerURL, "args_sha256": digest,
+		"access_mode": t.AccessMode, "destructive": t.Destructive, "approval_id": approvalID,
+	}}); err != nil {
+		return nil, rpcErr(codeUnavailable, "audit unavailable", nil)
+	}
+	bearer, release, err := g.credential(ctx, t.Server, callID, t.Name, t.ServerURL)
+	if err != nil {
+		g.result(ctx, callID, t.Name, digest, nil, "lease failed")
+		return nil, rpcErr(codeUnavailable, "credential unavailable", nil)
+	}
+	defer release()
+	cctx, cancel := context.WithTimeout(ctx, g.callTimeout())
+	defer cancel()
+	raw, err := g.Upstream.Do(cctx, t.ServerURL, bearer, "tools/call", shortName(t.Name),
+		map[string]any{"name": shortName(t.Name), "arguments": args})
+	if err != nil {
+		g.result(ctx, callID, t.Name, digest, nil, err.Error())
+		return nil, rpcErr(codeUpstream, "upstream tool server failed", nil)
+	}
+	var res struct {
+		Content           json.RawMessage `json:"content"`
+		StructuredContent json.RawMessage `json:"structuredContent,omitempty"`
+		IsError           bool            `json:"isError,omitempty"`
+		ResultType        string          `json:"resultType"`
+	}
+	if err := json.Unmarshal(raw, &res); err != nil || len(res.Content) == 0 ||
+		(res.ResultType != "" && res.ResultType != "complete") {
+		g.result(ctx, callID, t.Name, digest, raw, "malformed or input_required result")
+		return nil, rpcErr(codeUpstream, "upstream tool server returned an unsupported result", nil)
+	}
+	g.result(ctx, callID, t.Name, digest, raw, "")
+	out := map[string]any{"resultType": "complete", "content": res.Content, "isError": res.IsError,
+		"_meta": map[string]any{metaTrust: "tool_output", "dev.surya/callId": callID}}
+	if len(res.StructuredContent) > 0 {
+		out["structuredContent"] = res.StructuredContent
+	}
+	return out, nil
+}
+
+// result audits the outcome (best effort: the governed action already happened).
+func (g *Gateway) result(ctx context.Context, callID, tool, digest string, raw []byte, failure string) {
+	ev := audit.Event{Type: "tool.result", Payload: map[string]any{
+		"call_id": callID, "tool": tool, "args_sha256": digest, "result_sha256": signing.Digest(raw),
+		"bytes": len(raw), "error": failure,
+	}}
+	if err := g.Audit.Record(context.WithoutCancel(ctx), ev); err != nil {
+		g.log().Error("tool.result audit failed", "call_id", callID, "err", err.Error())
+	}
+}
+
+// credential leases a task-scoped credential for server (60–300 s) and returns a release
+// func that revokes it. Servers configured with NoCredential get an empty bearer.
+func (g *Gateway) credential(ctx context.Context, server, taskID, tool, target string) (string, func(), error) {
+	backend, ok := g.Backends[server]
+	switch {
+	case !ok:
+		return "", nil, errNoBackend
+	case backend == NoCredential:
+		return "", func() {}, nil
+	}
+	lease, err := g.Leases.Issue(ctx, secrets.Request{Backend: backend, TaskID: taskID, Tool: tool,
+		Target: target, TTL: g.leaseTTL()})
+	if err != nil {
+		return "", nil, err
+	}
+	return lease.Credential.Secret, func() { _ = g.Leases.Revoke(context.WithoutCancel(ctx), lease.ID) }, nil
+}
+
+func (g *Gateway) leaseTTL() time.Duration {
+	if g.LeaseTTL > 0 {
+		return g.LeaseTTL
+	}
+	return 60 * time.Second
+}
+
+func (g *Gateway) callTimeout() time.Duration {
+	if g.CallTimeout > 0 {
+		return g.CallTimeout
+	}
+	return 30 * time.Second
+}
+
+// validateArgs checks arguments against the signed input schema and returns their
+// canonical encoding (the bytes that are hashed, approved and forwarded).
+func validateArgs(schema, args json.RawMessage) (json.RawMessage, error) {
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(args))
+	if err != nil {
+		return nil, err
+	}
+	if _, ok := doc.(map[string]any); !ok {
+		return nil, fmt.Errorf("arguments must be an object")
+	}
+	sdoc, err := jsonschema.UnmarshalJSON(bytes.NewReader(schema))
+	if err != nil {
+		return nil, err
+	}
+	c := jsonschema.NewCompiler()
+	c.DefaultDraft(jsonschema.Draft2020)
+	if err := c.AddResource("input.json", sdoc); err != nil {
+		return nil, err
+	}
+	s, err := c.Compile("input.json")
+	if err != nil {
+		return nil, err
+	}
+	if err := s.Validate(doc); err != nil {
+		return nil, err
+	}
+	var v any
+	_ = json.Unmarshal(args, &v)
+	canon, err := audit.Canonical(v)
+	return json.RawMessage(canon), err
+}
+
+func newID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}

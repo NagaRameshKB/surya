@@ -5,16 +5,12 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/llmgw/budget"
 	"github.com/NagaRameshKB/surya/internal/llmgw/cache"
 	"github.com/NagaRameshKB/surya/internal/llmgw/router"
 	"github.com/NagaRameshKB/surya/internal/registry/prompts"
-	"github.com/NagaRameshKB/surya/internal/telemetry"
-	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
 // Authorizer is satisfied by *authz.Authorizer.
@@ -47,16 +43,7 @@ type Cache interface {
 }
 
 // PGAuditor appends to the M1 audit ledger in its own RLS-scoped transaction.
-type PGAuditor struct{ DB tenancy.Beginner }
-
-// Record implements Auditor. Payload strings are PII-redacted before they are hashed in.
-func (a PGAuditor) Record(ctx context.Context, ev audit.Event) error {
-	ev.Payload = telemetry.RedactMap(ev.Payload)
-	return tenancy.WithTx(ctx, a.DB, func(tx pgx.Tx) error {
-		_, err := audit.Append(ctx, tx, ev)
-		return err
-	})
-}
+type PGAuditor = audit.Recorder
 
 // ModelEntry binds a routable model to the provider that serves it.
 type ModelEntry struct {
