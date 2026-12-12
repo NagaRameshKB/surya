@@ -1,5 +1,5 @@
 # METADATA
-# title: SURYA RBAC + ABAC authorization (M1)
+# title: SURYA RBAC + ABAC authorization (M1, llm.invoke added in M2)
 # description: >-
 #   Input: {principal: {subject, tenant_id, environment_id, env_kind, roles, acr},
 #           action, resource: {tenant_id, environment_id, env_kind, requires_hitl,
@@ -11,18 +11,23 @@ import rego.v1
 
 permissions := {
 	"viewer": {"agent.read", "run.read", "audit.read"},
-	"developer": {"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "tool.call.read"},
+	"developer": {
+		"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "tool.call.read",
+		"llm.invoke",
+	},
 	"operator": {
 		"agent.read", "run.read", "audit.read", "run.start", "run.halt",
-		"tool.call.read", "tool.call.write",
+		"tool.call.read", "tool.call.write", "llm.invoke",
 	},
 	"hitl_reviewer": {"run.read", "hitl.decide"},
 	"auditor": {"audit.read", "audit.verify"},
 	"tenant_admin": {
 		"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "run.halt",
 		"tool.call.read", "tool.call.write", "hitl.decide", "environment.manage",
-		"secret.lease", "audit.verify",
+		"secret.lease", "audit.verify", "llm.invoke",
 	},
+	# Workload identity of agent runs (M3 orchestrator); model calls only.
+	"agent_runtime": {"llm.invoke"},
 }
 
 # Actions that change state in the target environment.

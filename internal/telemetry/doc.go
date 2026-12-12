@@ -1,4 +1,3 @@
-// Package telemetry — OpenTelemetry GenAI traces with structured runtime CoT and policy-driven PII redaction. (M1-M2)
-//
-// Boundary: see docs/milestones/M0-design.md section 1. Implementation is gated on milestone approval.
+// Package telemetry — OpenTelemetry GenAI traces with structured runtime CoT (M5) and PII
+// redaction (M2: Redact/RedactMap, applied to gateway logs and audit payloads).
 package telemetry

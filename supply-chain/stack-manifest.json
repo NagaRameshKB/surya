@@ -92,7 +92,7 @@
   },
   {
    "name": "pgvector",
-   "version": "proposed",
+   "version": "0.6.0",
    "license": "PostgreSQL",
    "scope": "database"
   },

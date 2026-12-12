@@ -26,10 +26,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - name: Ensure PostgreSQL server binaries (tests start a throw-away cluster)
+      - name: Ensure PostgreSQL server binaries + pgvector (tests start a throw-away cluster)
         run: |
           ls /usr/lib/postgresql/*/bin/initdb 2>/dev/null ||
             { sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql; }
+          pgmajor="$(ls -d /usr/lib/postgresql/*/ | sort -V | tail -1 | xargs basename)"
+          if [ ! -f "/usr/share/postgresql/$pgmajor/extension/vector.control" ]; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends "postgresql-$pgmajor-pgvector"
+          fi
           sudo systemctl stop postgresql || true
       - name: Install pinned tools (SHA-256 verified)
         run: make tools

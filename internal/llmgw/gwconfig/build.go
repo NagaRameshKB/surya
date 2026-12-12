@@ -1,0 +1,136 @@
+package gwconfig
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
+	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/llmgw"
+	"github.com/NagaRameshKB/surya/internal/llmgw/budget"
+	"github.com/NagaRameshKB/surya/internal/llmgw/cache"
+	"github.com/NagaRameshKB/surya/internal/llmgw/httpapi"
+	"github.com/NagaRameshKB/surya/internal/llmgw/router"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
+	"github.com/NagaRameshKB/surya/policy"
+)
+
+// Deps are the process-level resources Build needs.
+type Deps struct {
+	DB     tenancy.Beginner                // pool connected as surya_app
+	Authn  func(http.Handler) http.Handler // authn.(*Verifier).Middleware
+	Getenv func(string) string             // secret lookup
+	Halt   llmgw.Halter                    // kill-switch hook; nil until M4
+	Log    *slog.Logger
+	HTTP   *http.Client // provider client; nil = default with timeout
+}
+
+// PolicyVersion is the SHA-256 of the embedded authorization policy; it is part of every
+// cache partition, so a policy change can never be answered from a stale cache.
+func PolicyVersion() string {
+	s := sha256.Sum256([]byte(policy.AuthzRego))
+	return hex.EncodeToString(s[:])
+}
+
+var tiers = map[string]suryav1.ModelTier{
+	"small": suryav1.ModelTier_MODEL_TIER_SMALL, "mid": suryav1.ModelTier_MODEL_TIER_MID,
+	"frontier": suryav1.ModelTier_MODEL_TIER_FRONTIER,
+}
+
+func provider(m Model, getenv func(string) string, hc *http.Client) (llmgw.Provider, error) {
+	key := ""
+	if m.APIKeyEnv != "" {
+		if key = getenv(m.APIKeyEnv); key == "" {
+			return nil, fmt.Errorf("gwconfig: %s is not set for model %q", m.APIKeyEnv, m.Name)
+		}
+	}
+	switch m.Provider {
+	case "openai_compatible":
+		c := llmgw.NewOpenAICompat(m.BaseURL, key)
+		if hc != nil {
+			c.HTTP = hc
+		}
+		return c, nil
+	case "anthropic":
+		return llmgw.NewAnthropic(m.BaseURL, key, m.Effort, hc), nil
+	}
+	return nil, fmt.Errorf("gwconfig: unknown provider %q", m.Provider)
+}
+
+// Build wires the gateway and returns its HTTP handler.
+func Build(ctx context.Context, cfg Config, d Deps) (http.Handler, error) {
+	if d.DB == nil || d.Authn == nil || d.Getenv == nil {
+		return nil, errors.New("gwconfig: DB, Authn and Getenv are required")
+	}
+	az, err := authz.New(ctx)
+	if err != nil {
+		return nil, err
+	}
+	kek, err := key32(d.Getenv, cfg.KEKEnv)
+	if err != nil {
+		return nil, err
+	}
+	ck, err := key32(d.Getenv, cfg.CacheKeyEnv)
+	if err != nil {
+		return nil, err
+	}
+	g := &llmgw.Gateway{
+		Authz: az, Audit: llmgw.PGAuditor{DB: d.DB}, Budget: &budget.Ledger{DB: d.DB},
+		Router: &router.Router{}, Models: map[string]llmgw.ModelEntry{},
+		Failover: &llmgw.Failover{Halt: d.Halt}, Log: d.Log, CacheSecret: ck,
+		Scope:            cache.Scope{CommitSHA: cfg.CommitSHA, PolicyVersion: PolicyVersion()},
+		DefaultMaxTokens: 1024, MaxTokensCap: cfg.Router.MaxTokensCap, SLAms: cfg.Router.LatencySLAms,
+	}
+	if g.MaxTokensCap == 0 {
+		g.MaxTokensCap = 16000
+	}
+	g.DefaultMaxTokens = min(g.DefaultMaxTokens, g.MaxTokensCap)
+	for _, m := range cfg.Models {
+		p, err := provider(m, d.Getenv, d.HTTP)
+		if err != nil {
+			return nil, err
+		}
+		if m.Embedding {
+			if m.Name == cfg.Cache.Embedder {
+				oc, ok := p.(*llmgw.OpenAICompat)
+				if !ok {
+					return nil, errors.New("gwconfig: embedder must be openai_compatible")
+				}
+				g.Embedder = llmgw.EmbeddingModel{Client: oc, Model: m.UpstreamModel, Dims: cache.Dims}
+			}
+			continue
+		}
+		rm := router.Model{
+			Name: m.Name, Tier: tiers[m.Tier], Hardened: m.InjectionHardened,
+			InPerMTok: m.InPerMTok, OutPerMTok: m.OutPerMTok, ContextWindow: m.ContextWindow, P50LatencyMS: m.P50LatencyMS,
+		}
+		g.Router.Models = append(g.Router.Models, rm)
+		g.Models[m.Name] = llmgw.ModelEntry{Model: rm, Upstream: m.UpstreamModel, Provider: p}
+	}
+	if cfg.Cache.Enabled {
+		st := &cache.Store{
+			DB: d.DB, KEK: cache.KEK{ID: "env:" + strings.ToLower(cfg.KEKEnv), Key: kek},
+			TTL: time.Duration(cfg.Cache.TTLSeconds) * time.Second, Threshold: cfg.Cache.SemanticThreshold,
+		}
+		if st.Threshold == 0 {
+			st.Threshold = 0.97
+		}
+		g.Cache = st
+	}
+	return httpapi.New(g, d.Authn, d.Log), nil
+}
+
+// Server returns an http.Server with conservative timeouts for handler h.
+func Server(addr string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
+		WriteTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10,
+	}
+}

@@ -1,4 +1,6 @@
-// Package llmgw — Provider-agnostic LLM gateway (OpenAI/Anthropic/local-compatible) with failover and kill-switch hooks on every stream. (M2)
-//
-// Boundary: see docs/milestones/M0-design.md section 1. Implementation is gated on milestone approval.
+// Package llmgw is the provider-agnostic LLM gateway: OpenAI-compatible endpoints (vLLM,
+// Ollama, llama.cpp, LM Studio, OpenAI) and the Anthropic Messages API behind one Provider
+// interface, with per-model circuit breakers, failover that retries only before the first
+// streamed token, and a halt hook checked on every chunk. Gateway composes authz, budget,
+// audit, cache and router around each call; see docs/milestones/M2-design.md.
 package llmgw

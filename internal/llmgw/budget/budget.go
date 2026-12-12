@@ -1,0 +1,142 @@
+// Package budget implements FinOps budgets for model calls: an atomic reservation of the
+// worst-case cost before the call and reconciliation with actual usage afterwards. An
+// environment without a budget is denied (fail closed). (M2)
+package budget
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/NagaRameshKB/surya/internal/tenancy"
+)
+
+// Errors.
+var (
+	ErrNoBudget  = errors.New("budget: no budget configured for this environment")
+	ErrExhausted = errors.New("budget: exhausted")
+	ErrInvalid   = errors.New("budget: invalid amount")
+)
+
+// Reservation is an in-flight hold.
+type Reservation struct {
+	ID     string
+	Amount int64
+}
+
+// Ledger is the Postgres-backed budget store.
+type Ledger struct {
+	DB  tenancy.Beginner
+	Now func() time.Time
+}
+
+func (l *Ledger) period() time.Time {
+	now := time.Now
+	if l.Now != nil {
+		now = l.Now
+	}
+	t := now().UTC()
+	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+}
+
+// carry creates this month's row from the latest earlier limit, if one exists.
+const carry = `INSERT INTO surya.llm_budgets (tenant_id, environment_id, period_start, limit_micro_usd)
+	SELECT tenant_id, environment_id, $1::date, limit_micro_usd FROM surya.llm_budgets
+	WHERE period_start < $1::date ORDER BY period_start DESC LIMIT 1
+	ON CONFLICT DO NOTHING`
+
+// SetLimit sets the current month's limit. Callers must authorize environment.manage.
+func (l *Ledger) SetLimit(ctx context.Context, limit int64) error {
+	if limit < 0 {
+		return ErrInvalid
+	}
+	return tenancy.WithTx(ctx, l.DB, func(tx pgx.Tx) error {
+		p, _ := tenancy.From(ctx)
+		_, err := tx.Exec(ctx, `INSERT INTO surya.llm_budgets
+			(tenant_id, environment_id, period_start, limit_micro_usd) VALUES ($1, $2, $3, $4)
+			ON CONFLICT (tenant_id, environment_id, period_start) DO UPDATE SET limit_micro_usd = $4`,
+			p.TenantID, p.EnvironmentID, l.period(), limit)
+		return err
+	})
+}
+
+// Headroom returns limit - spent - reserved for the current month.
+func (l *Ledger) Headroom(ctx context.Context) (int64, error) {
+	var h int64
+	err := tenancy.WithTx(ctx, l.DB, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, carry, l.period()); err != nil {
+			return err
+		}
+		err := tx.QueryRow(ctx, `SELECT limit_micro_usd - spent_micro_usd - reserved_micro_usd
+			FROM surya.llm_budgets WHERE period_start = $1`, l.period()).Scan(&h)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNoBudget
+		}
+		return err
+	})
+	return h, err
+}
+
+// Reserve atomically holds amount. The conditional UPDATE is a single statement, so
+// concurrent reservations can never jointly exceed the limit.
+func (l *Ledger) Reserve(ctx context.Context, amount int64) (Reservation, error) {
+	if amount <= 0 {
+		return Reservation{}, ErrInvalid
+	}
+	var r Reservation
+	err := tenancy.WithTx(ctx, l.DB, func(tx pgx.Tx) error {
+		per := l.period()
+		if _, err := tx.Exec(ctx, carry, per); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `UPDATE surya.llm_budgets SET reserved_micro_usd = reserved_micro_usd + $2
+			WHERE period_start = $1 AND spent_micro_usd + reserved_micro_usd + $2 <= limit_micro_usd`,
+			per, amount)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			var exists bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM surya.llm_budgets WHERE period_start = $1)`,
+				per).Scan(&exists); err != nil {
+				return err
+			}
+			if !exists {
+				return ErrNoBudget
+			}
+			return ErrExhausted
+		}
+		p, _ := tenancy.From(ctx)
+		r.Amount = amount
+		return tx.QueryRow(ctx, `INSERT INTO surya.llm_reservations
+			(tenant_id, environment_id, period_start, amount_micro_usd) VALUES ($1, $2, $3, $4)
+			RETURNING id::text`, p.TenantID, p.EnvironmentID, per, amount).Scan(&r.ID)
+	})
+	return r, err
+}
+
+// Settle releases the hold and charges actual (0 releases without charge). Settling twice
+// is a no-op, so retries are safe.
+func (l *Ledger) Settle(ctx context.Context, r Reservation, actual int64) error {
+	if actual < 0 {
+		return ErrInvalid
+	}
+	return tenancy.WithTx(ctx, l.DB, func(tx pgx.Tx) error {
+		var per time.Time
+		var amount int64
+		err := tx.QueryRow(ctx, `UPDATE surya.llm_reservations SET settled_at = now(), actual_micro_usd = $2
+			WHERE id = $1 AND settled_at IS NULL RETURNING period_start, amount_micro_usd`, r.ID, actual).
+			Scan(&per, &amount)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE surya.llm_budgets SET reserved_micro_usd = reserved_micro_usd - $2,
+			spent_micro_usd = spent_micro_usd + $3 WHERE period_start = $1`, per, amount, actual)
+		return err
+	})
+}
