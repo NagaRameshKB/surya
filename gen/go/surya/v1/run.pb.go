@@ -87,6 +87,7 @@ type AgentRunInput struct {
 	EnvKind       string                 `protobuf:"bytes,7,opt,name=env_kind,json=envKind,proto3" json:"env_kind,omitempty"`
 	RequestedBy   string                 `protobuf:"bytes,8,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`    // subject of the human or peer that started the run
 	AllowedTools  []string               `protobuf:"bytes,9,rep,name=allowed_tools,json=allowedTools,proto3" json:"allowed_tools,omitempty"` // the agent's pack bindings, resolved by the starter
+	Delegation    []*DelegationLink      `protobuf:"bytes,10,rep,name=delegation,proto3" json:"delegation,omitempty"`                        // verified chain of delegating agents, outermost first
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -184,6 +185,74 @@ func (x *AgentRunInput) GetAllowedTools() []string {
 	return nil
 }
 
+func (x *AgentRunInput) GetDelegation() []*DelegationLink {
+	if x != nil {
+		return x.Delegation
+	}
+	return nil
+}
+
+// DelegationLink is one hop of an A2A delegation chain.
+type DelegationLink struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Agent         string                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	TenantId      string                 `protobuf:"bytes,2,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`
+	RunId         string                 `protobuf:"bytes,3,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DelegationLink) Reset() {
+	*x = DelegationLink{}
+	mi := &file_surya_v1_run_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DelegationLink) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DelegationLink) ProtoMessage() {}
+
+func (x *DelegationLink) ProtoReflect() protoreflect.Message {
+	mi := &file_surya_v1_run_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DelegationLink.ProtoReflect.Descriptor instead.
+func (*DelegationLink) Descriptor() ([]byte, []int) {
+	return file_surya_v1_run_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *DelegationLink) GetAgent() string {
+	if x != nil {
+		return x.Agent
+	}
+	return ""
+}
+
+func (x *DelegationLink) GetTenantId() string {
+	if x != nil {
+		return x.TenantId
+	}
+	return ""
+}
+
+func (x *DelegationLink) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
 // AgentRunResult is the verified outcome of a run.
 type AgentRunResult struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
@@ -192,13 +261,14 @@ type AgentRunResult struct {
 	Answer                string                 `protobuf:"bytes,3,opt,name=answer,proto3" json:"answer,omitempty"`
 	VerificationQuestions []string               `protobuf:"bytes,4,rep,name=verification_questions,json=verificationQuestions,proto3" json:"verification_questions,omitempty"`
 	ToolCalls             []string               `protobuf:"bytes,5,rep,name=tool_calls,json=toolCalls,proto3" json:"tool_calls,omitempty"`
+	SentinelScore         float64                `protobuf:"fixed64,6,opt,name=sentinel_score,json=sentinelScore,proto3" json:"sentinel_score,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
 
 func (x *AgentRunResult) Reset() {
 	*x = AgentRunResult{}
-	mi := &file_surya_v1_run_proto_msgTypes[2]
+	mi := &file_surya_v1_run_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -210,7 +280,7 @@ func (x *AgentRunResult) String() string {
 func (*AgentRunResult) ProtoMessage() {}
 
 func (x *AgentRunResult) ProtoReflect() protoreflect.Message {
-	mi := &file_surya_v1_run_proto_msgTypes[2]
+	mi := &file_surya_v1_run_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -223,7 +293,7 @@ func (x *AgentRunResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentRunResult.ProtoReflect.Descriptor instead.
 func (*AgentRunResult) Descriptor() ([]byte, []int) {
-	return file_surya_v1_run_proto_rawDescGZIP(), []int{2}
+	return file_surya_v1_run_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AgentRunResult) GetRunId() string {
@@ -261,6 +331,13 @@ func (x *AgentRunResult) GetToolCalls() []string {
 	return nil
 }
 
+func (x *AgentRunResult) GetSentinelScore() float64 {
+	if x != nil {
+		return x.SentinelScore
+	}
+	return 0
+}
+
 var File_surya_v1_run_proto protoreflect.FileDescriptor
 
 const file_surya_v1_run_proto_rawDesc = "" +
@@ -268,7 +345,7 @@ const file_surya_v1_run_proto_rawDesc = "" +
 	"\x12surya/v1/run.proto\x12\bsurya.v1\"E\n" +
 	"\bPlanStep\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12%\n" +
-	"\x0earguments_json\x18\x02 \x01(\tR\rargumentsJson\"\x93\x02\n" +
+	"\x0earguments_json\x18\x02 \x01(\tR\rargumentsJson\"\xcd\x02\n" +
 	"\rAgentRunInput\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -278,14 +355,23 @@ const file_surya_v1_run_proto_rawDesc = "" +
 	"\x0eenvironment_id\x18\x06 \x01(\tR\renvironmentId\x12\x19\n" +
 	"\benv_kind\x18\a \x01(\tR\aenvKind\x12!\n" +
 	"\frequested_by\x18\b \x01(\tR\vrequestedBy\x12#\n" +
-	"\rallowed_tools\x18\t \x03(\tR\fallowedTools\"\xab\x01\n" +
+	"\rallowed_tools\x18\t \x03(\tR\fallowedTools\x128\n" +
+	"\n" +
+	"delegation\x18\n" +
+	" \x03(\v2\x18.surya.v1.DelegationLinkR\n" +
+	"delegation\"Z\n" +
+	"\x0eDelegationLink\x12\x14\n" +
+	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x1b\n" +
+	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x15\n" +
+	"\x06run_id\x18\x03 \x01(\tR\x05runId\"\xd2\x01\n" +
 	"\x0eAgentRunResult\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x16\n" +
 	"\x06answer\x18\x03 \x01(\tR\x06answer\x125\n" +
 	"\x16verification_questions\x18\x04 \x03(\tR\x15verificationQuestions\x12\x1d\n" +
 	"\n" +
-	"tool_calls\x18\x05 \x03(\tR\ttoolCallsB7Z5github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1b\x06proto3"
+	"tool_calls\x18\x05 \x03(\tR\ttoolCalls\x12%\n" +
+	"\x0esentinel_score\x18\x06 \x01(\x01R\rsentinelScoreB7Z5github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1b\x06proto3"
 
 var (
 	file_surya_v1_run_proto_rawDescOnce sync.Once
@@ -299,18 +385,20 @@ func file_surya_v1_run_proto_rawDescGZIP() []byte {
 	return file_surya_v1_run_proto_rawDescData
 }
 
-var file_surya_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_surya_v1_run_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_surya_v1_run_proto_goTypes = []any{
 	(*PlanStep)(nil),       // 0: surya.v1.PlanStep
 	(*AgentRunInput)(nil),  // 1: surya.v1.AgentRunInput
-	(*AgentRunResult)(nil), // 2: surya.v1.AgentRunResult
+	(*DelegationLink)(nil), // 2: surya.v1.DelegationLink
+	(*AgentRunResult)(nil), // 3: surya.v1.AgentRunResult
 }
 var file_surya_v1_run_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2, // 0: surya.v1.AgentRunInput.delegation:type_name -> surya.v1.DelegationLink
+	1, // [1:1] is the sub-list for method output_type
+	1, // [1:1] is the sub-list for method input_type
+	1, // [1:1] is the sub-list for extension type_name
+	1, // [1:1] is the sub-list for extension extendee
+	0, // [0:1] is the sub-list for field type_name
 }
 
 func init() { file_surya_v1_run_proto_init() }
@@ -324,7 +412,7 @@ func file_surya_v1_run_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_surya_v1_run_proto_rawDesc), len(file_surya_v1_run_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -1,5 +1,5 @@
 # METADATA
-# title: SURYA RBAC + ABAC authorization (M1, llm.invoke in M2, agent tool calls in M3)
+# title: SURYA RBAC + ABAC authorization (M1, llm.invoke M2, agent tool calls M3, kill switch M4)
 # description: >-
 #   Input: {principal: {subject, tenant_id, environment_id, env_kind, roles, acr},
 #           action, resource: {tenant_id, environment_id, env_kind, requires_hitl,
@@ -29,7 +29,12 @@ permissions := {
 	# Workload identity of agent runs (M3 orchestrator). Every write it makes is paused for a
 	# human approval by the MCP gateway (invariant 5).
 	"agent_runtime": {"llm.invoke", "tool.call.read", "tool.call.write"},
+	# Platform staff who may stop the whole platform (M4). Lifting needs two of them.
+	"platform_operator": {"run.halt", "killswitch.halt_global", "killswitch.lift_global"},
 }
+
+# Platform-wide kill-switch actions: a strong factor always, in every environment kind.
+global_killswitch := {"killswitch.halt_global", "killswitch.lift_global"}
 
 # Actions that change state in the target environment.
 mutating := {"agent.deploy", "tool.call.write", "environment.manage", "secret.lease", "hitl.decide"}
@@ -70,6 +75,16 @@ deny contains "prod deployments only through the promotion pipeline" if {
 
 deny contains "reviewer cannot approve their own request" if {
 	input.action == "hitl.decide"
+	input.resource.requested_by == input.principal.subject
+}
+
+deny contains "global kill-switch actions require MFA (acr)" if {
+	input.action in global_killswitch
+	not input.principal.acr in strong_acr
+}
+
+deny contains "a global lift must be confirmed by a second operator" if {
+	input.action == "killswitch.lift_global"
 	input.resource.requested_by == input.principal.subject
 }
 

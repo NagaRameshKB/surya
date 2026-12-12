@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package surya.v1;
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// TelemetryKind names the events the supervisory governor counts.
+enum TelemetryKind {
+  TELEMETRY_KIND_UNSPECIFIED = 0;
+  TELEMETRY_KIND_RUN_START = 1;
+  TELEMETRY_KIND_TOOL_CALL = 2;
+  TELEMETRY_KIND_LLM_CALL = 3;
+  TELEMETRY_KIND_A2A_DELEGATE = 4;
+}
+
+// TelemetryEvent is published on surya.telemetry.<tenant>.<env> by platform processes only.
+message TelemetryEvent {
+  TelemetryKind kind = 1;
+  string tenant_id = 2;
+  string environment_id = 3;
+  string agent = 4;
+  string run_id = 5;
+  string tool = 6;
+  string args_sha256 = 7;
+  int64 cost_micro_usd = 8;
+  repeated string chain = 9; // delegation chain of agent identities, outermost first
+  int64 at_unix_ms = 10;
+  string source = 11; // publishing process id
+}
+
+// GovernorAction is what the governor decided.
+enum GovernorAction {
+  GOVERNOR_ACTION_UNSPECIFIED = 0;
+  GOVERNOR_ACTION_ALLOW = 1;
+  GOVERNOR_ACTION_THROTTLE = 2; // deny new work for the key until the cool-down ends
+  GOVERNOR_ACTION_SUSPEND = 3; // halt the run
+}
+
+// GovernorVerdict is audited when it is not ALLOW.
+message GovernorVerdict {
+  GovernorAction action = 1;
+  string detector = 2;
+  string key = 3;
+  string detail = 4;
+}

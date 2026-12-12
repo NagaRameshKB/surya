@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package surya.v1;
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// SentinelAction is the consequence of a full-flow assessment.
+enum SentinelAction {
+  SENTINEL_ACTION_UNSPECIFIED = 0;
+  SENTINEL_ACTION_ALLOW = 1;
+  SENTINEL_ACTION_FLAG = 2; // every further non-read tool call needs HITL
+  SENTINEL_ACTION_QUARANTINE = 3; // halt the run
+}
+
+// SentinelSignal is one detector finding.
+message SentinelSignal {
+  string detector = 1;
+  double score = 2;
+  string evidence = 3; // short, redacted excerpt
+}
+
+// SentinelAssessment scores a whole run flow. score never decreases within a run.
+message SentinelAssessment {
+  double score = 1;
+  SentinelAction action = 2;
+  repeated SentinelSignal signals = 3;
+}

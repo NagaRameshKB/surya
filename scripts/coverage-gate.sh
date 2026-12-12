@@ -7,10 +7,10 @@ if [[ ! -s "$profile" ]] || [[ "$(wc -l < "$profile")" -le 1 ]]; then
   echo "PENDING(M1) coverage: no executable statements yet (M0 has package docs only)"
   exit 0
 fi
-# Test helpers (internal/testpg, internal/testoidc, internal/registry/regtest) are not product code.
+# Test helpers (internal/testpg, testoidc, testnats, registry/regtest) are not product code.
 filtered="$(mktemp)"
 trap 'rm -f "$filtered"' EXIT
-grep -vE '/internal/(test(pg|oidc)|registry/regtest)/' "$profile" > "$filtered"
+grep -vE '/internal/(test(pg|oidc|nats)|registry/regtest)/' "$profile" > "$filtered"
 total=$(go tool cover -func="$filtered" | awk '/^total:/ {gsub("%","",$3); print $3}')
 if awk -v t="$total" -v m="$min" 'BEGIN { exit !(t + 0 >= m + 0) }'; then
   echo "ok   coverage ${total}% (>= ${min}%)"

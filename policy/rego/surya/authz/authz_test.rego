@@ -133,3 +133,20 @@ test_hitl_approved_flag_does_not_waive_mfa_for_other_actions if {
 	r := with_res(req(["tenant_admin"], "prod", "pwd", "secret.lease"), "hitl_approved", true)
 	"prod changes require MFA (acr)" in authz.deny with input as r
 }
+
+test_run_halt_needs_no_mfa if {
+	authz.decision.allow with input as req(["operator"], "prod", "pwd", "run.halt")
+	not authz.decision.allow with input as req(["developer"], "dev", "mfa", "run.halt")
+}
+
+test_global_halt_platform_operator_with_mfa_only if {
+	authz.decision.allow with input as req(["platform_operator"], "prod", "mfa", "killswitch.halt_global")
+	"global kill-switch actions require MFA (acr)" in authz.deny with input as req(["platform_operator"], "dev", "pwd", "killswitch.halt_global")
+	not authz.decision.allow with input as req(["tenant_admin"], "prod", "mfa", "killswitch.halt_global")
+}
+
+test_global_lift_needs_a_second_operator if {
+	r := req(["platform_operator"], "prod", "mfa", "killswitch.lift_global")
+	"a global lift must be confirmed by a second operator" in authz.deny with input as with_res(r, "requested_by", r.principal.subject)
+	authz.decision.allow with input as with_res(r, "requested_by", "someone-else")
+}
