@@ -1,0 +1,78 @@
+{{- $root := . -}}
+{{- range $c := list (dict "name" "surya-gw" "key" "gateway" "file" "gateway.yaml" "creds" $.Values.nats.gatewayCredsSecret "env" (list "SURYA_DB_DSN:db-dsn" "SURYA_KEK:kek" "SURYA_CACHE_KEY:cache-key"))
+                     (dict "name" "surya-agentgw" "key" "agentgw" "file" "agentgw.yaml" "creds" $.Values.nats.agentgwCredsSecret "env" (list "SURYA_DB_DSN:db-dsn" "SURYA_HALT_SEED:halt-seed")) }}
+{{- $v := index $root.Values $c.key }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $c.name }}
+  labels: {{- include "surya.labels" $root | nindent 4 }}
+    app.kubernetes.io/name: {{ $c.name }}
+spec:
+  replicas: {{ $v.replicas }}
+  selector:
+    matchLabels: {app.kubernetes.io/name: {{ $c.name }}}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $c.name }}
+        app.kubernetes.io/part-of: surya
+      annotations:
+        checksum/config: {{ toYaml $v.config | sha256sum }}
+    spec:
+      {{- include "surya.podSecurity" $root | nindent 6 }}
+      containers:
+        - name: {{ $c.name }}
+          image: {{ include "surya.image" (list $root $c.name) }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          args: ["-config", "/etc/surya/{{ $c.file }}"]
+          {{- include "surya.containerSecurity" $root | nindent 10 }}
+          ports: [{name: https, containerPort: {{ $v.port }}}]
+          env:
+            {{- range $e := $c.env }}
+            {{- $kv := splitList ":" $e }}
+            - name: {{ index $kv 0 }}
+              valueFrom: {secretKeyRef: {name: {{ $root.Values.secrets.name }}, key: {{ index $kv 1 }}}}
+            {{- end }}
+          readinessProbe:
+            httpGet: {path: /healthz, port: https, scheme: HTTPS}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: https, scheme: HTTPS}
+            periodSeconds: 10
+            failureThreshold: 6
+          resources: {{- toYaml $v.resources | nindent 12 }}
+          volumeMounts:
+            - {name: config, mountPath: /etc/surya/gateway.yaml, subPath: gateway.yaml, readOnly: true}
+            - {name: config, mountPath: /etc/surya/{{ $c.file }}, subPath: {{ $c.file }}, readOnly: true}
+            - {name: tls, mountPath: /etc/surya/tls, readOnly: true}
+            - {name: nats, mountPath: /etc/surya/nats, readOnly: true}
+      volumes:
+        - {name: config, configMap: {name: surya-config}}
+        - {name: tls, secret: {secretName: {{ $root.Values.secrets.tlsName }}}}
+        - {name: nats, secret: {secretName: {{ $c.creds }}}}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: {matchLabels: {app.kubernetes.io/name: {{ $c.name }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $c.name }}
+  labels: {{- include "surya.labels" $root | nindent 4 }}
+spec:
+  selector: {app.kubernetes.io/name: {{ $c.name }}}
+  ports: [{name: https, port: 443, targetPort: https}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $c.name }}
+  labels: {{- include "surya.labels" $root | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector: {matchLabels: {app.kubernetes.io/name: {{ $c.name }}}}
+{{- end }}

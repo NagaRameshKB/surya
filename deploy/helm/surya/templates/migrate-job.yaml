@@ -1,0 +1,30 @@
+{{- if .Values.migrate.enabled }}
+# Applies the embedded migrations as the database owner before install and every upgrade.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: surya-migrate-{{ .Release.Revision }}
+  labels: {{- include "surya.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: surya-migrate, app.kubernetes.io/part-of: surya}
+    spec:
+      restartPolicy: Never
+      {{- include "surya.podSecurity" . | nindent 6 }}
+      containers:
+        - name: migrate
+          image: {{ include "surya.image" (list . "surya") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["db", "migrate"]
+          {{- include "surya.containerSecurity" . | nindent 10 }}
+          env:
+            - name: SURYA_ADMIN_DSN
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.adminName }}, key: admin-dsn}}
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+{{- end }}

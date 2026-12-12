@@ -1,0 +1,33 @@
+# surya-agentgw on a single node (deploy/compose). Replace the issuer, the key ids/public keys
+# and the MCP servers for the site; secrets come from the environment (see compose.yaml).
+apiVersion: surya.dev/v1
+kind: AgentGatewayConfig
+listen: ":8444"
+# The console needs a secure context (PKCE uses WebCrypto): serve TLS with the site's cert.
+tls: {cert_file: /etc/surya/tls/tls.crt, key_file: /etc/surya/tls/tls.key}
+oidc:
+  issuer: https://idp.example.internal/realms/surya
+  audience: surya-agentgw
+database_dsn_env: SURYA_DB_DSN
+tool_keys:
+  "release:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+mcp_servers:
+  - {name: demo-ops, credential: none}
+console: {client_id: surya-console, max_streams_per_user: 4}
+nats: {url: "nats://nats:4222"}
+killswitch:
+  public_keys:
+    "halt:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  signing_key_id: "halt:site-1"
+  signing_key_env: SURYA_HALT_SEED
+  bootstrap: true   # first start only: publishes the signed RESUMED state; set false after
+  replicas: 1
+governor: {storm_runs: 30, loop_repeats: 3, run_calls: 20, max_depth: 3}
+sentinel: {flag_at: 0.5, quarantine_at: 0.8, judge: false}
+call_timeout_seconds: 30
+hitl_ttl_seconds: 86400
+temporal:
+  host_port: temporal:7233
+  namespace: surya
+  llm_gateway_config: /etc/surya/gateway.yaml
+  hitl_timeout_seconds: 86400

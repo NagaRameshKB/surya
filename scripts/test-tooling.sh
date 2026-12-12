@@ -111,5 +111,33 @@ rm "$tmp/lim/internal/big.go" "$tmp/lim/AGENTS.md"
 cp "$tmp/lim/CLAUDE.md" "$tmp/lim/AGENTS.md"
 scripts/check-limits.sh "$tmp/lim" >/dev/null 2>&1 && ko "AGENTS.md copy (not symlink) rejected" || ok "AGENTS.md copy (not symlink) rejected"
 
+echo "== deployment images are pinned and agree (M6)"
+unpinned=$(grep -hE '^\s*image:' deploy/compose/compose.yaml | grep -v 'SURYA_REGISTRY' | grep -v '@sha256:[0-9a-f]\{64\}' || true)
+[[ -z "$unpinned" ]] && ok "every third-party compose image is pinned by digest" || ko "unpinned images: $unpinned"
+drift=""
+for d in $(grep -ohE 'sha256:[0-9a-f]{64}' deploy/compose/compose.yaml); do
+  grep -q "$d" deploy/airgap/images.txt || drift="$drift $d"
+done
+[[ -z "$drift" ]] && ok "air-gap image list covers every compose image digest" || ko "images.txt misses:$drift"
+grep -q '^ARG GO_IMAGE=.*@sha256:[0-9a-f]\{64\}$' Dockerfile && ok "Dockerfile build image pinned by digest" || ko "Dockerfile build image not pinned"
+
+echo "== air-gap bundle verification refuses tampering (M6)"
+b="$tmp/bundle"
+mkdir -p "$b/bin"
+echo "payload" > "$b/bin/x"
+printf 'bundle-format: surya-airgap/1\nmissing: none\n' > "$b/MANIFEST"
+(cd "$b" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+deploy/airgap/verify.sh "$b" >/dev/null 2>&1 && ok "intact bundle verifies" || ko "intact bundle verifies"
+echo "tampered" > "$b/bin/x"
+deploy/airgap/verify.sh "$b" >/dev/null 2>&1 && ko "modified file rejected" || ok "modified file rejected"
+echo "payload" > "$b/bin/x"
+echo "smuggled" > "$b/bin/extra"
+deploy/airgap/verify.sh "$b" >/dev/null 2>&1 && ko "unlisted file rejected" || ok "unlisted file rejected"
+rm "$b/bin/extra"
+printf 'bundle-format: surya-airgap/1\nmissing: images\n' > "$b/MANIFEST"
+(cd "$b" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+deploy/airgap/verify.sh "$b" >/dev/null 2>&1 && ko "incomplete bundle rejected by default" || ok "incomplete bundle rejected by default"
+deploy/airgap/verify.sh "$b" --allow-missing >/dev/null 2>&1 && ok "incomplete bundle accepted only when allowed" || ko "incomplete bundle accepted only when allowed"
+
 echo "tooling tests: $pass passed, $fail failed"
 (( fail == 0 ))

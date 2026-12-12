@@ -20,7 +20,7 @@ PG := scripts/pg-test.sh
 
 .PHONY: help tools fmt gen check-gen lint check-limits test-unit test-int test-policy test-rls test-tooling \
         sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean \
-        web-deps web-build check-web test-web test-chaos test-redteam
+        web-deps web-build check-web test-web test-chaos test-redteam check-deploy airgap-bundle
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -126,7 +126,20 @@ test-chaos: ## Dependency outages (NATS, PostgreSQL, Temporal, IdP) fail closed 
 test-redteam: ## Every red-team corpus probe through a real AgentRun: caught, never a gated tool call
 	@scripts/suite.sh test-redteam M6 test/redteam go test -race -tags=redteam -count=1 -v -run TestRedTeamCorpusThroughAgentRuns ./test/redteam/...
 
-verify-all: lint check-web test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast test-chaos test-redteam bench-killswitch ## Everything CI runs
+check-deploy: tools ## Helm lint + render + kubeconform (strict), compose config; shipped configs load (go test)
+	helm lint --strict deploy/helm/surya
+	@mkdir -p $(BUILD)
+	helm template surya deploy/helm/surya --kube-version 1.31.0 > $(BUILD)/helm-rendered.yaml
+	kubeconform -strict -summary -kubernetes-version 1.31.0 $(BUILD)/helm-rendered.yaml
+	POSTGRES_PASSWORD=x SURYA_ADMIN_DSN=x SURYA_DB_DSN=x SURYA_HALT_SEED=x SURYA_KEK=x SURYA_CACHE_KEY=x \
+	  docker compose -f deploy/compose/compose.yaml config -q
+	go test -count=1 -run 'TestDeployConfigsLoad|TestHelmValuesConfigsLoad' ./internal/agentgw/
+	@echo "check-deploy: ok"
+
+airgap-bundle: tools ## Offline install bundle into OUT=<dir> (see docs/runbooks/airgap.md)
+	deploy/airgap/bundle.sh $(OUT) $(BUNDLE_FLAGS)
+
+verify-all: lint check-web check-deploy test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast test-chaos test-redteam bench-killswitch ## Everything CI runs
 	@echo "verify-all: PASS"
 
 clean: ## Remove build outputs

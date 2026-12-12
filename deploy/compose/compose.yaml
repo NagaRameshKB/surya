@@ -1,0 +1,117 @@
+# SURYA single-node deployment (evaluation, edge and small air-gapped sites). Production
+# clusters use deploy/helm/surya. See docs/runbooks/install.md.
+#
+# Nothing secret lives in this file or next to it: the operator exports SURYA_DB_DSN,
+# SURYA_ADMIN_DSN, SURYA_KEK, SURYA_CACHE_KEY, SURYA_HALT_SEED and POSTGRES_PASSWORD from a
+# secrets manager in the shell that runs `docker compose up` (never an .env file).
+# Data services sit on an internal network with no route out; only the two gateways publish.
+name: surya
+
+x-surya: &surya
+  read_only: true
+  user: "65532:65532"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  networks: [data, edge]
+  volumes:
+    - ./config:/etc/surya:ro
+    - ${SURYA_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}:/etc/ssl/certs/ca-certificates.crt:ro
+  depends_on:
+    migrate: {condition: service_completed_successfully}
+    nats: {condition: service_started}
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
+    environment:
+      POSTGRES_USER: surya_admin
+      POSTGRES_DB: surya
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?export POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [data]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "surya_admin", "-d", "surya"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  nats:
+    image: nats:2.12.4-alpine@sha256:31c6ed3b2da61645aaa3ad9217b5a52b34b6ebd555ecb71259cd7723c59ae1ea
+    command: ["-js", "-sd", "/data", "--http_port", "8222"]
+    volumes: [natsdata:/data]
+    networks: [data]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  temporal:
+    image: temporalio/auto-setup:1.29.1@sha256:5b3502a3b685f9eff1b925af90c57c9e3dbeccbef367cc28a2a9712c63379312
+    environment:
+      DB: postgres12
+      DB_PORT: "5432"
+      POSTGRES_SEEDS: postgres
+      POSTGRES_USER: surya_admin
+      POSTGRES_PWD: ${POSTGRES_PASSWORD:?export POSTGRES_PASSWORD}
+      DEFAULT_NAMESPACE: surya
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [data]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Local models (MIT). Weights are loaded offline into the volume (docs/runbooks/airgap.md).
+  ollama:
+    image: ollama/ollama:0.13.5@sha256:2c9595c555fd70a28363489ac03bd5bf9e7c5bdf2890373c3a830ffd7252ce6d
+    volumes: [models:/root/.ollama]
+    networks:
+      data: {aliases: [ollama.models.svc]}
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # One-shot: applies the embedded migrations as the database owner, then exits.
+  migrate:
+    image: ${SURYA_REGISTRY:-localhost/surya}/surya:${SURYA_VERSION:-dev}
+    command: ["db", "migrate"]
+    environment:
+      SURYA_ADMIN_DSN: ${SURYA_ADMIN_DSN:?export SURYA_ADMIN_DSN}
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [data]
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  surya-gw:
+    <<: *surya
+    image: ${SURYA_REGISTRY:-localhost/surya}/surya-gw:${SURYA_VERSION:-dev}
+    command: ["-config", "/etc/surya/gateway.yaml"]
+    environment:
+      SURYA_DB_DSN: ${SURYA_DB_DSN:?export SURYA_DB_DSN}
+      SURYA_KEK: ${SURYA_KEK:?export SURYA_KEK}
+      SURYA_CACHE_KEY: ${SURYA_CACHE_KEY:?export SURYA_CACHE_KEY}
+    ports: ["8080:8080"]
+
+  surya-agentgw:
+    <<: *surya
+    image: ${SURYA_REGISTRY:-localhost/surya}/surya-agentgw:${SURYA_VERSION:-dev}
+    command: ["-config", "/etc/surya/agentgw.yaml"]
+    environment:
+      SURYA_DB_DSN: ${SURYA_DB_DSN:?export SURYA_DB_DSN}
+      SURYA_HALT_SEED: ${SURYA_HALT_SEED:?export SURYA_HALT_SEED}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      nats: {condition: service_started}
+      temporal: {condition: service_started}
+    ports: ["8444:8444"]
+
+networks:
+  data: {internal: true}
+  edge: {}
+
+volumes:
+  models: {}
+  pgdata: {}
+  natsdata: {}

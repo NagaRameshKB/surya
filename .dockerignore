@@ -1,0 +1,7 @@
+.git
+.bin
+build
+web/node_modules
+**/*_test.go
+test
+docs
