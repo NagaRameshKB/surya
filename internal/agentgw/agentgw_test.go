@@ -20,7 +20,9 @@ import (
 
 type noActions struct{}
 
-func (noActions) Verify(context.Context, string) (github.Claims, error) { return github.Claims{}, github.ErrToken }
+func (noActions) Verify(context.Context, string) (github.Claims, error) {
+	return github.Claims{}, github.ErrToken
+}
 
 type noPrompts struct{}
 

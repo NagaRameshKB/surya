@@ -13,8 +13,10 @@ import (
 
 func TestReleaseBundle(t *testing.T) {
 	commit := strings.Repeat("ab", 20)
-	args := []string{"release", "bundle", "--repo-root", "../..", "--pack", "domain-packs/core-ops-demo",
-		"--repository", "acme/agents", "--repository-id", "42", "--commit", commit}
+	args := []string{
+		"release", "bundle", "--repo-root", "../..", "--pack", "domain-packs/core-ops-demo",
+		"--repository", "acme/agents", "--repository-id", "42", "--commit", commit,
+	}
 	var out, errOut bytes.Buffer
 	if code := run(context.Background(), args, &out, &errOut, os.Getenv); code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut.String())
