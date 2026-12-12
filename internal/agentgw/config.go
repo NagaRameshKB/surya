@@ -52,6 +52,10 @@ type Config struct {
 		CAFile              string `json:"ca_file"`
 		ReapIntervalSeconds int    `json:"reap_interval_seconds"`
 	} `json:"sandbox"`
+	TokenExchange *struct {
+		Endpoint         string `json:"endpoint"`
+		SubjectTokenFile string `json:"subject_token_file"`
+	} `json:"token_exchange"`
 	Release *struct {
 		KeyID         string `json:"key_id"`
 		SigningKeyEnv string `json:"signing_key_env"`

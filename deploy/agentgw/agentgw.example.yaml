@@ -31,6 +31,18 @@ temporal:
   namespace: surya
   llm_gateway_config: /etc/surya/gateway.yaml
   hitl_timeout_seconds: 86400
+# Outbound A2A (M5): a2a/<peer> tools exchange this workload's projected token for a token
+# with the peer's audience (RFC 8693). Peers are pinned by card keys in their signed manifest.
+token_exchange:
+  endpoint: https://sts.example.internal/token
+  subject_token_file: /var/run/secrets/tokens/surya-agentgw
+# Sandbox deletion on halts and reaping of expired sandboxes (M5).
+sandbox:
+  api_server: https://kubernetes.default.svc
+  namespace: surya-sandboxes
+  token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+  ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+  reap_interval_seconds: 30
 # Release pipeline (M5): GitHub sync, signed bundles, promotion. The release key's seed is in
 # SURYA_RELEASE_KEY; its public half is trusted in tool_keys under the same id. Bundle uploads
 # carry a GitHub Actions OIDC token whose audience must be the one below.

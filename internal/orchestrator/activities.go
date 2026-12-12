@@ -96,6 +96,9 @@ func (a *Activities) CallTool(ctx context.Context, in CallInput) (ToolOutcome, e
 	if in.Scope.ForceHITL {
 		meta["dev.surya/forceHitl"] = "true"
 	}
+	if len(in.Scope.Chain) > 0 {
+		meta["dev.surya/delegation"] = strings.Join(in.Scope.Chain, ",") // outbound A2A (M5)
+	}
 	r, err := a.Tools.CallTool(in.Scope.ctx(ctx), server, tool, in.Step.Arguments, meta)
 	if err != nil {
 		return ToolOutcome{}, temporal.NewNonRetryableApplicationError(err.Error(), "ToolRefused", err)

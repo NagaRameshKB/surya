@@ -102,6 +102,16 @@
         "reap_interval_seconds": {"type": "integer", "minimum": 5, "maximum": 3600}
       }
     },
+    "token_exchange": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "M5 outbound A2A: RFC 8693 token exchange of this workload's projected token for a peer-audience token.",
+      "required": ["endpoint", "subject_token_file"],
+      "properties": {
+        "endpoint": {"type": "string", "pattern": "^https://"},
+        "subject_token_file": {"type": "string", "pattern": "^/"}
+      }
+    },
     "release": {
       "type": "object",
       "additionalProperties": false,

@@ -2,6 +2,7 @@ package orchestrator
 
 import (
 	"errors"
+	"strings"
 	"time"
 
 	"go.temporal.io/sdk/temporal"
@@ -62,7 +63,11 @@ func (w Workflows) AgentRun(ctx workflow.Context, in *suryav1.AgentRunInput) (*s
 	}
 	var observations []string
 	for _, st := range plan.Steps {
-		g.add(sentinel.Segment{Kind: sentinel.KindToolCall, Tool: st.Tool, Risk: plan.Risk[st.Tool], Text: string(st.Arguments)})
+		kind := sentinel.KindToolCall
+		if strings.HasPrefix(st.Tool, "a2a/") { // outbound delegation to a peer agent (M5)
+			kind = sentinel.KindDelegation
+		}
+		g.add(sentinel.Segment{Kind: kind, Tool: st.Tool, Risk: plan.Risk[st.Tool], Text: string(st.Arguments)})
 		if why := w.guard(ctx, &s, g, "before "+st.Tool); why != "" {
 			return halt(why)
 		}

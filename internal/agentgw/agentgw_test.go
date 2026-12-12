@@ -64,6 +64,7 @@ func TestBuild(t *testing.T) {
 	c, _ := Parse(example(t))
 	c.Killswitch.PublicKeys, c.Killswitch.SigningKeyID = rig.Cfg.Killswitch.PublicKeys, kstest.KeyID
 	c.Killswitch.Replicas = 1
+	c.Sandbox = nil // needs a cluster CA; covered by TestSandboxCluster
 	seed := make([]byte, ed25519.SeedSize)
 	relSeed := make([]byte, ed25519.SeedSize)
 	relSeed[0] = 7
@@ -94,7 +95,7 @@ func TestBuild(t *testing.T) {
 		t.Fatal(err)
 	}
 	if registered == nil || registered.Tools == nil || registered.Halts == nil || b.HITL.OnDecision == nil ||
-		evals == nil || b.Release == nil {
+		evals == nil || b.Release == nil || b.MCP.Delegation == nil {
 		t.Fatal("worker not wired")
 	}
 	for path, want := range map[string]int{
@@ -155,11 +156,11 @@ func TestSandboxCluster(t *testing.T) {
 	if err := os.WriteFile(ca, pemBytes, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	raw := strings.Replace(string(example(t)), "release:\n", "sandbox: {api_server: \""+srv.URL+"\", namespace: surya-sandboxes, token_file: /var/run/token, ca_file: \""+ca+"\"}\nrelease:\n", 1)
-	c, err := Parse([]byte(raw))
+	c, err := Parse(example(t))
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.Sandbox.APIServer, c.Sandbox.CAFile = srv.URL, ca
 	k, err := sandboxCluster(c)
 	if err != nil || k.Namespace != "surya-sandboxes" {
 		t.Fatalf("%+v %v", k, err)

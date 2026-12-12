@@ -29,6 +29,10 @@ type Tool struct {
 	SchemaSHA256 string
 	EgressAllow  []string // host:port pairs the sandbox may reach for this tool
 	Quarantined  bool
+	// A2A peers (M5): protocol "a2a", the pinned Agent Card keys and the token-exchange audience.
+	Protocol string
+	CardKeys map[string]string
+	Audience string
 }
 
 // Gated reports whether a call needs a human approval (invariant 5).
@@ -48,14 +52,17 @@ type Registry struct {
 }
 
 type manifest struct {
-	Name         string          `json:"name"`
-	Server       string          `json:"server"`
-	Description  string          `json:"description"`
-	AccessMode   string          `json:"access_mode"`
-	Destructive  bool            `json:"destructive"`
-	RequiresHITL bool            `json:"requires_hitl"`
-	InputSchema  json.RawMessage `json:"input_schema"`
-	EgressAllow  []string        `json:"egress_allow"`
+	Name         string            `json:"name"`
+	Server       string            `json:"server"`
+	Description  string            `json:"description"`
+	AccessMode   string            `json:"access_mode"`
+	Destructive  bool              `json:"destructive"`
+	RequiresHITL bool              `json:"requires_hitl"`
+	InputSchema  json.RawMessage   `json:"input_schema"`
+	EgressAllow  []string          `json:"egress_allow"`
+	Protocol     string            `json:"protocol"`
+	CardKeys     map[string]string `json:"card_keys"`
+	Audience     string            `json:"audience"`
 }
 
 // canonical returns the deterministic encoding of any JSON document.
@@ -113,6 +120,7 @@ func (r *Registry) RegisterTx(ctx context.Context, tx pgx.Tx, manifestJSON []byt
 		Name: m.Name, Server: strings.SplitN(m.Name, "/", 2)[0], ServerURL: m.Server, Description: m.Description,
 		AccessMode: m.AccessMode, Destructive: m.Destructive, RequiresHITL: m.RequiresHITL,
 		InputSchema: schema, SchemaSHA256: signing.Digest(schema), EgressAllow: m.EgressAllow,
+		Protocol: protocol(m.Protocol), CardKeys: m.CardKeys, Audience: m.Audience,
 	}
 	p, err := tenancy.From(ctx)
 	if err != nil {
@@ -135,6 +143,13 @@ func (r *Registry) RegisterTx(ctx context.Context, tx pgx.Tx, manifestJSON []byt
 		p.TenantID, p.EnvironmentID, t.Name, t.ServerURL, t.AccessMode, t.Destructive, t.RequiresHITL,
 		t.SchemaSHA256, string(canon), signing.Digest(canon), keyID, sig)
 	return t, err
+}
+
+func protocol(p string) string {
+	if p == "" {
+		return "mcp"
+	}
+	return p
 }
 
 const selectTool = `SELECT name, server_url, manifest::json->>'description', access_mode, destructive,
@@ -175,6 +190,7 @@ func (r *Registry) scan(row pgx.Row) (Tool, error) {
 	t.InputSchema = schema
 	t.EgressAllow = m.EgressAllow
 	t.Server = strings.SplitN(t.Name, "/", 2)[0]
+	t.Protocol, t.CardKeys, t.Audience = protocol(m.Protocol), m.CardKeys, m.Audience
 	return t, nil
 }
 

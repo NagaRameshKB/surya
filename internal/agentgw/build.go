@@ -91,6 +91,9 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 		CallTimeout: time.Duration(cfg.CallTimeoutSeconds) * time.Second, Log: d.Log,
 		Halt: d.Plane.State, Governor: d.Plane.Bus,
 	}
+	if te := cfg.TokenExchange; te != nil { // outbound A2A to a2a/<peer> tools (M5)
+		b.MCP.Delegation = &mcpgw.Delegator{TokenEndpoint: te.Endpoint, SubjectTokenFile: te.SubjectTokenFile, Client: up}
+	}
 	if b.Halts, err = startHalts(ctx, cfg, d, az, rec, broker); err != nil {
 		return nil, err
 	}
