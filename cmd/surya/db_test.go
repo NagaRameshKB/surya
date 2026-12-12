@@ -34,8 +34,11 @@ func TestDBMigrateAndCreateTenant(t *testing.T) {
 		t.Fatalf("prod env %v %v", prodApproval, err)
 	}
 	for _, args := range [][]string{
-		{"db"}, {"db", "drop"}, {"db", "create-tenant", "--name", "Bad Name", "--env", "dev=dev"},
-		{"db", "create-tenant", "--name", "x"}, {"db", "create-tenant", "--name", "y", "--env", "dev=staging"},
+		{"db"},
+		{"db", "drop"},
+		{"db", "create-tenant", "--name", "Bad Name", "--env", "dev=dev"},
+		{"db", "create-tenant", "--name", "x"},
+		{"db", "create-tenant", "--name", "y", "--env", "dev=staging"},
 	} {
 		if c := run(ctx, args, &out, &errOut, env); c != 2 {
 			t.Fatalf("%v: %d", args, c)
