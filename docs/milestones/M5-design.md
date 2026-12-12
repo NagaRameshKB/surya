@@ -25,7 +25,7 @@ webhook docs (`X-Hub-Signature-256` = HMAC-SHA256 hex, `X-GitHub-Delivery` GUID)
 developer ─PR─▶ GitHub (branch protection + CODEOWNERS) ─merge─▶ refs/heads/<branch>
    │ push webhook (HMAC, delivery id)            │ Actions job: surya release bundle; POST with OIDC token
    ▼                                             ▼
-/v1/github/webhooks/{tenant}/{binding}     /v1/releases/bundles (Bearer = Actions OIDC JWT)
+/v1/github/webhooks/{tenant}/{binding}     /v1/github/bundles/{tenant}/{binding} (Bearer = Actions JWT)
  record (repo_id, ref, sha)                 accept iff: iss/aud/RS256 ok; repository_id, ref,
                                             job_workflow_ref match binding; ref_protected=true;
                                             event_name=push; sha = bundle commit; webhook saw it;
@@ -51,13 +51,17 @@ dev ──promote(digest)──▶ testing ──EvalRun(digest) pass──▶ p
   agent register its prompt and tools in the target environment, signed by the release key
   (so the release key is in `tool_keys`), upsert `agent_deployments` (`deployed_at = now()`),
   delete deployments of agents not in the bundle, and append `release_history`. A tool's
-  `server` must match the environment's endpoint allowlist (empty list = refuse all).
+  `server` must match the environment's endpoint allowlist (empty list = refuse all). A match
+  is path-bounded: `https://h/ops` allows `https://h/ops` and `https://h/ops/…`, never
+  `https://h/opsx`; entries are https with no credentials, query or wildcard.
 - **Promotion**: target env T with `promote_from = S`. The digest must be the current release
   of S; if T requires eval, a passing `EvalRun` for that digest in S, newer than its release
   there. `approvals_required` distinct approvers (`release.approve`, never the requester, MFA
   in prod) within 24 h; the last approval executes it. Prod requires ≥ 1 approval and eval.
 - **Rollback** is one call by a release manager (`release.rollback`, MFA in prod): any digest
   in this environment's history. No eval re-run: it already passed this environment's gate.
+  A rollback is a new release in history, so promoting the rolled-back digest onward needs a
+  fresh eval (the passing run must be newer than the digest's latest release in the source).
   Audited `release.rollback`; the target bundle is re-verified like any deploy.
 
 ## 3. Environments
@@ -67,7 +71,8 @@ Columns added to `surya.environments`: `policy_profile`, `secret_backend`, `endp
 `approvals_required (0..5)`, `redteam_min_detection (0..1)`. Kind and name are immutable after
 creation (column grants). Rules (DB checks + service): prod is never an entry environment,
 requires `eval_required`, `approvals_required ≥ 1` and `requires_approval_for_write`; the
-promotion graph is acyclic; ≤ 16 environments per tenant. Budget changes upsert the current
+promotion graph is acyclic; ≤ 16 environments per tenant; releases never flow out of prod;
+`eval_required` needs a testing-kind `promote_from` (evaluations run there). Budget changes upsert the current
 month's `llm_budgets` row. `environment.manage` is a tenant-level action (Rego exempts it from
 the environment-match rule) and needs MFA when the target kind is prod.
 
@@ -118,3 +123,17 @@ escalation flows built with each agent's tools must reach at least `flag` (detec
 | I testing reads prod | env-scoped RLS on history, promotions, eval runs |
 | D bundle bombs | 8 MiB / 512 files / 1 MiB webhook bodies |
 | E unprotected branch, unreviewed prompt | `ref_protected`, pinned workflow, CODEOWNERS coverage, prod MFA + approvals |
+
+## 8. Decisions made during implementation
+
+- **Repository identity** is GitHub's immutable `repository_id`. The mutable `repository` name
+  is recorded but not matched, so a renamed repository keeps its binding; `job_workflow_ref`
+  is matched against the bound name and workflow path.
+- **API responses** show a human actor as the subject only (`actor: "alice"`); the IdP URL
+  stays in the audit ledger (`issuer#subject`). System actors keep their `surya://` id.
+- **Error messages** never echo validator internals (schema URLs, file paths): a pack that
+  fails validation returns one fixed reason, and the full reason is audited as
+  `release.bundle_rejected`.
+- **Eval workflow** activities are `EvalPrepare` and `EvalRecord` (distinct from AgentRun
+  activity names on the shared task queue); dry-run child runs propose gated tools instead of
+  pausing for HITL.

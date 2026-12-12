@@ -180,3 +180,19 @@ func TestHTTP(t *testing.T) {
 		t.Fatalf("no principal %d", rec.Code)
 	}
 }
+
+func TestAllowsIsPathBounded(t *testing.T) {
+	e := envmgr.Env{Endpoints: []string{"https://mcp.example.com/ops/"}}
+	for srv, want := range map[string]bool{
+		"https://mcp.example.com/ops": true, "https://mcp.example.com/ops/mcp": true,
+		"https://mcp.example.com/opsx": false, "https://mcp.example.com/ops.evil.net/mcp": false,
+		"https://mcp.example.com": false,
+	} {
+		if got := e.Allows(srv); got != want {
+			t.Errorf("%s: %v", srv, got)
+		}
+	}
+	if (envmgr.Env{}).Allows("https://mcp.example.com/ops") {
+		t.Error("an empty allowlist allows nothing")
+	}
+}

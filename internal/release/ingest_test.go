@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/release"
+	"github.com/NagaRameshKB/surya/internal/release/bundle"
 	"github.com/NagaRameshKB/surya/internal/release/github"
 )
 
@@ -85,6 +86,20 @@ func TestSubmitRefusals(t *testing.T) {
 	is(t, err, release.ErrUnauthorized)
 	_, err = f.svc.Submit(ctx, f.tid, f.b.ID, "tok:"+sha(5), []byte(`{"format":"x"}`))
 	is(t, err, release.ErrInvalid)
+	_, err = f.svc.Submit(ctx, f.tid, f.b.ID, "tok:"+sha(7), encode(t, sha(7), files(t, "")))
+	is(t, err, release.ErrGate) // no verified push webhook reported sha(7)
+	for _, b := range []struct {
+		id   int64
+		pack string
+	}{{repoID + 1, "domain-packs/core-ops-demo"}, {repoID, "domain-packs/other"}} {
+		other, err := bundle.New(b.id, repo, sha(5), b.pack, files(t, ""))
+		if err != nil {
+			t.Fatal(err)
+		}
+		enc, _ := other.Encode()
+		_, err = f.svc.Submit(ctx, f.tid, f.b.ID, "tok:"+sha(5), enc)
+		is(t, err, release.ErrInvalid) // bundle of another repository or pack path
+	}
 	noOwners := files(t, "")
 	delete(noOwners, "CODEOWNERS")
 	_, err = f.svc.Submit(ctx, f.tid, f.b.ID, "tok:"+sha(5), encode(t, sha(5), noOwners))

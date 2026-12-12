@@ -45,6 +45,12 @@ func TestTamperedBundleNeverMaterializes(t *testing.T) {
 	is(t, err, release.ErrConflict) // d2 is current in dev: nothing to roll back
 	_, err = f.svc.Promote(f.as("prod", "rm", "mfa", "release_manager"), d2)
 	is(t, err, release.ErrGate) // no eval; and even with one, open() would refuse
+	f.ship(t, 3, "v3")
+	_, err = f.svc.Rollback(f.as("dev", "rm", "mfa", "release_manager"), d2)
+	is(t, err, release.ErrVerify) // intact bytes, but signed under an untrusted key id
+	if got := f.prompt(t, "dev"); got != "v3" {
+		t.Fatalf("dev must keep v3, got %q", got)
+	}
 }
 
 func TestEndpointAllowlistAndExpiry(t *testing.T) {

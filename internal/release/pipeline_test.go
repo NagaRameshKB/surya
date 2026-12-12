@@ -126,6 +126,19 @@ func TestPromotionGates(t *testing.T) {
 	is(t, err, release.ErrGate) // d1 no longer current in qa
 	_, err = f.svc.Promote(f.as("prod", "rm", "mfa", "release_manager"), d2)
 	is(t, err, release.ErrGate) // eval was for d1, not d2
+	if _, err := f.svc.RecordEval(f.as("qa", "ci", "", "developer"), release.EvalRun{
+		ID: "11111111-0000-4000-8000-000000000005", Digest: d2, CasesTotal: 2, RedteamCaught: 5, RedteamTotal: 6,
+		Results: []release.EvalResult{{Name: "x", Kind: "regression"}}, RequestedBy: "ci",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.Promote(f.as("prod", "rm", "mfa", "release_manager"), d2)
+	is(t, err, release.ErrGate) // a failed eval never opens the gate
+	if _, err := f.svc.Rollback(f.as("qa", "rm", "mfa", "release_manager"), d1); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.Promote(f.as("prod", "rm", "mfa", "release_manager"), d1)
+	is(t, err, release.ErrGate) // d1's eval predates its re-release in qa: evaluate again
 	_, err = f.svc.RecordEval(f.as("dev", "ci", "", "developer"), release.EvalRun{
 		ID: "11111111-0000-4000-8000-000000000004", Digest: d2, Results: []release.EvalResult{},
 	})
