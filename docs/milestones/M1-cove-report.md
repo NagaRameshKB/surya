@@ -157,4 +157,4 @@ verify-all: PASS
 - `internal/dbmigrate` coverage is 79.4%: the remaining branches are I/O errors. The aggregate
   gate is 91.6%.
 
-**Gate status: M1 is ready for review. Milestone 2 will not start without explicit approval.**
+**Gate status: APPROVED by Ram on 2026-12-12, including `MIT-0` on the allowlist. Milestone 2 may start.**

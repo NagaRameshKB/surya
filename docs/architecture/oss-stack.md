@@ -10,7 +10,7 @@ tested, not asserted.
 **Allowlist (SPDX):** `Apache-2.0`, `MIT`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `PostgreSQL`.
 Additions that are *more* permissive than the list (Decision D1): `0BSD`, `Unlicense`/`CC0-1.0`
 (public-domain dedications, e.g. Go's embedded tzdata), and `MIT-0` (MIT without the attribution
-clause; added in M1 for `segmentio/asm`, an OPA transitive dependency — confirm at the M1 gate).
+clause; added in M1 for `segmentio/asm`, an OPA transitive dependency — approved at the M1 gate).
 Files an SBOM tool cannot classify appear as `sha256:<hash>`; they are denied unless the exact
 hash is listed as a reviewed NOTICE / non-license file in `policy/data/surya/license/data.json`.
 

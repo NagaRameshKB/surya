@@ -1,6 +1,6 @@
 # M1 — Contracts, Multi-Tenant DB (RLS), OIDC Auth, Dynamic Secrets & Hash-Chained Audit
 
-Status: **COMPLETE — awaiting gate approval** · Prereq: M0 approved 2026-12-12 (D1–D4 as recommended).
+Status: **APPROVED 2026-12-12** · Prereq: M0 approved 2026-12-12 (D1–D4 as recommended).
 Gate report: [`M1-cove-report.md`](M1-cove-report.md).
 
 ## (a) Components, boundaries, failure modes
