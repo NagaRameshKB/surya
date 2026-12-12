@@ -85,7 +85,7 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 		return nil, rpcErr(codeForbidden, "not permitted", nil)
 	}
 	if gated {
-		if e := g.gate(ctx, t, digest, requester, approvalID, runID); e != nil {
+		if e := g.gate(ctx, t, digest, canon, requester, approvalID, runID); e != nil {
 			return nil, e
 		}
 	}
@@ -109,13 +109,13 @@ func delegationChain(pr tenancy.Principal, p params) []string {
 }
 
 // gate consumes a matching approval or opens a new one (invariant 5).
-func (g *Gateway) gate(ctx context.Context, t tools.Tool, digest, requester, approvalID, runID string) *rpcError {
+func (g *Gateway) gate(ctx context.Context, t tools.Tool, digest string, canon []byte, requester, approvalID, runID string) *rpcError {
 	if approvalID != "" {
 		if err := g.Approvals.Consume(ctx, approvalID, t.Name, digest, requester); err == nil {
 			return nil
 		}
 	}
-	id, err := g.Approvals.Request(ctx, t.Server, t.Name, digest, requester, runID)
+	id, err := g.Approvals.Request(ctx, t.Server, t.Name, digest, requester, runID, canon)
 	if err != nil {
 		g.log().Error("approval request failed", "tool", t.Name, "err", err.Error())
 		return rpcErr(codeUnavailable, "approval store unavailable", nil)

@@ -33,7 +33,7 @@ type Authorizer interface {
 
 // Approvals is satisfied by *hitl.Store.
 type Approvals interface {
-	Request(ctx context.Context, server, tool, argsSHA, requestedBy, runID string) (string, error)
+	Request(ctx context.Context, server, tool, argsSHA, requestedBy, runID string, args []byte) (string, error)
 	Consume(ctx context.Context, id, tool, argsSHA, requestedBy string) error
 }
 

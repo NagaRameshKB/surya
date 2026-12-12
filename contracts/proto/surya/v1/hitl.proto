@@ -25,6 +25,8 @@ message Approval {
   string decided_by = 7;
   string decided_acr = 8;
   string reason = 9;
+  string run_id = 10; // agent run waiting on the decision (M6)
+  string args_preview_json = 11; // redacted arguments for the reviewer; display only (M6)
 }
 
 // ApprovalDecision is what a reviewer submits.

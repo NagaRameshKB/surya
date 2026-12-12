@@ -6,6 +6,7 @@ package hitl
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -48,6 +49,8 @@ type Approval struct {
 	Reason      string    `json:"reason,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	ExpiresAt   time.Time `json:"expires_at"`
+	// Args are the redacted arguments for the reviewer (display only; the digest binds).
+	Args json.RawMessage `json:"args"`
 }
 
 // Store persists approvals under RLS.
@@ -69,8 +72,8 @@ func (s *Store) now() time.Time {
 }
 
 // Request opens a pending approval for a gated call. runID, when set, names the agent run
-// that waits for the decision.
-func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy, runID string) (string, error) {
+// that waits for the decision; args are the canonical arguments, kept redacted for display.
+func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy, runID string, args []byte) (string, error) {
 	ttl := s.TTL
 	if ttl <= 0 {
 		ttl = DefaultTTL
@@ -88,20 +91,23 @@ func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy,
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO surya.hitl_approvals (tenant_id, environment_id, id, server, tool,
-			args_sha256, requested_by, run_id, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9)`,
-			p.TenantID, p.EnvironmentID, id, server, tool, argsSHA, requestedBy, runID, s.now().Add(ttl))
+			args_sha256, requested_by, run_id, expires_at, args_preview)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, $10)`,
+			p.TenantID, p.EnvironmentID, id, server, tool, argsSHA, requestedBy, runID, s.now().Add(ttl), Preview(args))
 		return err
 	})
 	return id, err
 }
 
 const cols = `id::text, server, tool, args_sha256, requested_by, coalesce(run_id, ''), status, coalesce(decided_by, ''),
-	coalesce(decided_acr, ''), coalesce(reason, ''), created_at, expires_at FROM surya.hitl_approvals`
+	coalesce(decided_acr, ''), coalesce(reason, ''), created_at, expires_at, args_preview FROM surya.hitl_approvals`
 
 func scan(row pgx.Row) (Approval, error) {
 	var a Approval
+	var args string
 	err := row.Scan(&a.ID, &a.Server, &a.Tool, &a.ArgsSHA256, &a.RequestedBy, &a.RunID, &a.Status, &a.DecidedBy,
-		&a.DecidedACR, &a.Reason, &a.CreatedAt, &a.ExpiresAt)
+		&a.DecidedACR, &a.Reason, &a.CreatedAt, &a.ExpiresAt, &args)
+	a.Args = json.RawMessage(args)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, ErrNotFound
 	}

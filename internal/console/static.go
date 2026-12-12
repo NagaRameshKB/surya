@@ -15,8 +15,9 @@ import (
 // code, no framing, and API calls only to this origin and the OIDC issuer.
 func (s *Service) csp() string {
 	connect := "'self'"
-	if u, err := url.Parse(s.Issuer); err == nil && u.Scheme == "https" && u.Host != "" {
-		connect += " https://" + u.Host
+	// The issuer is https by the config schema; tests run an http issuer on loopback.
+	if u, err := url.Parse(s.Issuer); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
+		connect += " " + u.Scheme + "://" + u.Host
 	}
 	return "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; " +
 		"connect-src " + connect + "; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"

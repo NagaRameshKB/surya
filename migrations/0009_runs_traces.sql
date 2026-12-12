@@ -67,3 +67,8 @@ GRANT UPDATE (state, step, plan, proposed, sentinel_score, detail, updated_at, f
 ALTER TABLE surya.llm_reservations ADD COLUMN run_id text CHECK (run_id IS NULL OR length(run_id) <= 128);
 CREATE INDEX llm_reservations_run ON surya.llm_reservations (tenant_id, environment_id, run_id, period_start)
   WHERE run_id IS NOT NULL;
+
+-- Rule 19 HITL inbox: the reviewer sees the redacted arguments they approve, not only their
+-- digest. The digest stays the binding (consume matches args_sha256); this is display only.
+ALTER TABLE surya.hitl_approvals ADD COLUMN args_preview text NOT NULL DEFAULT '{}'
+  CHECK (args_preview IS JSON OBJECT AND length(args_preview) <= 8192);
