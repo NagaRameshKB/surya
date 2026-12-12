@@ -140,4 +140,4 @@ gosec -quiet ./... → (no findings)      lint: ok (vet, staticcheck, opa check 
 D1 license scope · D2 in-house Secret Broker, OpenBao only as an optional external adapter ·
 D3 license gate applies to model weights · D4 Temporal as the workflow engine.
 
-**Gate status: M0 is ready for review. Milestone 1 will not start without explicit approval.**
+**Gate status: APPROVED by Ram on 2026-12-12 with D1–D4 as recommended. Milestone 1 may start.**

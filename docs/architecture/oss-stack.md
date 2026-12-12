@@ -1,6 +1,6 @@
 # SURYA — Permissive OSS Stack Proposal (Milestone 0)
 
-Status: **PROPOSED — awaiting approval at the M0 gate.**
+Status: **APPROVED at the M0 gate on 2026-12-12 (D1–D4 as recommended).**
 Machine-readable twin: [`supply-chain/stack-manifest.json`](../../supply-chain/stack-manifest.json).
 Every row below is evaluated by the license gate (`make sec-license`); the proposal itself is
 tested, not asserted.
@@ -90,7 +90,7 @@ installed from a pinned version and checked against a SHA-256 recorded in
 [`scripts/tools.lock`](../../scripts/tools.lock). Same rule for every tool and for every GitHub
 Action (pinned by full commit SHA).
 
-## 4. Decisions requested at the M0 gate
+## 4. Gate decisions (approved 2026-12-12, all as recommended)
 
 - **D1 — License scope:** approve the scope table in §1, including `0BSD`/`CC0-1.0` and treating
   OS packages inside upstream third-party images as reported-not-failed.
