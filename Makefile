@@ -43,7 +43,7 @@ lint: tools check-limits check-gen ## gofumpt, vet, staticcheck, buf lint/breaki
 	@test -z "$$(gofumpt -l $(GO_SRC))" || { gofumpt -l $(GO_SRC); echo "run make fmt"; exit 1; }
 	go vet $(GO_PKGS)
 	staticcheck $(GO_PKGS)
-	go vet -tags=rls,integration ./test/...
+	go vet -tags=rls,integration,dast ./test/...
 	buf lint
 	@scripts/buf-breaking.sh
 	opa fmt --fail -l policy/rego
@@ -88,8 +88,8 @@ sec-vuln: tools ## govulncheck + Trivy dependency CVE scan (zero critical/high)
 	govulncheck -db $(GOVULNDB) $(GO_PKGS)
 	trivy fs $(TRIVY_FLAGS) --quiet --scanners vuln --severity HIGH,CRITICAL --exit-code 1 .
 
-sec-dast: ## OWASP ZAP / Nuclei against the running API
-	@scripts/suite.sh sec-dast M2 test/dast echo "DAST harness lands with the first network API (LLM gateway, M2)"
+sec-dast: ## DAST: attack harness against the running gateway API (real TCP, OIDC, PostgreSQL)
+	@scripts/suite.sh sec-dast M2 test/dast $(PG) go test -race -tags=dast -count=1 ./test/dast/...
 
 sbom: tools ## CycloneDX + SPDX SBOMs into build/sbom/
 	@mkdir -p $(BUILD)/sbom

@@ -1,0 +1,76 @@
+# surya-gw example configuration (validated by contracts/jsonschema/gatewayconfig.v1.json).
+# Secrets are never written here: each *_env field names an environment variable.
+# TLS is normally terminated by the Envoy sidecar (mTLS mesh); set `tls` for direct exposure.
+apiVersion: surya.dev/v1
+kind: GatewayConfig
+listen: ":8080"
+oidc:
+  issuer: https://keycloak.surya.svc/realms/surya
+  audience: surya-gw
+database_dsn_env: SURYA_GW_DATABASE_DSN     # connects as surya_app
+kek_env: SURYA_GW_KEK                        # base64, 32 bytes (KMS adapter later)
+cache_key_env: SURYA_GW_CACHE_KEY            # base64, 32 bytes
+commit_sha: "0000000000000000000000000000000000000000"  # replaced by the release pipeline
+cache:
+  enabled: true
+  ttl_seconds: 86400
+  semantic_threshold: 0.97
+  embedder: bge-small
+router:
+  latency_sla_ms: 0
+  max_tokens_cap: 16000
+models:
+  # Local, air-gap capable models (OpenAI-compatible servers).
+  - name: llama-small
+    provider: openai_compatible
+    base_url: http://ollama.models.svc:11434/v1
+    upstream_model: llama3.2:3b
+    tier: small
+    input_micro_usd_per_mtok: 0
+    output_micro_usd_per_mtok: 0
+    context_window_tokens: 128000
+    p50_latency_ms: 300
+  - name: qwen-mid
+    provider: openai_compatible
+    base_url: http://vllm.models.svc:8000/v1
+    upstream_model: Qwen/Qwen3-32B
+    tier: mid
+    input_micro_usd_per_mtok: 50000
+    output_micro_usd_per_mtok: 150000
+    context_window_tokens: 128000
+    p50_latency_ms: 900
+  - name: bge-small
+    provider: openai_compatible
+    base_url: http://ollama.models.svc:11434/v1
+    upstream_model: bge-small-en-v1.5   # 384 dimensions, MIT
+    tier: small
+    embedding: true
+    input_micro_usd_per_mtok: 0
+    output_micro_usd_per_mtok: 0
+    context_window_tokens: 512
+  # Cloud models. injection_hardened is set only after the model passes the
+  # prompt-injection evaluation suite; only hardened models receive tainted input.
+  - name: claude-sonnet
+    provider: anthropic
+    base_url: https://api.anthropic.com
+    upstream_model: claude-sonnet-5-5
+    api_key_env: ANTHROPIC_API_KEY
+    tier: mid
+    injection_hardened: true
+    effort: medium
+    input_micro_usd_per_mtok: 2000000
+    output_micro_usd_per_mtok: 10000000
+    context_window_tokens: 1000000
+    p50_latency_ms: 1500
+  - name: claude-opus
+    provider: anthropic
+    base_url: https://api.anthropic.com
+    upstream_model: claude-opus-5-5
+    api_key_env: ANTHROPIC_API_KEY
+    tier: frontier
+    injection_hardened: true
+    effort: high
+    input_micro_usd_per_mtok: 4000000
+    output_micro_usd_per_mtok: 20000000
+    context_window_tokens: 1000000
+    p50_latency_ms: 3000

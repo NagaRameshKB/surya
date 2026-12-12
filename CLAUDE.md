@@ -4,15 +4,15 @@ Keep this file < 200 lines. It holds only: map, boundaries, invariants, schema l
 Full design: `docs/milestones/M<N>-design.md`. Stack + licenses: `docs/architecture/oss-stack.md`.
 
 ## Milestone gate (Rule 22)
-- Current milestone: **M2 (LLM gateway, partitioned cache, cost/trust router)**. M0 and M1
-  approved 2026-12-12. Do not start M3 work until M2 is approved.
+- Current milestone: **M3 (MCP/A2A gateways, tool + prompt registries, orchestrator)**. M0, M1
+  and M2 approved 2026-12-12. Do not start M4 work until M3 is approved.
 - Each milestone: write `docs/milestones/M<N>-design.md` first, then contracts, code, tests.
 - Close with `docs/milestones/M<N>-cove-report.md` (Tier-A CoVe: >= 6 falsification questions,
   each answered by a command's output) and **stop for human approval**.
 
 ## Directory map
 ```
-cmd/                 thin main packages; cmd/surya = operator CLI (audit verify/export)
+cmd/                 thin mains; cmd/surya = operator CLI, cmd/surya-gw = LLM gateway
 contracts/           Go: embedded JSON Schemas + domain-pack loader (LoadPack)
 internal/<module>/   one module per boundary below; files < 300 lines, single responsibility
 contracts/proto/     canonical Protobuf (buf) — source of truth for APIs and events
@@ -71,7 +71,8 @@ no cycles; domain packs are data and are never imported by Go code.
 
 ## Schema locations
 - APIs/events: `contracts/proto/surya/v1/*.proto` (M1)
-- Agent / DomainPack / ToolManifest YAML: `contracts/jsonschema/*.v1.json` (M1)
+- Agent / DomainPack / ToolManifest / GatewayConfig YAML: `contracts/jsonschema/*.v1.json`
+- LLM gateway: `docs/milestones/M2-design.md`; example config `deploy/gateway/gateway.example.yaml`
 - DB: `migrations/*.sql` · RLS scope GUCs: `surya.tenant_id`, `surya.environment_id`, set only by
   `tenancy.WithTx` (transaction-local) · Audit hash preimage: `docs/milestones/M1-design.md`
 - Policies: `policy/rego/surya/{authz,supplychain/license}` · License data:
@@ -92,7 +93,7 @@ make sec-secrets   # gitleaks tree + history
 make sec-vuln      # govulncheck + trivy vuln (0 high/critical)
 make sec-license   # OPA license gate over stack manifest + SBOM
 make sbom          # CycloneDX + SPDX into build/sbom/
-make sec-dast      # ZAP/Nuclei vs running API      (PENDING until M2: first network API)
+make sec-dast      # DAST attack harness vs the running gateway (test/dast, tag dast)
 make verify-all    # everything above; CI runs exactly this
 ```
 A `PENDING(Mx)` line is not a pass; it marks a suite that does not exist yet.

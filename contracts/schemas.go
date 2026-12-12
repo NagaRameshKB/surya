@@ -19,10 +19,11 @@ var schemaFS embed.FS
 
 // Schema names, one per file in contracts/jsonschema.
 const (
-	SchemaAgent        = "agent.v1.json"
-	SchemaToolManifest = "toolmanifest.v1.json"
-	SchemaDomainPack   = "domainpack.v1.json"
-	SchemaEnvironment  = "environment.v1.json"
+	SchemaAgent         = "agent.v1.json"
+	SchemaToolManifest  = "toolmanifest.v1.json"
+	SchemaDomainPack    = "domainpack.v1.json"
+	SchemaEnvironment   = "environment.v1.json"
+	SchemaGatewayConfig = "gatewayconfig.v1.json"
 )
 
 var (
@@ -35,7 +36,7 @@ func compileAll() {
 	c := jsonschema.NewCompiler()
 	c.DefaultDraft(jsonschema.Draft2020)
 	compiled = map[string]*jsonschema.Schema{}
-	names := []string{SchemaAgent, SchemaToolManifest, SchemaDomainPack, SchemaEnvironment}
+	names := []string{SchemaAgent, SchemaToolManifest, SchemaDomainPack, SchemaEnvironment, SchemaGatewayConfig}
 	for _, n := range names {
 		raw, err := schemaFS.ReadFile("jsonschema/" + n)
 		if err != nil {

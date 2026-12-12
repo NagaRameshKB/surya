@@ -104,3 +104,16 @@ test_read_never_requires_hitl if {
 	r := with_res(req(["operator"], "dev", "pwd", "tool.call.read"), "destructive", true)
 	not authz.decision.requires_hitl with input as r
 }
+
+test_agent_runtime_may_invoke_llm_only if {
+	authz.decision.allow with input as req(["agent_runtime"], "prod", "pwd", "llm.invoke")
+	not authz.decision.allow with input as req(["agent_runtime"], "dev", "pwd", "tool.call.read")
+}
+
+test_viewer_cannot_invoke_llm if not authz.decision.allow with input as req(["viewer"], "dev", "mfa", "llm.invoke")
+
+test_llm_invoke_is_not_mutating if {
+	d := authz.decision with input as req(["developer"], "prod", "pwd", "llm.invoke")
+	d.allow
+	not d.requires_hitl
+}

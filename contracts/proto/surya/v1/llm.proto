@@ -1,0 +1,71 @@
+syntax = "proto3";
+
+package surya.v1;
+
+import "surya/v1/common.proto";
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// ModelTier is the router's capability/cost class.
+enum ModelTier {
+  MODEL_TIER_UNSPECIFIED = 0;
+  MODEL_TIER_SMALL = 1;
+  MODEL_TIER_MID = 2;
+  MODEL_TIER_FRONTIER = 3;
+}
+
+// ProviderKind is the wire protocol a model endpoint speaks.
+enum ProviderKind {
+  PROVIDER_KIND_UNSPECIFIED = 0;
+  // OpenAI Chat Completions compatible: vLLM, Ollama, llama.cpp server, LM Studio, OpenAI.
+  PROVIDER_KIND_OPENAI_COMPATIBLE = 1;
+  // Anthropic Messages API.
+  PROVIDER_KIND_ANTHROPIC = 2;
+}
+
+// ModelSpec is one routable model, loaded from signed gateway configuration.
+message ModelSpec {
+  string name = 1; // routing name, unique in the gateway
+  ProviderKind provider = 2;
+  string base_url = 3;
+  string upstream_model = 4; // model id sent to the provider
+  ModelTier tier = 5;
+  // Evaluated against the prompt-injection suite; only these may receive tainted input.
+  bool injection_hardened = 6;
+  int64 input_micro_usd_per_mtok = 7;
+  int64 output_micro_usd_per_mtok = 8;
+  int64 context_window_tokens = 9;
+  int64 p50_latency_ms = 10;
+}
+
+// LlmInvokeEvent is the audit payload appended before every provider call ("llm.invoke").
+// Prompts never appear in audit; only their SHA-256 digest does.
+message LlmInvokeEvent {
+  string request_digest = 1; // sha256 hex of the canonical request
+  string requested_model = 2;
+  string routed_model = 3;
+  ModelTier tier = 4;
+  TrustLevel input_trust = 5;
+  int64 reserved_micro_usd = 6;
+  double complexity = 7;
+  bool stream = 8;
+}
+
+// LlmCompleteEvent closes an invocation ("llm.complete").
+message LlmCompleteEvent {
+  string request_digest = 1;
+  string served_model = 2;
+  int64 input_tokens = 3;
+  int64 output_tokens = 4;
+  int64 cost_micro_usd = 5;
+  string finish_reason = 6;
+  bool cache_hit = 7;
+  int32 failovers = 8;
+}
+
+// BudgetReservation is an in-flight hold against an environment's FinOps budget.
+message BudgetReservation {
+  string id = 1; // UUID
+  Scope scope = 2;
+  int64 amount_micro_usd = 3;
+}

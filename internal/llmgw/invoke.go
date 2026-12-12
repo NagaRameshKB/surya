@@ -1,0 +1,200 @@
+package llmgw
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+
+	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
+	"github.com/NagaRameshKB/surya/internal/audit"
+	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/llmgw/budget"
+	"github.com/NagaRameshKB/surya/internal/llmgw/cache"
+	"github.com/NagaRameshKB/surya/internal/llmgw/router"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
+)
+
+type prepared struct {
+	model     string
+	msgs      []Message
+	maxTokens int
+	tainted   bool
+	canonical []byte
+	digest    string
+	text      string
+}
+
+func (g *Gateway) prepare(c Call) (prepared, error) {
+	msgs, toolTaint, err := normalize(c.Messages)
+	if err != nil {
+		return prepared{}, err
+	}
+	p := prepared{model: c.Model, msgs: msgs, maxTokens: c.MaxTokens, tainted: c.Tainted || toolTaint}
+	if p.model == "" {
+		p.model = "auto"
+	}
+	if p.maxTokens == 0 {
+		p.maxTokens = g.DefaultMaxTokens
+	}
+	if p.maxTokens < 1 || p.maxTokens > g.MaxTokensCap {
+		return prepared{}, fmt.Errorf("%w: max_tokens must be 1..%d", ErrBadRequest, g.MaxTokensCap)
+	}
+	p.canonical, err = json.Marshal(struct {
+		Model     string    `json:"model"`
+		MaxTokens int       `json:"max_tokens"`
+		Messages  []Message `json:"messages"`
+		Quar      bool      `json:"quarantined"`
+	}{p.model, p.maxTokens, p.msgs, c.Quarantined})
+	if err != nil {
+		return prepared{}, err
+	}
+	sum := sha256.Sum256(p.canonical)
+	p.digest = hex.EncodeToString(sum[:])
+	var b strings.Builder
+	for _, m := range p.msgs {
+		b.WriteString(m.Content)
+		b.WriteByte('\n')
+	}
+	p.text = b.String()
+	return p, nil
+}
+
+func (g *Gateway) authorize(ctx context.Context, pr tenancy.Principal) error {
+	d, err := g.Authz.Decide(ctx, "llm.invoke", authz.Resource{
+		TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID, EnvKind: pr.EnvKind,
+	})
+	if err != nil {
+		return errors.Join(ErrUnavailable, err)
+	}
+	if !d.Allow {
+		return fmt.Errorf("%w: %v", ErrForbidden, d.Reasons)
+	}
+	return nil
+}
+
+// Invoke runs one governed model call. emit is nil for non-streaming calls.
+func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (Result, error) {
+	pr, err := tenancy.From(ctx)
+	if err != nil {
+		return Result{}, errors.Join(ErrForbidden, err)
+	}
+	if err := g.authorize(ctx, pr); err != nil {
+		return Result{}, err
+	}
+	p, err := g.prepare(c)
+	if err != nil {
+		return Result{}, err
+	}
+	entry, cacheable := g.cacheEntry(ctx, pr, p)
+	if cacheable {
+		if res, ok, err := g.lookup(ctx, entry, p, emit); ok || err != nil {
+			return res, err
+		}
+	}
+	headroom, err := g.Budget.Headroom(ctx)
+	if err != nil {
+		return Result{}, budgetErr(err)
+	}
+	d, err := g.Router.Route(router.Input{
+		Text: p.text, Turns: len(p.msgs), EstInTokens: estimateTokens(p.text), MaxTokens: int64(p.maxTokens),
+		Tainted: p.tainted, Quarantined: c.Quarantined, SLAms: g.SLAms, Headroom: headroom, Pinned: p.model,
+	})
+	if errors.Is(err, router.ErrBudget) {
+		return Result{}, errors.Join(ErrBudgetExhausted, err)
+	}
+	if err != nil {
+		return Result{}, errors.Join(ErrNoCandidate, err)
+	}
+	resv, err := g.Budget.Reserve(ctx, d.Reserve)
+	if err != nil {
+		return Result{}, budgetErr(err)
+	}
+	trust := suryav1.TrustLevel_TRUST_LEVEL_AUTHENTICATED_USER
+	if p.tainted {
+		trust = suryav1.TrustLevel_TRUST_LEVEL_TOOL_OUTPUT
+	}
+	// Invariant 7: the governed action happens only after this append succeeds.
+	if err := g.Audit.Record(ctx, audit.Event{Type: "llm.invoke", Payload: map[string]any{
+		"request_digest": p.digest, "requested_model": p.model, "routed_model": d.Candidates[0].Name,
+		"tier": d.Tier.String(), "input_trust": trust.String(), "reserved_micro_usd": d.Reserve,
+		"complexity": d.Complexity, "stream": emit != nil,
+	}}); err != nil {
+		g.settle(ctx, resv, 0)
+		return Result{}, errors.Join(ErrUnavailable, err)
+	}
+	return g.call(ctx, p, d, resv, entry, cacheable, emit)
+}
+
+func (g *Gateway) call(ctx context.Context, p prepared, d router.Decision, resv budget.Reservation,
+	entry cache.Entry, cacheable bool, emit func(Chunk) error,
+) (Result, error) {
+	req := Request{Messages: p.msgs, MaxTokens: p.maxTokens}
+	if p.tainted {
+		req.System = untrustedPreamble
+	}
+	cands := make([]Candidate, 0, len(d.Candidates))
+	for _, m := range d.Candidates {
+		e := g.Models[m.Name]
+		cands = append(cands, Candidate{Name: m.Name, Upstream: e.Upstream, Provider: e.Provider})
+	}
+	started := false
+	wrapped := emit
+	if emit != nil {
+		wrapped = func(ch Chunk) error { started = true; return emit(ch) }
+	}
+	resp, out, callErr := g.Failover.Do(ctx, cands, req, wrapped)
+	actual := int64(0)
+	if m, ok := g.Models[out.Served]; ok && (callErr == nil || started) {
+		actual = router.Cost(m.Model, resp.Usage.InputTokens, resp.Usage.OutputTokens)
+		if resp.Usage == (Usage{}) {
+			actual = resv.Amount // usage unknown: charge the worst case
+		}
+	}
+	g.settle(ctx, resv, actual)
+	bg := context.WithoutCancel(ctx)
+	finish := resp.FinishReason
+	if errors.Is(callErr, ErrHalted) {
+		finish = "halted"
+	} else if callErr != nil {
+		finish = "error"
+	}
+	if err := g.Audit.Record(bg, audit.Event{Type: "llm.complete", Payload: map[string]any{
+		"request_digest": p.digest, "served_model": out.Served, "input_tokens": resp.Usage.InputTokens,
+		"output_tokens": resp.Usage.OutputTokens, "cost_micro_usd": actual, "finish_reason": finish,
+		"cache_hit": false, "failovers": out.Failovers,
+	}}); err != nil {
+		g.log().Error("llm.complete audit failed", "digest", p.digest, "err", err.Error())
+	}
+	res := Result{Response: resp, Served: out.Served, Failovers: out.Failovers, Tainted: p.tainted}
+	if callErr != nil {
+		return res, callErr
+	}
+	if cacheable && resp.FinishReason == FinishStop {
+		if raw, err := json.Marshal(resp); err == nil {
+			if err := g.Cache.Put(bg, entry, raw); err != nil {
+				g.log().Warn("cache store failed", "err", err.Error())
+			}
+		}
+	}
+	return res, nil
+}
+
+func (g *Gateway) settle(ctx context.Context, r budget.Reservation, actual int64) {
+	if err := g.Budget.Settle(context.WithoutCancel(ctx), r, actual); err != nil {
+		g.log().Error("budget settle failed", "reservation", r.ID, "err", err.Error())
+	}
+}
+
+func budgetErr(err error) error {
+	if errors.Is(err, budget.ErrExhausted) || errors.Is(err, budget.ErrNoBudget) {
+		return errors.Join(ErrBudgetExhausted, err)
+	}
+	return errors.Join(ErrUnavailable, err)
+}
+
+// estimateTokens over-estimates (3 bytes per token) so reservations err on the safe side.
+func estimateTokens(s string) int64 { return int64(len(s)/3 + 1) }
