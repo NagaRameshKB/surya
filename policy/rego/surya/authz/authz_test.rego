@@ -1,0 +1,106 @@
+package surya.authz_test
+
+import rego.v1
+
+import data.surya.authz
+
+t := "11111111-1111-4111-8111-111111111111"
+
+e := "22222222-2222-4222-8222-222222222222"
+
+principal(roles, kind, acr) := {
+	"subject": "alice", "tenant_id": t, "environment_id": e,
+	"env_kind": kind, "roles": roles, "acr": acr,
+}
+
+resource(kind) := {"tenant_id": t, "environment_id": e, "env_kind": kind}
+
+req(roles, kind, acr, action) := {
+	"principal": principal(roles, kind, acr),
+	"action": action,
+	"resource": resource(kind),
+}
+
+# with_res returns r with resource[k] = v.
+with_res(r, k, v) := object.union(r, {"resource": object.union(r.resource, {k: v})})
+
+test_developer_can_deploy_in_dev if {
+	authz.decision.allow with input as req(["developer"], "dev", "pwd", "agent.deploy")
+}
+
+test_viewer_cannot_deploy if {
+	d := authz.decision with input as req(["viewer"], "dev", "pwd", "agent.deploy")
+	not d.allow
+	d.deny == {`action "agent.deploy" not granted by roles`}
+}
+
+test_no_roles_denied if not authz.decision.allow with input as req([], "dev", "mfa", "agent.read")
+
+test_cross_tenant_denied if {
+	r := with_res(req(["tenant_admin"], "dev", "mfa", "agent.read"), "tenant_id", "x")
+	d := authz.decision with input as r
+	"tenant mismatch" in d.deny
+}
+
+test_cross_environment_denied if {
+	r := with_res(req(["tenant_admin"], "dev", "mfa", "agent.read"), "environment_id", "y")
+	"environment mismatch" in authz.deny with input as r
+}
+
+test_testing_principal_cannot_touch_prod if {
+	r := with_res(req(["tenant_admin"], "testing", "mfa", "agent.read"), "env_kind", "prod")
+	"non-prod principal cannot act on prod" in authz.deny with input as r
+}
+
+test_prod_write_without_mfa_denied if {
+	d := authz.decision with input as req(["operator"], "prod", "pwd", "tool.call.write")
+	d.deny == {"prod changes require MFA (acr)"}
+}
+
+test_prod_write_with_mfa_allowed_but_paused_for_hitl if {
+	r := with_res(req(["operator"], "prod", "mfa", "tool.call.write"), "requires_approval_for_write", true)
+	d := authz.decision with input as r
+	d.allow
+	d.requires_hitl
+}
+
+test_prod_read_without_mfa_allowed if authz.decision.allow with input as req(["viewer"], "prod", "pwd", "agent.read")
+
+test_halt_in_prod_without_mfa_allowed if authz.decision.allow with input as req(["operator"], "prod", "pwd", "run.halt")
+
+test_prod_deploy_only_via_pipeline if {
+	r := req(["tenant_admin"], "prod", "mfa", "agent.deploy")
+	"prod deployments only through the promotion pipeline" in authz.deny with input as r
+}
+
+test_reviewer_cannot_self_approve if {
+	r := with_res(req(["hitl_reviewer"], "dev", "mfa", "hitl.decide"), "requested_by", "alice")
+	d := authz.decision with input as r
+	d.deny == {"reviewer cannot approve their own request"}
+}
+
+test_reviewer_can_approve_others if {
+	r := with_res(req(["hitl_reviewer"], "dev", "pwd", "hitl.decide"), "requested_by", "bob")
+	authz.decision.allow with input as r
+}
+
+test_destructive_write_requires_hitl if {
+	r := with_res(req(["operator"], "dev", "pwd", "tool.call.write"), "destructive", true)
+	authz.decision.requires_hitl with input as r
+}
+
+test_flagged_write_requires_hitl if {
+	r := with_res(req(["operator"], "dev", "pwd", "tool.call.write"), "requires_hitl", true)
+	authz.decision.requires_hitl with input as r
+}
+
+test_plain_dev_write_no_hitl if {
+	d := authz.decision with input as req(["operator"], "dev", "pwd", "tool.call.write")
+	d.allow
+	not d.requires_hitl
+}
+
+test_read_never_requires_hitl if {
+	r := with_res(req(["operator"], "dev", "pwd", "tool.call.read"), "destructive", true)
+	not authz.decision.requires_hitl with input as r
+}

@@ -109,12 +109,6 @@
    "scope": "database"
   },
   {
-   "name": "pressly/goose",
-   "version": "proposed",
-   "license": "MIT",
-   "scope": "database"
-  },
-  {
    "name": "valkey",
    "version": "proposed",
    "license": "BSD-3-Clause",
@@ -449,6 +443,18 @@
    "version": "proposed",
    "license": "Apache-2.0",
    "scope": "model-weights"
+  },
+  {
+   "name": "protoc-gen-go",
+   "version": "proposed",
+   "license": "BSD-3-Clause",
+   "scope": "contracts"
+  },
+  {
+   "name": "go.yaml.in/yaml/v3",
+   "version": "proposed",
+   "license": "Apache-2.0 AND MIT",
+   "scope": "contracts"
   }
  ]
 }

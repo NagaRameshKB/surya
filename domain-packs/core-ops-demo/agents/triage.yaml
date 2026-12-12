@@ -1,0 +1,12 @@
+apiVersion: surya.dev/v1
+kind: Agent
+name: triage
+description: Reads service metrics and proposes a restart when a service is unhealthy.
+system_prompt:
+  ref: prompts/triage.md
+tools:
+  - tool: demo-ops/read_metrics
+  - tool: demo-ops/restart_service
+    force_hitl: true
+max_delegation_depth: 0
+model_tier_hint: small

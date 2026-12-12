@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package surya.v1;
+
+import "surya/v1/common.proto";
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// ToolManifest is the registry's authoritative description of one MCP tool.
+message ToolManifest {
+  string name = 1; // "<server>/<tool>"
+  string server_url = 2;
+  string version = 3;
+  AccessMode access_mode = 4;
+  bool destructive = 5;
+  bool requires_hitl = 6;
+  string input_schema_json = 7; // JSON Schema 2020-12
+  string output_schema_json = 8;
+  repeated string egress_allow = 9; // "host:port" for the sandbox network policy
+  ArtifactRef source = 10;
+  // SHA-256 over the canonical manifest; the registry signs this value.
+  string manifest_digest = 11;
+}

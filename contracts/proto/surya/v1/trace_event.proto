@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package surya.v1;
+
+import "google/protobuf/timestamp.proto";
+import "surya/v1/common.proto";
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// TraceEvent is the decision-level runtime chain-of-thought record (Rule 17), exported via
+// OpenTelemetry GenAI spans after PII redaction.
+message TraceEvent {
+  string trace_id = 1;
+  string span_id = 2;
+  Scope scope = 3;
+  string run_id = 4;
+  string agent = 5;
+  google.protobuf.Timestamp occurred_at = 6;
+  string reasoning_summary = 7;
+  repeated string considered_options = 8;
+  string selected_action = 9;
+  double confidence = 10;
+  repeated PolicyCheck policy_checks = 11;
+  TrustLevel input_trust = 12;
+  bool redacted = 13;
+}
+
+message PolicyCheck {
+  string name = 1; // e.g. "prompt_signature", "intent_sentinel", "tool_registry", "budget"
+  bool passed = 2;
+  string detail = 3;
+}

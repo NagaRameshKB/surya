@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package surya.v1;
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// Scope binds every governed object to a tenant and a lifecycle environment.
+message Scope {
+  string tenant_id = 1; // UUID
+  string environment_id = 2; // UUID
+}
+
+// AccessMode is the authoritative risk class of a tool. Only the signed Tool Registry sets it;
+// MCP server self-annotations are advisory.
+enum AccessMode {
+  ACCESS_MODE_UNSPECIFIED = 0;
+  ACCESS_MODE_READ = 1;
+  ACCESS_MODE_WRITE = 2;
+}
+
+// TrustLevel classifies the provenance of content flowing through the platform.
+enum TrustLevel {
+  TRUST_LEVEL_UNSPECIFIED = 0;
+  TRUST_LEVEL_DEVELOPER = 1; // signed system prompts, policies
+  TRUST_LEVEL_AUTHENTICATED_USER = 2;
+  TRUST_LEVEL_TOOL_OUTPUT = 3; // tainted
+  TRUST_LEVEL_EXTERNAL = 4; // A2A peers, web content — tainted
+}
+
+// ArtifactRef pins an object to the exact Git commit and signed bundle digest it came from.
+message ArtifactRef {
+  string repository = 1; // e.g. "github.com/acme/agents"
+  string commit_sha = 2; // 40-hex
+  string bundle_digest = 3; // "sha256:<64-hex>"
+}

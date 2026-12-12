@@ -8,8 +8,11 @@ tested, not asserted.
 ## 1. License gate (Rule 4)
 
 **Allowlist (SPDX):** `Apache-2.0`, `MIT`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `PostgreSQL`.
-Two additions, both *more* permissive than the list and flagged for approval (Decision D1):
-`0BSD`, `Unlicense`/`CC0-1.0` (public-domain dedications, e.g. Go's embedded tzdata).
+Additions that are *more* permissive than the list (Decision D1): `0BSD`, `Unlicense`/`CC0-1.0`
+(public-domain dedications, e.g. Go's embedded tzdata), and `MIT-0` (MIT without the attribution
+clause; added in M1 for `segmentio/asm`, an OPA transitive dependency — confirm at the M1 gate).
+Files an SBOM tool cannot classify appear as `sha256:<hash>`; they are denied unless the exact
+hash is listed as a reviewed NOTICE / non-license file in `policy/data/surya/license/data.json`.
 
 **Forbidden:** AGPL, GPL, LGPL, SSPL, BUSL/BSL, RSAL, Elastic, Commons Clause, any proprietary
 or "source-available" license. **Unknown / `NOASSERTION` / unparseable = deny.**
@@ -63,7 +66,7 @@ an exact expression is listed in `policy/data/license-exceptions.json` (empty at
 | LLM gateway / router | **SURYA LLM Gateway** (in-house, Go) | (ours) | partitioned caching, trust-aware routing, kill-switch hooks need to be inside the hot path | LiteLLM (MIT core but proprietary `enterprise/` dir) |
 | Default open weights | Qwen3 / gpt-oss / Granite / Mistral-Apache tiers | Apache-2.0 | model weights pass the gate | Llama, Gemma (custom licenses) |
 | Circuit breaking | **sony/gobreaker**, `x/time/rate` | MIT / BSD-3 | Rule 5 | — |
-| DB access | **pgx**, **sqlc**, **goose** | MIT | typed SQL, migrations | — |
+| DB access | **pgx**, **sqlc**; migrations by a 60-line in-house runner (`internal/dbmigrate`) | MIT | typed SQL; fewer transitive deps than goose | goose (MIT) not needed |
 | Packaging | **Helm**, **Kustomize**, Compose spec, **skopeo**, **oras** | Apache-2.0 | K8s + single-node + air-gap OCI bundles | — |
 
 ## 3. Verification & supply-chain tooling (all pinned + SHA-256 verified)

@@ -5,3 +5,4 @@ rules:
       except-paths:
         - data.surya.license.allowlist
         - data.surya.license.exceptions
+        - data.surya.license

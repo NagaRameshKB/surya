@@ -1,0 +1,105 @@
+package authn
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+
+	"github.com/NagaRameshKB/surya/internal/tenancy"
+)
+
+// Config pins exactly one issuer and audience.
+type Config struct {
+	IssuerURL      string   // must equal the token's iss and the discovery document's issuer
+	Audience       string   // must appear in the token's aud
+	AllowedClients []string // if non-empty, a present azp must be one of these
+	// Claim names; defaults are used when empty.
+	TenantClaim, EnvClaim, EnvKindClaim, RolesClaim string
+}
+
+// AllowedAlgs is the asymmetric signature allowlist; "none" and HMAC are never accepted.
+var AllowedAlgs = []string{oidc.RS256, oidc.ES256, oidc.EdDSA}
+
+// ErrUnauthenticated wraps every verification failure.
+var ErrUnauthenticated = errors.New("authn: unauthenticated")
+
+// Verifier validates bearer tokens for one issuer.
+type Verifier struct {
+	cfg Config
+	v   *oidc.IDTokenVerifier
+}
+
+// New discovers the issuer's keys (OpenID Connect Discovery) and builds a Verifier.
+func New(ctx context.Context, cfg Config) (*Verifier, error) {
+	if cfg.IssuerURL == "" || cfg.Audience == "" {
+		return nil, errors.New("authn: issuer and audience are required")
+	}
+	provider, err := oidc.NewProvider(ctx, cfg.IssuerURL)
+	if err != nil {
+		return nil, fmt.Errorf("authn: discovery: %w", err)
+	}
+	return newWithKeySet(cfg, provider.Verifier(&oidc.Config{
+		ClientID: cfg.Audience, SupportedSigningAlgs: AllowedAlgs,
+	})), nil
+}
+
+func newWithKeySet(cfg Config, v *oidc.IDTokenVerifier) *Verifier {
+	def := func(s *string, d string) {
+		if *s == "" {
+			*s = d
+		}
+	}
+	def(&cfg.TenantClaim, "surya_tenant")
+	def(&cfg.EnvClaim, "surya_env")
+	def(&cfg.EnvKindClaim, "surya_env_kind")
+	def(&cfg.RolesClaim, "surya_roles")
+	return &Verifier{cfg: cfg, v: v}
+}
+
+// Verify checks signature, issuer, audience, expiry and claim shape, and returns the principal.
+func (v *Verifier) Verify(ctx context.Context, raw string) (tenancy.Principal, error) {
+	tok, err := v.v.Verify(ctx, raw)
+	if err != nil {
+		return tenancy.Principal{}, fmt.Errorf("%w: %v", ErrUnauthenticated, err)
+	}
+	var claims map[string]any
+	if err := tok.Claims(&claims); err != nil {
+		return tenancy.Principal{}, fmt.Errorf("%w: claims: %v", ErrUnauthenticated, err)
+	}
+	if azp, ok := claims["azp"].(string); ok && len(v.cfg.AllowedClients) > 0 &&
+		!slices.Contains(v.cfg.AllowedClients, azp) {
+		return tenancy.Principal{}, fmt.Errorf("%w: azp %q not allowed", ErrUnauthenticated, azp)
+	}
+	p := tenancy.Principal{
+		Issuer:        tok.Issuer,
+		Subject:       tok.Subject,
+		TenantID:      str(claims, v.cfg.TenantClaim),
+		EnvironmentID: str(claims, v.cfg.EnvClaim),
+		EnvKind:       str(claims, v.cfg.EnvKindClaim),
+		Roles:         strs(claims, v.cfg.RolesClaim),
+		ACR:           str(claims, "acr"),
+	}
+	if err := p.Validate(); err != nil {
+		return tenancy.Principal{}, fmt.Errorf("%w: %v", ErrUnauthenticated, err)
+	}
+	return p, nil
+}
+
+func str(c map[string]any, k string) string {
+	s, _ := c[k].(string)
+	return s
+}
+
+func strs(c map[string]any, k string) []string {
+	raw, _ := c[k].([]any)
+	out := make([]string, 0, len(raw))
+	for _, r := range raw {
+		if s, ok := r.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}

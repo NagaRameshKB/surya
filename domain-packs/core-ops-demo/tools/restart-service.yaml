@@ -1,0 +1,16 @@
+apiVersion: surya.dev/v1
+kind: ToolManifest
+name: demo-ops/restart_service
+server: https://mcp.demo-ops.internal/mcp
+version: 1.0.0
+description: Restart one service instance.
+access_mode: write
+destructive: true
+requires_hitl: true
+input_schema:
+  type: object
+  required: [service]
+  properties:
+    service: {type: string}
+egress_allow:
+  - mcp.demo-ops.internal:443

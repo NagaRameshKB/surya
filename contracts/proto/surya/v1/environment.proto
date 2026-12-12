@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package surya.v1;
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// Environment is an org-defined lifecycle stage (dev, testing, custom, prod).
+message Environment {
+  string id = 1;
+  string tenant_id = 2;
+  string name = 3; // unique per tenant, [a-z0-9-]{1,32}
+  EnvironmentKind kind = 4;
+  string policy_profile = 5; // OPA profile name
+  string secret_backend = 6; // broker backend profile
+  repeated string mcp_endpoints = 7; // allowlisted MCP server URLs
+  FinOpsBudget budget = 8;
+  bool requires_approval_for_write = 9;
+}
+
+enum EnvironmentKind {
+  ENVIRONMENT_KIND_UNSPECIFIED = 0;
+  ENVIRONMENT_KIND_DEV = 1;
+  ENVIRONMENT_KIND_TESTING = 2;
+  ENVIRONMENT_KIND_CUSTOM = 3;
+  ENVIRONMENT_KIND_PROD = 4;
+}
+
+message FinOpsBudget {
+  int64 monthly_limit_micro_usd = 1;
+  int64 per_run_limit_micro_usd = 2;
+}

@@ -1,0 +1,96 @@
+// Command surya is the operator CLI. M1 provides the audit ledger tools:
+//
+//	surya audit verify --tenant <uuid> [--expect-head <seq>:<hash>] [--file chain.jsonl]
+//	surya audit export --tenant <uuid> > chain.jsonl
+//
+// Database access uses SURYA_AUDIT_DSN (connect as surya_auditor; never pass passwords as flags).
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/NagaRameshKB/surya/internal/audit"
+)
+
+func main() {
+	os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr, os.Getenv))
+}
+
+func run(ctx context.Context, args []string, out, errOut io.Writer, env func(string) string) int {
+	if len(args) < 2 || args[0] != "audit" || (args[1] != "verify" && args[1] != "export") {
+		fmt.Fprintln(errOut, "usage: surya audit {verify|export} --tenant <uuid> [--expect-head seq:hash] [--file path]")
+		return 2
+	}
+	fs := flag.NewFlagSet("surya audit "+args[1], flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	tenant := fs.String("tenant", "", "tenant UUID")
+	head := fs.String("expect-head", "", "externally published anchor <seq>:<hash>")
+	file := fs.String("file", "", "verify an exported JSONL file instead of the database")
+	if err := fs.Parse(args[2:]); err != nil || *tenant == "" {
+		fmt.Fprintln(errOut, "--tenant is required")
+		return 2
+	}
+	var anchor *audit.Head
+	if *head != "" {
+		h, err := audit.ParseHead(*head)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 2
+		}
+		anchor = &h
+	}
+	if args[1] == "verify" && *file != "" {
+		// #nosec G703 -- the operator names a local export file to read; the CLI runs with the
+		// operator's own permissions, so there is no privilege boundary to traverse.
+		f, err := os.Open(filepath.Clean(*file))
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		defer f.Close()
+		h, n, err := audit.VerifyJSONL(f, *tenant, anchor)
+		return report(out, errOut, h, n, err)
+	}
+	dsn := env("SURYA_AUDIT_DSN")
+	if dsn == "" {
+		fmt.Fprintln(errOut, "SURYA_AUDIT_DSN is not set")
+		return 2
+	}
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		fmt.Fprintln(errOut, "connect:", err)
+		return 1
+	}
+	defer conn.Close(ctx)
+	if args[1] == "export" {
+		n, err := audit.ExportJSONL(ctx, conn, *tenant, out)
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+		fmt.Fprintf(errOut, "exported %d records\n", n)
+		return 0
+	}
+	h, n, err := audit.VerifyDB(ctx, conn, *tenant, anchor)
+	return report(out, errOut, h, n, err)
+}
+
+func report(out, errOut io.Writer, h audit.Head, n int64, err error) int {
+	if err != nil {
+		fmt.Fprintf(errOut, "FAIL after %d verified records: %v\n", n, err)
+		if errors.Is(err, audit.ErrTampered) {
+			return 3
+		}
+		return 1
+	}
+	fmt.Fprintf(out, "OK %d records; head %s\n", n, h)
+	return 0
+}
