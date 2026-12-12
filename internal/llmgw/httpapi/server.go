@@ -62,6 +62,8 @@ func statusFor(err error) (int, string, string) {
 		return http.StatusPaymentRequired, "budget_exhausted", "budget exhausted for this environment"
 	case errors.Is(err, llmgw.ErrNoCandidate):
 		return http.StatusUnprocessableEntity, "no_eligible_model", "no model is eligible for this request"
+	case errors.Is(err, llmgw.ErrThrottled):
+		return http.StatusTooManyRequests, "throttled", "throttled by the platform governor"
 	case errors.Is(err, llmgw.ErrHalted):
 		return http.StatusServiceUnavailable, "halted", "halted by kill switch"
 	case errors.Is(err, llmgw.ErrUnavailable):

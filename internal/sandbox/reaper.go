@@ -38,3 +38,23 @@ func Reap(ctx context.Context, c Cluster, now time.Time, live func(taskID string
 	}
 	return n, nil
 }
+
+// Kill deletes every sandbox object of one task at once (kill switch). It returns how many
+// objects were deleted.
+func Kill(ctx context.Context, c Cluster, taskID string) (int, error) {
+	objs, err := c.List(ctx, LabelTask)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, o := range objs {
+		if taskID != "" && o.Labels[LabelTask] != taskID {
+			continue
+		}
+		if err := c.Delete(ctx, o.Kind, o.Name); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
+}

@@ -5,7 +5,7 @@
   "description": "Git-authored configuration for cmd/surya-agentgw (MCP gateway, HITL approvals, A2A, orchestrator worker). Secrets are referenced by environment variable or file path, never written inline.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "listen", "oidc", "database_dsn_env", "tool_keys", "mcp_servers"],
+  "required": ["apiVersion", "kind", "listen", "oidc", "database_dsn_env", "tool_keys", "mcp_servers", "nats", "killswitch"],
   "properties": {
     "apiVersion": {"const": "surya.dev/v1"},
     "kind": {"const": "AgentGatewayConfig"},
@@ -42,6 +42,42 @@
     },
     "call_timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 300},
     "hitl_ttl_seconds": {"type": "integer", "minimum": 60, "maximum": 604800},
+    "nats": {
+      "description": "Kill-switch and governor bus (M4). Required: without it the process stays halted.",
+      "type": "object", "additionalProperties": false, "required": ["url"],
+      "properties": {"url": {"type": "string", "pattern": "^(nats|tls)://[^\\s]+$"}, "creds_file": {"type": "string", "minLength": 1}}
+    },
+    "killswitch": {
+      "description": "Kill-switch controller (M4): verifying keys plus the env var holding the base64 Ed25519 halt-signing seed.",
+      "type": "object", "additionalProperties": false, "required": ["public_keys", "signing_key_id", "signing_key_env"],
+      "properties": {
+        "public_keys": {"$ref": "#/$defs/keyring", "minProperties": 1},
+        "signing_key_id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9:._-]{0,63}$"},
+        "signing_key_env": {"$ref": "#/$defs/envName"},
+        "bootstrap": {"description": "First install only: mark the platform RESUMED if no halt state has ever existed.", "type": "boolean"},
+        "replicas": {"type": "integer", "minimum": 1, "maximum": 5}
+      }
+    },
+    "sentinel": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "flag_at": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "quarantine_at": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "judge": {"description": "Also score runs with the model judge (agent surya-sentinel).", "type": "boolean"}
+      }
+    },
+    "governor": {
+      "description": "Platform-wide supervisory limits (M4); tenants cannot set these.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "storm_runs": {"type": "integer", "minimum": 1, "maximum": 100000},
+        "loop_repeats": {"type": "integer", "minimum": 2, "maximum": 100},
+        "run_calls": {"type": "integer", "minimum": 1, "maximum": 100000},
+        "max_depth": {"type": "integer", "minimum": 1, "maximum": 16},
+        "cost_factor": {"type": "number", "minimum": 1.5, "maximum": 1000},
+        "cost_floor_micro_usd": {"type": "integer", "minimum": 0}
+      }
+    },
     "temporal": {
       "type": "object",
       "additionalProperties": false,

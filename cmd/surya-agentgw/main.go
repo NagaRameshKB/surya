@@ -23,6 +23,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/agentgw"
 	"github.com/NagaRameshKB/surya/internal/authn"
 	"github.com/NagaRameshKB/surya/internal/httpx"
+	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 )
@@ -63,16 +64,25 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if err != nil {
 		return err
 	}
-	d := agentgw.Deps{DB: pool, Authn: v.Middleware, Getenv: getenv, Log: log}
+	p, err := plane.Start(cfg.Config, log)
+	if err != nil {
+		return err
+	}
+	defer p.Close()
+	d := agentgw.Deps{DB: pool, Authn: v.Middleware, Getenv: getenv, Log: log, Plane: p}
 	var w worker.Worker
 	if t := cfg.Temporal; t != nil {
 		gcfg, err := gwconfig.Load(t.LLMGatewayConfig)
 		if err != nil {
 			return err
 		}
-		if d.LLM, err = gwconfig.BuildGateway(ctx, gcfg, gwconfig.Deps{DB: pool, Getenv: getenv, Log: log}); err != nil {
+		gw, err := gwconfig.BuildGateway(ctx, gcfg, gwconfig.Deps{
+			DB: pool, Getenv: getenv, Log: log, Halt: p.State, Gov: p.Bus,
+		})
+		if err != nil {
 			return err
 		}
+		d.LLM, d.Prompts = gw, gw.Prompts
 		c, err := client.DialContext(ctx, client.Options{HostPort: t.HostPort, Namespace: t.Namespace})
 		if err != nil {
 			return err

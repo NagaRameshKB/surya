@@ -109,4 +109,5 @@ var (
 	ErrUnavailable     = errors.New("llmgw: governance dependency unavailable")
 	ErrBudgetExhausted = errors.New("llmgw: budget exhausted")
 	ErrHalted          = errors.New("llmgw: halted")
+	ErrThrottled       = errors.New("llmgw: throttled by the supervisory governor")
 )

@@ -122,13 +122,13 @@
   },
   {
    "name": "nats-server",
-   "version": "proposed",
+   "version": "2.15.3",
    "license": "Apache-2.0",
    "scope": "messaging"
   },
   {
    "name": "nats.go",
-   "version": "proposed",
+   "version": "1.56.0",
    "license": "Apache-2.0",
    "scope": "messaging"
   },

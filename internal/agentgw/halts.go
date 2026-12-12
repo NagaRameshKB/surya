@@ -1,0 +1,59 @@
+package agentgw
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"fmt"
+	"time"
+
+	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
+	"github.com/NagaRameshKB/surya/internal/audit"
+	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/governor"
+	"github.com/NagaRameshKB/surya/internal/killswitch"
+	"github.com/NagaRameshKB/surya/internal/secrets"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
+)
+
+// startHalts runs the kill-switch controller (heartbeats, API), the enforcer that applies
+// halts, and turns governor suspensions into run halts. All stop when ctx ends.
+func startHalts(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer, rec audit.Recorder,
+	broker *secrets.Broker,
+) (*killswitch.Controller, error) {
+	ks := cfg.Killswitch
+	seed, err := base64.StdEncoding.DecodeString(d.Getenv(ks.SigningKeyEnv))
+	if err != nil || len(seed) != ed25519.SeedSize {
+		return nil, fmt.Errorf("agentgw: %s must hold a base64 Ed25519 seed", ks.SigningKeyEnv)
+	}
+	key := ed25519.NewKeyFromSeed(seed)
+	if !key.Public().(ed25519.PublicKey).Equal(d.Plane.Keys[ks.SigningKeyID]) {
+		return nil, fmt.Errorf("agentgw: killswitch.public_keys[%q] does not match the signing key", ks.SigningKeyID)
+	}
+	ctl, err := killswitch.NewController(ctx, d.Plane.NC, killswitch.Config{
+		ID: "agentgw", KeyID: ks.SigningKeyID, Key: key, Authz: az, Audit: rec, Log: d.Log,
+		Replicas: ks.Replicas, Bootstrap: ks.Bootstrap, Trusted: d.Plane.Keys,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("agentgw: kill switch: %w", err)
+	}
+	go ctl.Heartbeat(ctx, 200*time.Millisecond)
+	fx := killswitch.Effects{RevokeTask: broker.RevokeTask}
+	if d.Runs != nil {
+		fx.CancelRun = d.Runs.Cancel
+	}
+	go (&killswitch.Enforcer{State: d.Plane.State, Fx: fx, Log: d.Log}).Run(ctx, d.Plane.NC)
+	d.Plane.Bus.OnSuspend = func(ev *suryav1.TelemetryEvent, v governor.Verdict) {
+		if ev.GetRunId() == "" {
+			return
+		}
+		pctx := tenancy.WithPrincipal(context.Background(), tenancy.Principal{
+			Issuer: "surya://governor", Subject: "governor", TenantID: ev.GetTenantId(),
+			EnvironmentID: ev.GetEnvironmentId(), EnvKind: ev.GetEnvKind(), Roles: []string{"platform"},
+		})
+		if _, err := ctl.SuspendRun(pctx, ev.GetRunId(), "governor:"+v.Detector, v.Detail); err != nil {
+			d.Log.Error("governor suspension not applied", "run", ev.GetRunId(), "err", err.Error())
+		}
+	}
+	return ctl, nil
+}

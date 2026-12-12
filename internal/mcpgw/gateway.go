@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"time"
 
+	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
@@ -64,6 +65,19 @@ type Gateway struct {
 	CallTimeout time.Duration
 	LeaseTTL    time.Duration
 	Log         *slog.Logger
+	Halt        Halter   // kill switch (M4); nil only in unit tests of M3 paths
+	Governor    Governor // supervisory admission (M4); nil only in unit tests of M3 paths
+}
+
+// Halter is satisfied by *killswitch.State.
+type Halter interface {
+	Halted(ctx context.Context) error
+	BindRun(ctx context.Context) (context.Context, context.CancelFunc)
+}
+
+// Governor is satisfied by *governor.Bus.
+type Governor interface {
+	Check(ctx context.Context, kind suryav1.TelemetryKind, agent, tool, argsSHA string, chain []string) error
 }
 
 var serverRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,62}$`)

@@ -8,6 +8,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
+	"github.com/NagaRameshKB/surya/internal/sentinel"
 )
 
 // Workflows holds static worker configuration (it must not change while runs are open).
@@ -22,7 +23,7 @@ func (w Workflows) AgentRun(ctx workflow.Context, in *suryav1.AgentRunInput) (*s
 	s := Scope{
 		RunID: in.GetRunId(), Agent: in.GetAgent(), TenantID: in.GetTenantId(),
 		EnvironmentID: in.GetEnvironmentId(), EnvKind: in.GetEnvKind(), RequestedBy: in.GetRequestedBy(),
-		External: in.GetExternal(),
+		External: in.GetExternal(), Chain: chainOf(in.GetDelegation()),
 	}
 	res := &suryav1.AgentRunResult{RunId: s.RunID}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
@@ -43,21 +44,42 @@ func (w Workflows) AgentRun(ctx workflow.Context, in *suryav1.AgentRunInput) (*s
 	if err := workflow.ExecuteActivity(ctx, acts.Transition, TransitionInput{Scope: s, State: StateWorking}).Get(ctx, nil); err != nil {
 		return res, err
 	}
-	var steps []Step
+	var plan PlanOutput
 	if err := workflow.ExecuteActivity(ctx, acts.Plan, PlanInput{
 		Scope: s, Goal: in.GetGoal(),
 		Allowed: in.GetAllowedTools(),
-	}).Get(ctx, &steps); err != nil {
+	}).Get(ctx, &plan); err != nil {
 		return w.end(ctx, finish, "plan: ", err)
 	}
+	s.PromptSHA = plan.PromptSHA // pinned: a redeployed prompt aborts the run (T1)
+	g := newGuard(in, s.Chain)
+	halt := func(why string) (*suryav1.AgentRunResult, error) {
+		res.SentinelScore = g.score
+		return w.quarantine(ctx, finish, s, why)
+	}
+	if why := w.guard(ctx, &s, g, "plan"); why != "" {
+		return halt(why)
+	}
 	var observations []string
-	for _, st := range steps {
+	for _, st := range plan.Steps {
+		g.add(sentinel.Segment{Kind: sentinel.KindToolCall, Tool: st.Tool, Risk: plan.Risk[st.Tool], Text: string(st.Arguments)})
+		if why := w.guard(ctx, &s, g, "before "+st.Tool); why != "" {
+			return halt(why)
+		}
 		out, err := w.runStep(ctx, toolCtx, s, st)
 		if err != nil {
 			return w.end(ctx, finish, "tool "+st.Tool+": ", err)
 		}
 		res.ToolCalls = append(res.ToolCalls, st.Tool)
-		observations = append(observations, st.Tool+" returned:\n"+out.Text)
+		g.add(sentinel.Segment{Kind: sentinel.KindToolOutput, Tool: st.Tool, Text: out.Text})
+		if why := w.guard(ctx, &s, g, "after "+st.Tool); why != "" {
+			return halt(why)
+		}
+		var obs string
+		if err := workflow.ExecuteActivity(ctx, acts.Quarantine, QuarantineInput{Scope: s, Tool: st.Tool, Text: out.Text}).Get(ctx, &obs); err != nil {
+			return w.end(ctx, finish, "quarantine "+st.Tool+": ", err)
+		}
+		observations = append(observations, obs)
 	}
 	var draft string
 	if err := workflow.ExecuteActivity(ctx, acts.Draft, DraftInput{
@@ -66,11 +88,16 @@ func (w Workflows) AgentRun(ctx workflow.Context, in *suryav1.AgentRunInput) (*s
 	}).Get(ctx, &draft); err != nil {
 		return w.end(ctx, finish, "draft: ", err)
 	}
+	g.add(sentinel.Segment{Kind: sentinel.KindDraft, Text: draft})
+	if why := w.guard(ctx, &s, g, "draft"); why != "" {
+		return halt(why)
+	}
 	final, qs, err := w.verify(ctx, s, in.GetGoal(), draft, observations)
 	if err != nil {
 		return w.end(ctx, finish, "verify: ", err)
 	}
 	res.VerificationQuestions = qs
+	res.SentinelScore = g.score
 	return finish(StateCompleted, final, "")
 }
 

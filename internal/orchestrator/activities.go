@@ -10,6 +10,7 @@ import (
 
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/llmgw"
+	"github.com/NagaRameshKB/surya/internal/sentinel"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -19,6 +20,14 @@ type Activities struct {
 	Tools ToolCaller
 	Audit Auditor
 	DB    tenancy.Beginner // a2a_tasks state; nil disables task updates
+
+	// M4 guard dependencies. Prompts, Risk and Halts are required in production
+	// (agentgw wires them); a nil value fails the guard closed.
+	Prompts  PromptLoader
+	Risk     RiskLookup
+	Halts    Suspender
+	Sentinel sentinel.Sentinel
+	Judge    bool // also ask the model judge (agent "surya-sentinel")
 }
 
 // PlanInput is the Plan activity's input.
@@ -28,17 +37,46 @@ type PlanInput struct {
 	Allowed []string `json:"allowed"`
 }
 
-// Plan asks the model for a plan and validates it against the pack bindings.
-func (a *Activities) Plan(ctx context.Context, in PlanInput) ([]Step, error) {
-	out, err := a.ask(in.Scope.ctx(ctx), in.Scope, planPrompt(in.Goal, in.Allowed), nil)
+// PlanOutput is the validated plan, the prompt it was made with (pinned for the run) and
+// each step's risk from the signed registry.
+type PlanOutput struct {
+	Steps     []Step            `json:"steps"`
+	PromptSHA string            `json:"prompt_sha256"`
+	Risk      map[string]string `json:"risk"`
+}
+
+// Plan asks the model for a plan and validates it against the pack bindings. It runs before
+// any tool output exists: the privileged planner never reads untrusted tool content.
+func (a *Activities) Plan(ctx context.Context, in PlanInput) (PlanOutput, error) {
+	sctx := in.Scope.ctx(ctx)
+	res, err := a.invoke(sctx, in.Scope, planPrompt(in.Goal, in.Allowed), nil, false)
 	if err != nil {
-		return nil, err
+		return PlanOutput{}, err
 	}
-	steps, err := parsePlan(out, in.Allowed)
+	steps, err := parsePlan(res.Content, in.Allowed)
 	if err != nil {
-		return nil, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidPlan", err)
+		return PlanOutput{}, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidPlan", err)
 	}
-	return steps, nil
+	out := PlanOutput{Steps: steps, PromptSHA: res.PromptSHA256, Risk: map[string]string{}}
+	for _, st := range steps {
+		out.Risk[st.Tool] = a.risk(sctx, st.Tool)
+	}
+	return out, nil
+}
+
+// risk reads a tool's risk from the signed registry; unknown means the worst.
+func (a *Activities) risk(ctx context.Context, tool string) string {
+	if a.Risk == nil {
+		return "destructive"
+	}
+	t, err := a.Risk.Lookup(ctx, tool)
+	switch {
+	case err != nil:
+		return "destructive"
+	case t.Destructive:
+		return "destructive"
+	}
+	return t.AccessMode
 }
 
 // CallInput is the CallTool activity's input.
@@ -54,6 +92,9 @@ func (a *Activities) CallTool(ctx context.Context, in CallInput) (ToolOutcome, e
 	meta := map[string]string{"dev.surya/onBehalfOf": in.Scope.RequestedBy, "dev.surya/runId": in.Scope.RunID}
 	if in.ApprovalID != "" {
 		meta["dev.surya/approvalId"] = in.ApprovalID
+	}
+	if in.Scope.ForceHITL {
+		meta["dev.surya/forceHitl"] = "true"
 	}
 	r, err := a.Tools.CallTool(in.Scope.ctx(ctx), server, tool, in.Step.Arguments, meta)
 	if err != nil {
@@ -82,7 +123,9 @@ type QuestionsInput struct {
 
 // Questions derives verification questions from the draft (CoVe step 2).
 func (a *Activities) Questions(ctx context.Context, in QuestionsInput) ([]string, error) {
-	out, err := a.ask(in.Scope.ctx(ctx), Scope{Agent: in.Scope.Agent, External: true}, questionsPrompt(in.Draft), nil)
+	s := in.Scope
+	s.External = true // the draft derives from tool output
+	out, err := a.ask(in.Scope.ctx(ctx), s, questionsPrompt(in.Draft), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -113,22 +156,33 @@ type ReviseInput struct {
 
 // Revise produces the final answer from the draft and its verification (CoVe step 4).
 func (a *Activities) Revise(ctx context.Context, in ReviseInput) (string, error) {
-	return a.ask(in.Scope.ctx(ctx), Scope{Agent: in.Scope.Agent, External: true},
-		revisePrompt(in.Goal, in.Draft, in.Questions, in.Answers), nil)
+	s := in.Scope
+	s.External = true
+	return a.ask(in.Scope.ctx(ctx), s, revisePrompt(in.Goal, in.Draft, in.Questions, in.Answers), nil)
 }
 
-// ask makes one governed model call with the agent's verified system prompt. Anything
-// derived from tool output or peers is marked tainted (hardened models, never cached).
+// ask makes one governed model call with the agent's verified, run-pinned system prompt.
+// Every call after the plan works on tool-derived data, so it is quarantined: its output is
+// returned as data and never parsed for actions (dual-LLM, M4).
 func (a *Activities) ask(ctx context.Context, s Scope, prompt string, observations []string) (string, error) {
+	res, err := a.invoke(ctx, s, prompt, observations, true)
+	return res.Content, err
+}
+
+func (a *Activities) invoke(ctx context.Context, s Scope, prompt string, observations []string, quarantined bool) (llmgw.Result, error) {
 	msgs := []llmgw.Message{{Role: llmgw.RoleUser, Content: prompt}}
 	for _, o := range observations {
 		msgs = append(msgs, llmgw.Message{Role: llmgw.RoleTool, Content: o})
 	}
-	res, err := a.LLM.Invoke(ctx, llmgw.Call{Agent: s.Agent, Messages: msgs, Tainted: s.External}, nil)
-	if errors.Is(err, llmgw.ErrForbidden) || errors.Is(err, llmgw.ErrBadRequest) {
-		return "", temporal.NewNonRetryableApplicationError(err.Error(), "LLMRefused", err)
+	res, err := a.LLM.Invoke(ctx, llmgw.Call{
+		Agent: s.Agent, Messages: msgs, Tainted: s.External || len(observations) > 0,
+		Quarantined: quarantined, PromptSHA256: s.PromptSHA,
+	}, nil)
+	if errors.Is(err, llmgw.ErrForbidden) || errors.Is(err, llmgw.ErrBadRequest) ||
+		errors.Is(err, llmgw.ErrHalted) || errors.Is(err, llmgw.ErrThrottled) {
+		return res, temporal.NewNonRetryableApplicationError(err.Error(), "LLMRefused", err)
 	}
-	return res.Content, err
+	return res, err
 }
 
 // TransitionInput is the Transition activity's input.

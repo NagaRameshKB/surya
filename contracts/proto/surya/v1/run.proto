@@ -22,6 +22,14 @@ message AgentRunInput {
   string env_kind = 7;
   string requested_by = 8; // subject of the human or peer that started the run
   repeated string allowed_tools = 9; // the agent's pack bindings, resolved by the starter
+  repeated DelegationLink delegation = 10; // verified chain of delegating agents, outermost first
+}
+
+// DelegationLink is one hop of an A2A delegation chain.
+message DelegationLink {
+  string agent = 1;
+  string tenant_id = 2;
+  string run_id = 3;
 }
 
 // AgentRunResult is the verified outcome of a run.
@@ -31,4 +39,5 @@ message AgentRunResult {
   string answer = 3;
   repeated string verification_questions = 4;
   repeated string tool_calls = 5;
+  double sentinel_score = 6;
 }

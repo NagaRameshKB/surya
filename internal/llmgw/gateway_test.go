@@ -186,7 +186,12 @@ func TestMidStreamFailureChargesWorstCase(t *testing.T) {
 		t.Fatalf("finish %v puts %d", fin, f.cache.puts)
 	}
 	f = newGW(t)
-	f.gw.Failover.Halt = &haltAfter{n: 0}
+	f.gw.Failover.Halt = &haltAfter{n: 0} // halted before admission: nothing is audited or reserved
+	if _, err := f.gw.Invoke(f.ctx, userCall("x"), nil); !errors.Is(err, ErrHalted) || len(f.audit.events) != 0 {
+		t.Fatalf("halt at admission: %v (%d audit events)", err, len(f.audit.events))
+	}
+	f = newGW(t)
+	f.gw.Failover.Halt = &haltAfter{n: 1} // halted between admission and the provider call
 	if _, err := f.gw.Invoke(f.ctx, userCall("x"), nil); !errors.Is(err, ErrHalted) || f.audit.events[1].ev.Payload["finish_reason"] != "halted" {
 		t.Fatalf("halt: %v", err)
 	}

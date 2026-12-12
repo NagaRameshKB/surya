@@ -1,0 +1,51 @@
+syntax = "proto3";
+
+package surya.v1;
+
+option go_package = "github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1";
+
+// HaltScope says what a kill-switch value applies to.
+enum HaltScope {
+  HALT_SCOPE_UNSPECIFIED = 0;
+  HALT_SCOPE_RUN = 1; // one agent run (terminal, never lifted)
+  HALT_SCOPE_GLOBAL = 2; // every tenant, environment and run
+}
+
+// HaltAction is the state a value asserts.
+enum HaltAction {
+  HALT_ACTION_UNSPECIFIED = 0;
+  HALT_ACTION_HALT = 1;
+  HALT_ACTION_RESUMED = 2; // global scope only; written after dual-control confirmation
+}
+
+// HaltPayload is the signed body of a kill-switch value.
+message HaltPayload {
+  HaltScope scope = 1;
+  HaltAction action = 2;
+  string tenant_id = 3; // run scope only
+  string environment_id = 4; // run scope only
+  string run_id = 5; // run scope only
+  string reason = 6;
+  string issued_by = 7; // operator subject, or "governor:<detector>" / "sentinel"
+  int64 issued_at_unix_ms = 8;
+  uint64 seq = 9; // strictly increasing per key; older values are replays
+  repeated string confirmed_by = 10; // RESUMED: the two distinct operators
+  string env_kind = 11; // run scope only
+}
+
+// SignedHalt is the value stored in the NATS KV buckets.
+// signature = Ed25519(key, "surya.halt.v1\n" || sha256(payload)).
+message SignedHalt {
+  bytes payload = 1; // deterministic proto encoding of HaltPayload
+  string key_id = 2;
+  bytes signature = 3;
+}
+
+// Heartbeat is published by every controller on surya.halt.heartbeat. Data-plane processes
+// treat the platform as halted after one second without a valid heartbeat.
+message Heartbeat {
+  string controller = 1;
+  int64 issued_at_unix_ms = 2;
+  uint64 seq = 3;
+  bool global_halted = 4;
+}

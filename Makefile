@@ -19,7 +19,7 @@ TRIVY_FLAGS := --skip-version-check --disable-telemetry
 PG := scripts/pg-test.sh
 
 .PHONY: help tools fmt gen check-gen lint check-limits test-unit test-int test-policy test-rls test-tooling \
-        sec-sast sec-secrets sec-vuln sec-dast sec-license sbom verify-all clean
+        sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -43,7 +43,7 @@ lint: tools check-limits check-gen ## gofumpt, vet, staticcheck, buf lint/breaki
 	@test -z "$$(gofumpt -l $(GO_SRC))" || { gofumpt -l $(GO_SRC); echo "run make fmt"; exit 1; }
 	go vet $(GO_PKGS)
 	staticcheck $(GO_PKGS)
-	go vet -tags=rls,integration,dast ./test/...
+	go vet -tags=rls,integration,dast,bench ./test/...
 	buf lint
 	@scripts/buf-breaking.sh
 	opa fmt --fail -l policy/rego
@@ -91,6 +91,9 @@ sec-vuln: tools ## govulncheck + Trivy dependency CVE scan (zero critical/high)
 sec-dast: ## DAST: attack harness against the running gateway API (real TCP, OIDC, PostgreSQL)
 	@scripts/suite.sh sec-dast M2 test/dast $(PG) go test -race -tags=dast -count=1 ./test/dast/...
 
+bench-killswitch: ## Kill-switch SLA: 20 processes, 3,000 bound contexts, telemetry load; p99 < 100 ms
+	@scripts/suite.sh bench-killswitch M4 test/bench go test -tags=bench -count=1 -v -run TestKillSwitchLatency ./test/bench/...
+
 sbom: tools ## CycloneDX + SPDX SBOMs into build/sbom/
 	@mkdir -p $(BUILD)/sbom
 	SYFT_CHECK_FOR_APP_UPDATE=false SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES=true syft scan dir:. -q \
@@ -102,7 +105,7 @@ sbom: tools ## CycloneDX + SPDX SBOMs into build/sbom/
 sec-license: tools sbom ## Permissive license gate (deny-by-default, OPA)
 	@scripts/license-audit.sh
 
-verify-all: lint test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast ## Everything CI runs
+verify-all: lint test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast bench-killswitch ## Everything CI runs
 	@echo "verify-all: PASS"
 
 clean: ## Remove build outputs

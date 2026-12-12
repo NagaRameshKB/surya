@@ -5,7 +5,7 @@
   "description": "Git-authored configuration for cmd/surya-gw. Secrets are referenced by environment variable or file path, never written inline.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "listen", "oidc", "database_dsn_env", "kek_env", "cache_key_env", "commit_sha", "models"],
+  "required": ["apiVersion", "kind", "listen", "oidc", "database_dsn_env", "kek_env", "cache_key_env", "commit_sha", "models", "nats", "killswitch"],
   "properties": {
     "apiVersion": {"const": "surya.dev/v1"},
     "kind": {"const": "GatewayConfig"},
@@ -30,6 +30,28 @@
     "kek_env": {"$ref": "#/$defs/envName"},
     "cache_key_env": {"$ref": "#/$defs/envName"},
     "commit_sha": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"},
+    "nats": {
+      "description": "Kill-switch and governor bus (M4). Required: without it the process stays halted.",
+      "type": "object", "additionalProperties": false, "required": ["url"],
+      "properties": {"url": {"type": "string", "pattern": "^(nats|tls)://[^\\s]+$"}, "creds_file": {"type": "string", "minLength": 1}}
+    },
+    "killswitch": {
+      "description": "Halt-signing public keys (key id -> base64 Ed25519). Data-plane processes never hold the private key.",
+      "type": "object", "additionalProperties": false, "required": ["public_keys"],
+      "properties": {"public_keys": {"$ref": "#/$defs/keyring", "minProperties": 1}}
+    },
+    "governor": {
+      "description": "Platform-wide supervisory limits (M4); tenants cannot set these.",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "storm_runs": {"type": "integer", "minimum": 1, "maximum": 100000},
+        "loop_repeats": {"type": "integer", "minimum": 2, "maximum": 100},
+        "run_calls": {"type": "integer", "minimum": 1, "maximum": 100000},
+        "max_depth": {"type": "integer", "minimum": 1, "maximum": 16},
+        "cost_factor": {"type": "number", "minimum": 1.5, "maximum": 1000},
+        "cost_floor_micro_usd": {"type": "integer", "minimum": 0}
+      }
+    },
     "prompt_keys": {
       "description": "Trusted Ed25519 publisher keys (key id -> base64 public key) for signed agent system prompts. Omit to refuse calls that name an agent.",
       "type": "object", "maxProperties": 16,
@@ -57,6 +79,11 @@
     "models": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/model"}}
   },
   "$defs": {
+    "keyring": {
+      "type": "object", "maxProperties": 16,
+      "propertyNames": {"pattern": "^[a-z0-9][a-z0-9:._-]{0,63}$"},
+      "additionalProperties": {"type": "string", "pattern": "^[A-Za-z0-9+/]{43}=$"}
+    },
     "envName": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$"},
     "model": {
       "type": "object",

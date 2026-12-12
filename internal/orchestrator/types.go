@@ -7,8 +7,11 @@ import (
 	"time"
 
 	"github.com/NagaRameshKB/surya/internal/audit"
+	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/llmgw"
 	"github.com/NagaRameshKB/surya/internal/mcpgw"
+	"github.com/NagaRameshKB/surya/internal/registry/prompts"
+	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -26,6 +29,13 @@ const (
 	StateFailed    = "TASK_STATE_FAILED"
 	StateRejected  = "TASK_STATE_REJECTED"
 	StateCanceled  = "TASK_STATE_CANCELED"
+)
+
+// Sentinel actions as carried in workflow state.
+const (
+	ActAllow      = "allow"
+	ActFlag       = "flag"
+	ActQuarantine = "quarantine"
 )
 
 // Limits on untrusted planner output.
@@ -53,9 +63,15 @@ type Scope struct {
 	EnvKind       string `json:"env_kind"`
 	RequestedBy   string `json:"requested_by"`
 	External      bool   `json:"external"`
+	// M4: the verified prompt pinned at plan time, the sentinel's flag and the delegation
+	// chain that led to this run (outermost first).
+	PromptSHA string   `json:"prompt_sha256,omitempty"`
+	ForceHITL bool     `json:"force_hitl,omitempty"`
+	Chain     []string `json:"chain,omitempty"`
 }
 
 func (s Scope) ctx(ctx context.Context) context.Context {
+	ctx = tenancy.WithRun(ctx, s.RunID) // kill switch and governor scope (M4)
 	return tenancy.WithPrincipal(ctx, tenancy.Principal{
 		Issuer: "surya://orchestrator", Subject: "agent:" + s.Agent, TenantID: s.TenantID,
 		EnvironmentID: s.EnvironmentID, EnvKind: s.EnvKind, Roles: []string{"agent_runtime"},
@@ -83,6 +99,21 @@ type LLM interface {
 // ToolCaller is satisfied by mcpgw.LocalClient.
 type ToolCaller interface {
 	CallTool(ctx context.Context, server, tool string, args json.RawMessage, meta map[string]string) (mcpgw.CallResult, error)
+}
+
+// PromptLoader is satisfied by *prompts.Registry (Tier-B check (a): the pin still holds).
+type PromptLoader interface {
+	Load(ctx context.Context, agent string) (prompts.Prompt, error)
+}
+
+// RiskLookup is satisfied by *tools.Registry: risk comes only from the signed registry.
+type RiskLookup interface {
+	Lookup(ctx context.Context, name string) (tools.Tool, error)
+}
+
+// Suspender is satisfied by *killswitch.Controller: it halts a run platform-wide.
+type Suspender interface {
+	SuspendRun(ctx context.Context, runID, issuer, reason string) (killswitch.Receipt, error)
 }
 
 // Auditor is satisfied by audit.Recorder.

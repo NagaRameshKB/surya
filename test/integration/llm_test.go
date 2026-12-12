@@ -14,6 +14,7 @@ import (
 
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authn"
+	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
 	"github.com/NagaRameshKB/surya/internal/llmgw/router"
 	"github.com/NagaRameshKB/surya/internal/testoidc"
@@ -53,8 +54,9 @@ func TestGatewaySlice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rig := kstest.Start(t, nil)
 	h, err := gwconfig.Build(ctx, cfg, gwconfig.Deps{
-		DB: db.App, Authn: v.Middleware,
+		DB: db.App, Authn: v.Middleware, Halt: rig.Plane.State, Gov: rig.Plane.Bus,
 		Getenv: func(string) string { return key },
 	})
 	if err != nil {

@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/authn"
+	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
 	"github.com/NagaRameshKB/surya/internal/testoidc"
 	"github.com/NagaRameshKB/surya/internal/testpg"
@@ -80,7 +81,11 @@ func start(t *testing.T) *target {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := gwconfig.Build(ctx, cfg, gwconfig.Deps{DB: db.App, Authn: v.Middleware, Getenv: func(string) string { return key }})
+	rig := kstest.Start(t, nil)
+	h, err := gwconfig.Build(ctx, cfg, gwconfig.Deps{
+		DB: db.App, Authn: v.Middleware, Getenv: func(string) string { return key },
+		Halt: rig.Plane.State, Gov: rig.Plane.Bus,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,10 +149,11 @@ func (tg *target) chat(token, body string, hdr map[string]string) reply {
 
 var leakMarkers = []string{"goroutine ", "panic", "pgx", "SQLSTATE", "runtime error", "/home/", ".go:", "surya.", "127.0.0.1"}
 
-// checkHygiene runs on every response: no 5xx from client input, hardening headers present,
-// no internals in the body.
+// checkHygiene runs on every response: no 5xx from client input (a deliberate 503 HALTED
+// while the kill switch is engaged is the one exception), hardening headers present, no
+// internals in the body.
 func (tg *target) checkHygiene(what string, r reply) {
-	if r.status >= 500 {
+	if r.status >= 500 && (r.status != 503 || !strings.Contains(r.body, `"HALTED"`)) {
 		tg.t.Errorf("%s: server error %d: %s", what, r.status, r.body)
 	}
 	for _, h := range []string{"X-Content-Type-Options", "Content-Security-Policy", "X-Frame-Options", "Cache-Control", "Referrer-Policy"} {

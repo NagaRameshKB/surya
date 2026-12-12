@@ -17,7 +17,7 @@ muts = [
   'reasons = append(reasons, "readOnlyHint contradicts registry access_mode "+t.AccessMode)', '',
   PG + " go test -count=1 ./internal/registry/tools/ -run Drift"),
  ("M3 gated tools skip HITL", "internal/mcpgw/call.go",
-  '	if t.Gated() {', '	if false {',
+  '	gated := t.Gated() || force', '	gated := false && force',
   PG + " go test -count=1 ./internal/mcpgw/ -run WriteNeeds"),
  ("M4 approval not bound to arguments", "internal/orchestrator/hitl/store.go",
   'a.Tool != tool || a.ArgsSHA256 != argsSHA ||', 'a.Tool != tool ||',

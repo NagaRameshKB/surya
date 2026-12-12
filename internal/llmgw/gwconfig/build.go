@@ -29,7 +29,8 @@ type Deps struct {
 	DB     tenancy.Beginner                // pool connected as surya_app
 	Authn  func(http.Handler) http.Handler // authn.(*Verifier).Middleware
 	Getenv func(string) string             // secret lookup
-	Halt   llmgw.Halter                    // kill-switch hook; nil until M4
+	Halt   llmgw.Halter                    // kill switch (M4, required): *killswitch.State
+	Gov    llmgw.Governor                  // supervisory governor (M4, required): *governor.Bus
 	Log    *slog.Logger
 	HTTP   *http.Client // provider client; nil = default with timeout
 }
@@ -84,6 +85,9 @@ func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, erro
 	if d.DB == nil || d.Getenv == nil {
 		return nil, errors.New("gwconfig: DB, Authn and Getenv are required")
 	}
+	if d.Halt == nil || d.Gov == nil {
+		return nil, errors.New("gwconfig: the kill switch and governor are required (fail closed)")
+	}
 	az, err := authz.New(ctx)
 	if err != nil {
 		return nil, err
@@ -99,7 +103,7 @@ func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, erro
 	g := &llmgw.Gateway{
 		Authz: az, Audit: llmgw.PGAuditor{DB: d.DB}, Budget: &budget.Ledger{DB: d.DB},
 		Router: &router.Router{}, Models: map[string]llmgw.ModelEntry{},
-		Failover: &llmgw.Failover{Halt: d.Halt}, Log: d.Log, CacheSecret: ck,
+		Failover: &llmgw.Failover{Halt: d.Halt}, Governor: d.Gov, Log: d.Log, CacheSecret: ck,
 		Scope:            cache.Scope{CommitSHA: cfg.CommitSHA, PolicyVersion: PolicyVersion()},
 		DefaultMaxTokens: 1024, MaxTokensCap: cfg.Router.MaxTokensCap, SLAms: cfg.Router.LatencySLAms,
 	}

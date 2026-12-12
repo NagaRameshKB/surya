@@ -98,3 +98,9 @@ func TestWithTxScopesAndNeverLeaks(t *testing.T) {
 		t.Error("closed pool must fail")
 	}
 }
+
+func TestRunContext(t *testing.T) {
+	if tenancy.RunFrom(context.Background()) != "" || tenancy.RunFrom(tenancy.WithRun(context.Background(), "r1")) != "r1" {
+		t.Fatal("run context round trip")
+	}
+}

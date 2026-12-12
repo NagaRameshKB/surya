@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"strings"
 
+	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
+
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/llmgw/budget"
@@ -42,6 +44,17 @@ type Cache interface {
 	Put(ctx context.Context, e cache.Entry, payload []byte) error
 }
 
+// Governor is the supervisory admission hook (satisfied by *governor.Bus).
+type Governor interface {
+	Check(ctx context.Context, kind suryav1.TelemetryKind, agent, tool, argsSHA string, chain []string) error
+	Spent(ctx context.Context, costMicroUSD int64)
+}
+
+// Binder is implemented by kill-switch Halters that can cancel in-flight work at once.
+type Binder interface {
+	BindRun(ctx context.Context) (context.Context, context.CancelFunc)
+}
+
 // PGAuditor appends to the M1 audit ledger in its own RLS-scoped transaction.
 type PGAuditor = audit.Recorder
 
@@ -65,6 +78,7 @@ type Gateway struct {
 	Models   map[string]ModelEntry
 	Failover *Failover
 	Prompts  PromptLoader // nil: calls naming an agent are refused
+	Governor Governor     // nil: no supervisory admission (single-process tests only)
 	Log      *slog.Logger
 
 	CacheSecret      []byte
@@ -82,6 +96,9 @@ type Call struct {
 	MaxTokens   int
 	Tainted     bool // caller declares untrusted content; can only lower trust
 	Quarantined bool // caller treats the output as inert data
+	// PromptSHA256 pins the agent's system prompt for a run (M4): if the deployment now
+	// resolves to another prompt, the call is refused instead of silently switching.
+	PromptSHA256 string
 }
 
 // Result is the governed outcome.
@@ -92,6 +109,8 @@ type Result struct {
 	Semantic  bool
 	Failovers int
 	Tainted   bool
+	// PromptSHA256 is the verified system prompt that served the call ("" without an agent).
+	PromptSHA256 string
 }
 
 // Spotlighting: the only trusted instruction the gateway adds, and only for tainted input.
