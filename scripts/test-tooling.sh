@@ -57,7 +57,7 @@ jq -e '.hooks.PostToolUse[0].hooks[0].command | test("post-tool-format.sh")' .cl
   ok "PostToolUse wired" || ko "PostToolUse wired"
 
 echo "== GitHub Actions supply chain"
-unpinned=$(grep -hE '^\s*-?\s*uses:' .github/workflows/*.yml | grep -vE '@[0-9a-f]{40}(\s|$)' || true)
+unpinned=$(grep -hE '^\s*-?\s*uses:' .github/workflows/*.yml deploy/github/*.yaml | grep -vE '@[0-9a-f]{40}(\s|$)' || true)
 [[ -z "$unpinned" ]] && ok "every action pinned to a full commit SHA" || ko "unpinned actions: $unpinned"
 for wf in .github/workflows/*.yml; do
   grep -qE '^permissions:\s*$' "$wf" && grep -A2 -E '^permissions:' "$wf" | grep -qE 'contents:\s*read' &&
