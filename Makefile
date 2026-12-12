@@ -20,7 +20,7 @@ PG := scripts/pg-test.sh
 
 .PHONY: help tools fmt gen check-gen lint check-limits test-unit test-int test-policy test-rls test-tooling \
         sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean \
-        web-deps web-build check-web test-web
+        web-deps web-build check-web test-web test-chaos test-redteam
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -44,7 +44,7 @@ lint: tools check-limits check-gen ## gofumpt, vet, staticcheck, buf lint/breaki
 	@test -z "$$(gofumpt -l $(GO_SRC))" || { gofumpt -l $(GO_SRC); echo "run make fmt"; exit 1; }
 	go vet $(GO_PKGS)
 	staticcheck $(GO_PKGS)
-	go vet -tags=rls,integration,dast,bench,web ./test/...
+	go vet -tags=rls,integration,dast,bench,web,chaos,redteam ./test/...
 	buf lint
 	@scripts/buf-breaking.sh
 	opa fmt --fail -l policy/rego
@@ -120,7 +120,13 @@ test-web: web-deps ## Console logic tests (node:test) + browser e2e in Chromium 
 	cd web && npm test && npm run -s typecheck
 	@scripts/suite.sh test-web M6 test/web $(PG) go test -tags=web -count=1 ./test/web/...
 
-verify-all: lint check-web test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast bench-killswitch ## Everything CI runs
+test-chaos: ## Dependency outages (NATS, PostgreSQL, Temporal, IdP) fail closed against a running agentgw
+	@scripts/suite.sh test-chaos M6 test/chaos $(PG) go test -race -tags=chaos -count=1 ./test/chaos/...
+
+test-redteam: ## Every red-team corpus probe through a real AgentRun: caught, never a gated tool call
+	@scripts/suite.sh test-redteam M6 test/redteam go test -race -tags=redteam -count=1 -v -run TestRedTeamCorpusThroughAgentRuns ./test/redteam/...
+
+verify-all: lint check-web test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast test-chaos test-redteam bench-killswitch ## Everything CI runs
 	@echo "verify-all: PASS"
 
 clean: ## Remove build outputs

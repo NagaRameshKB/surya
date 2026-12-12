@@ -19,7 +19,11 @@ type Issuer struct {
 	URL  string
 	key  *rsa.PrivateKey
 	flow *codeFlow // nil until EnableCodeFlow
+	srv  *httptest.Server
 }
+
+// Close stops the issuer (an IdP outage); later requests to it fail.
+func (is *Issuer) Close() { is.srv.Close() }
 
 // New starts an issuer that stops when the test ends.
 func New(t testing.TB) *Issuer {
@@ -32,7 +36,7 @@ func New(t testing.TB) *Issuer {
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	is.URL = srv.URL
+	is.URL, is.srv = srv.URL, srv
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", r.Header.Get("Origin")) // browser (SPA) discovery
 		_ = json.NewEncoder(w).Encode(map[string]any{

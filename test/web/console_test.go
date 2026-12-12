@@ -135,6 +135,7 @@ func seedRun(t *testing.T, db *testpg.DB, tid, env string, b *agentgw.Built) {
 			Kind: telemetry.KindGuard, Summary: "Tier-B guard at tool_output", Options: []string{"allow", "flag", "quarantine"},
 			Action: "quarantine", Confidence: 0.3, Checks: []telemetry.Check{{Name: "intent_sentinel", Passed: false, Detail: "score 0.70 exfiltration"}},
 		},
+		{Kind: telemetry.KindAnswer, Summary: `<script>window.__xss=1</script>`, Action: `<img src=x onerror="window.__xss=2">`},
 	} {
 		d.RunID, d.Agent = "run-42", "triage"
 		if _, err := b.Traces.Record(worker, d); err != nil {
@@ -142,7 +143,7 @@ func seedRun(t *testing.T, db *testpg.DB, tid, env string, b *agentgw.Built) {
 		}
 	}
 	if _, err := b.HITL.Request(worker, "demo-ops", "demo-ops/restart_service", strings.Repeat("a", 64), "alice", "run-42",
-		[]byte(`{"service":"checkout","notify":"oncall@example.com"}`)); err != nil {
+		[]byte(`{"service":"checkout","notify":"oncall@example.com","note":"<img src=x onerror=window.__xss=3>"}`)); err != nil {
 		t.Fatal(err)
 	}
 }

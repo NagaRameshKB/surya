@@ -46,13 +46,18 @@ try {
   await page.getByTestId("timeline").getByText("demo-ops/read_metrics -> demo-ops/restart_service").click();
   const summary = await page.getByTestId("inspector").innerText();
   expect(summary.includes("metrics first") && !summary.includes("alice@example.com"), "redacted reasoning in inspector");
+  await page.getByTestId("timeline").getByText('<img src=x onerror="window.__xss=2">').click();
+  expect((await page.getByTestId("inspector").innerText()).includes("<script>window.__xss=1</script>"), "markup shown as text");
+  expect((await page.evaluate(() => window.__xss)) === undefined, "stored XSS executed");
+  await page.getByTestId("timeline").getByText("demo-ops/read_metrics -> demo-ops/restart_service").click();
   await shot("run-detail");
-  step("Run view: plan DAG, deviation alert, CoT trace inspector (live stream)");
+  step("Run view: plan DAG, deviation alert, CoT trace inspector (live stream), XSS payloads inert");
 
   await page.getByRole("link", { name: "Approvals" }).click();
   await page.getByTestId("diff").waitFor();
   const diff = await page.getByTestId("diff").innerText();
   expect(diff.includes("checkout") && !diff.includes("oncall@example.com"), "redacted proposed change");
+  expect(diff.includes("<img src=x") && (await page.evaluate(() => window.__xss)) === undefined, "argument markup inert");
   await page.getByLabel("Decision reason").fill("change ticket 42");
   await shot("approval-inbox");
   await page.getByRole("button", { name: "Approve" }).click();
