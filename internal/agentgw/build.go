@@ -13,8 +13,8 @@ import (
 
 	"github.com/NagaRameshKB/surya/internal/a2agw"
 	"github.com/NagaRameshKB/surya/internal/audit"
-	"github.com/NagaRameshKB/surya/internal/console"
 	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/console"
 	"github.com/NagaRameshKB/surya/internal/envmgr"
 	"github.com/NagaRameshKB/surya/internal/httpx"
 	"github.com/NagaRameshKB/surya/internal/killswitch"
