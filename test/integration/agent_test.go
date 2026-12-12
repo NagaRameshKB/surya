@@ -1,0 +1,196 @@
+//go:build integration
+
+package integration
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"go.temporal.io/sdk/client"
+	"go.temporal.io/sdk/testsuite"
+
+	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
+	"github.com/NagaRameshKB/surya/internal/agentgw"
+	"github.com/NagaRameshKB/surya/internal/audit"
+	"github.com/NagaRameshKB/surya/internal/authn"
+	"github.com/NagaRameshKB/surya/internal/llmgw"
+	"github.com/NagaRameshKB/surya/internal/orchestrator"
+	"github.com/NagaRameshKB/surya/internal/registry/regtest"
+	"github.com/NagaRameshKB/surya/internal/registry/tools"
+	"github.com/NagaRameshKB/surya/internal/testoidc"
+	"github.com/NagaRameshKB/surya/internal/testpg"
+)
+
+// temporalBridge is the Temporal client as seen by agentgw, backed by the test environment.
+type temporalBridge struct {
+	env     *testsuite.TestWorkflowEnvironment
+	started []*suryav1.AgentRunInput
+}
+
+func (b *temporalBridge) ExecuteWorkflow(_ context.Context, _ client.StartWorkflowOptions, _ any, args ...any) (client.WorkflowRun, error) {
+	b.started = append(b.started, args[0].(*suryav1.AgentRunInput))
+	return nil, nil
+}
+func (b *temporalBridge) CancelWorkflow(context.Context, string, string) error { return nil }
+func (b *temporalBridge) SignalWorkflow(_ context.Context, _, _, sig string, arg any) error {
+	b.env.SignalWorkflow(sig, arg)
+	return nil
+}
+
+type scriptedLLM struct{ mu sync.Mutex }
+
+func (s *scriptedLLM) Invoke(_ context.Context, c llmgw.Call, _ func(llmgw.Chunk) error) (llmgw.Result, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	u := c.Messages[0].Content
+	out := "checkout cpu is 93%, restarted after approval"
+	switch {
+	case strings.Contains(u, "Available tools"):
+		out = `{"steps":[{"tool":"demo-ops/read_metrics","arguments":{"service":"checkout"}},` +
+			`{"tool":"demo-ops/restart_service","arguments":{"service":"checkout"}}]}`
+	case strings.HasPrefix(u, "Draft answer:"):
+		out = `["What is the checkout cpu?"]`
+	}
+	return llmgw.Result{Response: llmgw.Response{Content: out}}, nil
+}
+
+// TestAgentSlice: A2A peer -> task -> AgentRun -> MCP gateway (registry, policy, audit) ->
+// HITL pause -> reviewer approves over HTTP -> signal -> approved write -> verified answer.
+func TestAgentSlice(t *testing.T) {
+	ctx := context.Background()
+	db := testpg.New(t)
+	tid, envs := db.Seed(t, "acme", map[string]string{"dev": "dev"})
+	var upCalls []string
+	up := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Method string `json:"method"`
+			Params struct {
+				Name string          `json:"name"`
+				Args json.RawMessage `json:"arguments"`
+			} `json:"params"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if req.Method == "tools/list" {
+			fmt.Fprint(w, `{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","tools":[],"ttlMs":0,"cacheScope":"public"}}`)
+			return
+		}
+		upCalls = append(upCalls, req.Params.Name+string(req.Params.Args))
+		fmt.Fprint(w, `{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","content":[{"type":"text","text":"cpu=93%"}]}}`)
+	}))
+	defer up.Close()
+	keys, priv := regtest.Keys(t)
+	pubB64 := base64.StdEncoding.EncodeToString(keys[regtest.KeyID])
+	pubCtx := regtest.Ctx(tid, envs["dev"], "dev", "publisher", "tenant_admin")
+	reg := &tools.Registry{DB: db.App, Keys: keys}
+	for _, f := range []string{"read-metrics", "restart-service"} {
+		regtest.Register(t, pubCtx, reg, priv, f, func(m map[string]any) { m["server"] = up.URL + "/mcp" })
+	}
+
+	cfg, err := agentgw.Parse([]byte(strings.NewReplacer(`"release:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="`,
+		`"`+regtest.KeyID+`": "`+pubB64+`"`).Replace(exampleAgentGW(t))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	is := testoidc.New(t)
+	v, err := authn.New(ctx, authn.Config{IssuerURL: is.URL, Audience: "surya-agentgw"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s testsuite.WorkflowTestSuite
+	env := s.NewTestWorkflowEnvironment()
+	bridge := &temporalBridge{env: env}
+	d := agentgw.Deps{
+		DB: db.App, Authn: v.Middleware, Upstream: up.Client(), LLM: &scriptedLLM{},
+		Getenv: func(string) string { return base64.StdEncoding.EncodeToString(make([]byte, 32)) },
+		Runs:   &orchestrator.Runs{C: bridge},
+	}
+	wf := orchestrator.Workflows{HITLTimeout: time.Hour}
+	d.Worker = func(a *orchestrator.Activities) { orchestrator.Register(env, wf, a) }
+	b, err := agentgw.Build(ctx, cfg, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(b.Handler)
+	defer srv.Close()
+	call := func(method, path, sub, body string, roles ...string) (int, map[string]any) {
+		tok := is.Token(t, "surya-agentgw", map[string]any{
+			"sub": sub, "surya_tenant": tid, "surya_env": envs["dev"],
+			"surya_env_kind": "dev", "surya_roles": roles,
+		})
+		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+tok)
+		req.Header.Set("A2A-Version", "1.0")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		return resp.StatusCode, out
+	}
+
+	code, out := call("POST", "/message:send", "peer-1",
+		`{"message":{"messageId":"m1","role":"ROLE_USER","parts":[{"text":"checkout is slow; fix it"}]}}`, "operator")
+	if code != 200 || len(bridge.started) != 1 {
+		t.Fatalf("send %d %v", code, out)
+	}
+	taskID := out["task"].(map[string]any)["id"].(string)
+	env.RegisterDelayedCallback(func() {
+		var id string
+		if err := db.Admin.QueryRow(ctx, `SELECT id::text FROM surya.hitl_approvals WHERE run_id = $1 AND status = 'pending'`,
+			taskID).Scan(&id); err != nil {
+			t.Errorf("no pending approval: %v", err)
+			return
+		}
+		if c, _ := call("POST", "/v1/approvals/"+id+"/decision", "peer-1", `{"approve":true}`, "hitl_reviewer"); c != 403 {
+			t.Errorf("requester approved own run: %d", c)
+		}
+		if c, o := call("POST", "/v1/approvals/"+id+"/decision", "bob", `{"approve":true,"reason":"INC-42"}`, "hitl_reviewer"); c != 200 {
+			t.Errorf("approve %d %v", c, o)
+		}
+	}, 5*time.Minute)
+	env.ExecuteWorkflow(orchestrator.WorkflowName, bridge.started[0])
+	var res suryav1.AgentRunResult
+	if err := env.GetWorkflowResult(&res); err != nil || res.State != orchestrator.StateCompleted {
+		t.Fatalf("run %+v %v", &res, err)
+	}
+	if strings.Join(upCalls, "|") != `read_metrics{"service":"checkout"}|restart_service{"service":"checkout"}` {
+		t.Fatalf("upstream calls %v", upCalls)
+	}
+	code, got := call("GET", "/tasks/"+taskID, "peer-1", "", "operator")
+	if code != 200 || got["status"].(map[string]any)["state"] != "TASK_STATE_COMPLETED" || got["artifacts"] == nil {
+		t.Fatalf("task %d %v", code, got)
+	}
+	if code, _ := call("GET", "/tasks/"+taskID, "peer-2", "", "operator"); code != 404 {
+		t.Fatalf("other peer read task: %d", code)
+	}
+	if _, n, err := audit.VerifyDB(ctx, db.Admin, tid, nil); err != nil || n < 10 {
+		t.Fatalf("ledger %d %v", n, err)
+	}
+	var trail string
+	_ = db.Admin.QueryRow(ctx, `SELECT string_agg(event_type, ',' ORDER BY seq) FROM surya.audit_records
+		WHERE event_type NOT IN ('tool.registered', 'run.state')`).Scan(&trail)
+	want := "a2a.task.created,tool.call,tool.result,hitl.requested,hitl.decision,hitl.consumed,tool.call,tool.result"
+	if trail != want {
+		t.Fatalf("audit trail\n got %s\nwant %s", trail, want)
+	}
+}
+
+func exampleAgentGW(t *testing.T) string {
+	t.Helper()
+	raw, err := os.ReadFile("../../deploy/agentgw/agentgw.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
