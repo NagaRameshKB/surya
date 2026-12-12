@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/NagaRameshKB/surya/contracts"
+	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 )
 
 // Model is one configured model endpoint.
@@ -32,6 +33,8 @@ type Model struct {
 
 // Config mirrors gatewayconfig.v1.json.
 type Config struct {
+	plane.Config // nats, killswitch, governor (M4)
+
 	Listen string `json:"listen"`
 	TLS    *struct {
 		CertFile string `json:"cert_file"`

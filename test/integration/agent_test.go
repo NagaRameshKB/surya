@@ -22,8 +22,11 @@ import (
 	"github.com/NagaRameshKB/surya/internal/agentgw"
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authn"
+	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/llmgw"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
+	"github.com/NagaRameshKB/surya/internal/orchestrator/quarantine"
+	"github.com/NagaRameshKB/surya/internal/registry/prompts"
 	"github.com/NagaRameshKB/surya/internal/registry/regtest"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/testoidc"
@@ -46,11 +49,24 @@ func (b *temporalBridge) SignalWorkflow(_ context.Context, _, _, sig string, arg
 	return nil
 }
 
+// pinnedSHA is the verified triage prompt the scripted gateway reports; the Tier-B guard
+// re-loads it from pinnedPrompts and compares.
+const pinnedSHA = "5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"
+
+type pinnedPrompts struct{}
+
+func (pinnedPrompts) Load(context.Context, string) (prompts.Prompt, error) {
+	return prompts.Prompt{SHA256: pinnedSHA}, nil
+}
+
 type scriptedLLM struct{ mu sync.Mutex }
 
 func (s *scriptedLLM) Invoke(_ context.Context, c llmgw.Call, _ func(llmgw.Chunk) error) (llmgw.Result, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if c.Agent == quarantine.Agent {
+		return llmgw.Result{Response: llmgw.Response{Content: `{"summary":"checkout cpu 93%","facts":["cpu=93%"]}`}}, nil
+	}
 	u := c.Messages[0].Content
 	out := "checkout cpu is 93%, restarted after approval"
 	switch {
@@ -60,7 +76,7 @@ func (s *scriptedLLM) Invoke(_ context.Context, c llmgw.Call, _ func(llmgw.Chunk
 	case strings.HasPrefix(u, "Draft answer:"):
 		out = `["What is the checkout cpu?"]`
 	}
-	return llmgw.Result{Response: llmgw.Response{Content: out}}, nil
+	return llmgw.Result{Response: llmgw.Response{Content: out}, PromptSHA256: pinnedSHA}, nil
 }
 
 // TestAgentSlice: A2A peer -> task -> AgentRun -> MCP gateway (registry, policy, audit) ->
@@ -100,6 +116,8 @@ func TestAgentSlice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rig := kstest.Start(t, nil)
+	getenv := withPlane(&cfg, rig, base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	is := testoidc.New(t)
 	v, err := authn.New(ctx, authn.Config{IssuerURL: is.URL, Audience: "surya-agentgw"})
 	if err != nil {
@@ -110,8 +128,7 @@ func TestAgentSlice(t *testing.T) {
 	bridge := &temporalBridge{env: env}
 	d := agentgw.Deps{
 		DB: db.App, Authn: v.Middleware, Upstream: up.Client(), LLM: &scriptedLLM{},
-		Getenv: func(string) string { return base64.StdEncoding.EncodeToString(make([]byte, 32)) },
-		Runs:   &orchestrator.Runs{C: bridge},
+		Getenv: getenv, Runs: &orchestrator.Runs{C: bridge}, Plane: rig.Plane, Prompts: pinnedPrompts{},
 	}
 	wf := orchestrator.Workflows{HITLTimeout: time.Hour}
 	d.Worker = func(a *orchestrator.Activities) { orchestrator.Register(env, wf, a) }
@@ -161,7 +178,8 @@ func TestAgentSlice(t *testing.T) {
 	}, 5*time.Minute)
 	env.ExecuteWorkflow(orchestrator.WorkflowName, bridge.started[0])
 	var res suryav1.AgentRunResult
-	if err := env.GetWorkflowResult(&res); err != nil || res.State != orchestrator.StateCompleted {
+	if err := env.GetWorkflowResult(&res); err != nil || res.State != orchestrator.StateCompleted ||
+		res.SentinelScore < 0.5 || res.SentinelScore >= 0.8 {
 		t.Fatalf("run %+v %v", &res, err)
 	}
 	if strings.Join(upCalls, "|") != `read_metrics{"service":"checkout"}|restart_service{"service":"checkout"}` {
@@ -180,7 +198,10 @@ func TestAgentSlice(t *testing.T) {
 	var trail string
 	_ = db.Admin.QueryRow(ctx, `SELECT string_agg(event_type, ',' ORDER BY seq) FROM surya.audit_records
 		WHERE event_type NOT IN ('tool.registered', 'run.state')`).Scan(&trail)
-	want := "a2a.task.created,tool.call,tool.result,hitl.requested,hitl.decision,hitl.consumed,tool.call,tool.result"
+	// The write after untrusted tool output is an escalation: the sentinel flags the run (forced
+	// HITL for every later call), and the score never drops, so later guards flag again.
+	want := "a2a.task.created,tool.call,tool.result,sentinel.flag,hitl.requested,hitl.decision," +
+		"hitl.consumed,tool.call,tool.result,sentinel.flag,sentinel.flag"
 	if trail != want {
 		t.Fatalf("audit trail\n got %s\nwant %s", trail, want)
 	}
@@ -193,4 +214,17 @@ func exampleAgentGW(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return string(raw)
+}
+
+// withPlane points cfg's kill switch at the rig and returns a getenv that serves the rig's
+// halt-signing seed and fallback for every other secret.
+func withPlane(cfg *agentgw.Config, rig *kstest.Rig, fallback string) func(string) string {
+	cfg.Killswitch.PublicKeys, cfg.Killswitch.SigningKeyID = rig.Cfg.Killswitch.PublicKeys, kstest.KeyID
+	cfg.Killswitch.Replicas = 1
+	return func(k string) string {
+		if k == cfg.Killswitch.SigningKeyEnv {
+			return rig.Seed
+		}
+		return fallback
+	}
 }

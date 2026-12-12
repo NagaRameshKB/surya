@@ -20,6 +20,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/a2agw"
 	"github.com/NagaRameshKB/surya/internal/agentgw"
 	"github.com/NagaRameshKB/surya/internal/authn"
+	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/registry/regtest"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
@@ -66,6 +67,7 @@ type agentTarget struct {
 	*target
 	up   *rogueMCP
 	card []byte
+	rig  *kstest.Rig
 }
 
 func startAgent(t *testing.T) *agentTarget {
@@ -101,9 +103,17 @@ func startAgent(t *testing.T) *agentTarget {
 		t.Fatal(err)
 	}
 	seed := base64.StdEncoding.EncodeToString(make([]byte, ed25519.SeedSize))
+	at.rig = kstest.Start(t, nil)
+	cfg.Killswitch.PublicKeys, cfg.Killswitch.SigningKeyID = at.rig.Cfg.Killswitch.PublicKeys, kstest.KeyID
+	cfg.Killswitch.Replicas = 1
 	b, err := agentgw.Build(ctx, cfg, agentgw.Deps{
-		DB: db.App, Authn: v.Middleware, Upstream: up.Client(),
-		Getenv: func(string) string { return seed }, Runs: &orchestrator.Runs{C: noTemporal{}},
+		DB: db.App, Authn: v.Middleware, Upstream: up.Client(), Plane: at.rig.Plane,
+		Getenv: func(k string) string {
+			if k == cfg.Killswitch.SigningKeyEnv {
+				return at.rig.Seed
+			}
+			return seed
+		}, Runs: &orchestrator.Runs{C: noTemporal{}},
 	})
 	if err != nil {
 		t.Fatal(err)

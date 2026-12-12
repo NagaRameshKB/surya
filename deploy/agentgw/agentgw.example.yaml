@@ -12,6 +12,18 @@ tool_keys:
   "release:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 mcp_servers:
   - {name: demo-ops, credential: none}
+# Kill switch controller and supervisory governor (M4). This process holds the halt-signing
+# key (seed in SURYA_HALT_KEY); data-plane processes only hold the public keys.
+nats: {url: "tls://nats.surya.svc:4222", creds_file: /etc/surya/nats/agentgw.creds}
+killswitch:
+  public_keys:
+    "halt:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  signing_key_id: "halt:2026-12"
+  signing_key_env: SURYA_HALT_KEY
+  bootstrap: false
+  replicas: 3
+governor: {storm_runs: 30, loop_repeats: 3, run_calls: 20, max_depth: 3}
+sentinel: {flag_at: 0.5, quarantine_at: 0.8, judge: false}
 call_timeout_seconds: 30
 hitl_ttl_seconds: 86400
 temporal:

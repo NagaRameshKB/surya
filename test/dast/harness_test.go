@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/authn"
+	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
 	"github.com/NagaRameshKB/surya/internal/testoidc"
 	"github.com/NagaRameshKB/surya/internal/testpg"
@@ -80,7 +81,11 @@ func start(t *testing.T) *target {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, err := gwconfig.Build(ctx, cfg, gwconfig.Deps{DB: db.App, Authn: v.Middleware, Getenv: func(string) string { return key }})
+	rig := kstest.Start(t, nil)
+	h, err := gwconfig.Build(ctx, cfg, gwconfig.Deps{
+		DB: db.App, Authn: v.Middleware, Getenv: func(string) string { return key },
+		Halt: rig.Plane.State, Gov: rig.Plane.Bus,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

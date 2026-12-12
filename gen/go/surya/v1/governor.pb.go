@@ -144,6 +144,7 @@ type TelemetryEvent struct {
 	Chain         []string               `protobuf:"bytes,9,rep,name=chain,proto3" json:"chain,omitempty"` // delegation chain of agent identities, outermost first
 	AtUnixMs      int64                  `protobuf:"varint,10,opt,name=at_unix_ms,json=atUnixMs,proto3" json:"at_unix_ms,omitempty"`
 	Source        string                 `protobuf:"bytes,11,opt,name=source,proto3" json:"source,omitempty"` // publishing process id
+	EnvKind       string                 `protobuf:"bytes,12,opt,name=env_kind,json=envKind,proto3" json:"env_kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -255,6 +256,13 @@ func (x *TelemetryEvent) GetSource() string {
 	return ""
 }
 
+func (x *TelemetryEvent) GetEnvKind() string {
+	if x != nil {
+		return x.EnvKind
+	}
+	return ""
+}
+
 // GovernorVerdict is audited when it is not ALLOW.
 type GovernorVerdict struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -328,7 +336,7 @@ var File_surya_v1_governor_proto protoreflect.FileDescriptor
 
 const file_surya_v1_governor_proto_rawDesc = "" +
 	"\n" +
-	"\x17surya/v1/governor.proto\x12\bsurya.v1\"\xd5\x02\n" +
+	"\x17surya/v1/governor.proto\x12\bsurya.v1\"\xf0\x02\n" +
 	"\x0eTelemetryEvent\x12+\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x17.surya.v1.TelemetryKindR\x04kind\x12\x1b\n" +
 	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12%\n" +
@@ -343,7 +351,8 @@ const file_surya_v1_governor_proto_rawDesc = "" +
 	"\n" +
 	"at_unix_ms\x18\n" +
 	" \x01(\x03R\batUnixMs\x12\x16\n" +
-	"\x06source\x18\v \x01(\tR\x06source\"\x89\x01\n" +
+	"\x06source\x18\v \x01(\tR\x06source\x12\x19\n" +
+	"\benv_kind\x18\f \x01(\tR\aenvKind\"\x89\x01\n" +
 	"\x0fGovernorVerdict\x120\n" +
 	"\x06action\x18\x01 \x01(\x0e2\x18.surya.v1.GovernorActionR\x06action\x12\x1a\n" +
 	"\bdetector\x18\x02 \x01(\tR\bdetector\x12\x10\n" +

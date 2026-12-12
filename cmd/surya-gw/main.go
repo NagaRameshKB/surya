@@ -18,6 +18,7 @@ import (
 
 	"github.com/NagaRameshKB/surya/internal/authn"
 	"github.com/NagaRameshKB/surya/internal/httpx"
+	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
 )
 
@@ -57,7 +58,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if err != nil {
 		return err
 	}
-	h, err := gwconfig.Build(ctx, cfg, gwconfig.Deps{DB: pool, Authn: v.Middleware, Getenv: getenv, Log: log})
+	p, err := plane.Start(cfg.Config, log)
+	if err != nil {
+		return err
+	}
+	defer p.Close()
+	h, err := gwconfig.Build(ctx, cfg, gwconfig.Deps{
+		DB: pool, Authn: v.Middleware, Getenv: getenv, Log: log, Halt: p.State, Gov: p.Bus,
+	})
 	if err != nil {
 		return err
 	}

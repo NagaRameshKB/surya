@@ -14,12 +14,15 @@ import (
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/httpx"
+	"github.com/NagaRameshKB/surya/internal/killswitch"
+	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 	"github.com/NagaRameshKB/surya/internal/mcpgw"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/orchestrator/hitl"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/secrets"
+	"github.com/NagaRameshKB/surya/internal/sentinel"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -33,6 +36,8 @@ type Deps struct {
 	Runs     *orchestrator.Runs             // nil when temporal is not configured
 	LLM      orchestrator.LLM               // worker's embedded LLM gateway (nil without temporal)
 	Worker   func(*orchestrator.Activities) // registers activities on the worker, if any
+	Plane    *plane.Plane                   // kill switch + governor runtime (M4, required)
+	Prompts  orchestrator.PromptLoader      // verified prompts for the Tier-B pin check (with temporal)
 }
 
 // Built is the assembled service.
@@ -41,12 +46,13 @@ type Built struct {
 	MCP     *mcpgw.Gateway
 	HITL    *hitl.Store
 	A2A     *a2agw.Server
+	Halts   *killswitch.Controller
 }
 
 // Build wires the services. A2A needs temporal (enforced by the schema and here).
 func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
-	if d.DB == nil || d.Authn == nil || d.Getenv == nil {
-		return nil, errors.New("agentgw: DB, Authn and Getenv are required")
+	if d.DB == nil || d.Authn == nil || d.Getenv == nil || d.Plane == nil {
+		return nil, errors.New("agentgw: DB, Authn, Getenv and the supervision plane are required")
 	}
 	if d.Log == nil {
 		d.Log = slog.Default()
@@ -69,19 +75,37 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	if up == nil {
 		up = &http.Client{Timeout: 60 * time.Second}
 	}
+	reg := &tools.Registry{DB: d.DB, Keys: keys}
+	broker := secrets.NewBroker(d.DB)
 	b.MCP = &mcpgw.Gateway{
-		Registry: &tools.Registry{DB: d.DB, Keys: keys}, Authz: az, Approvals: b.HITL,
-		Leases: secrets.NewBroker(d.DB), Audit: rec, Upstream: mcpgw.NewUpstream(up), Backends: backends,
+		Registry: reg, Authz: az, Approvals: b.HITL,
+		Leases: broker, Audit: rec, Upstream: mcpgw.NewUpstream(up), Backends: backends,
 		CallTimeout: time.Duration(cfg.CallTimeoutSeconds) * time.Second, Log: d.Log,
+		Halt: d.Plane.State, Governor: d.Plane.Bus,
+	}
+	if b.Halts, err = startHalts(ctx, cfg, d, az, rec, broker); err != nil {
+		return nil, err
 	}
 	mux := http.NewServeMux()
+	b.Halts.Routes(mux, d.Authn, d.Plane.State)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.Handle("POST /mcp/{server}", d.Authn(b.MCP))
 	b.HITL.Routes(mux, d.Authn)
 	if d.Runs != nil {
 		b.HITL.OnDecision = d.Runs.Signal
 		if d.Worker != nil {
-			d.Worker(&orchestrator.Activities{LLM: d.LLM, Tools: mcpgw.LocalClient{GW: b.MCP}, Audit: rec, DB: d.DB})
+			if d.Prompts == nil {
+				return nil, errors.New("agentgw: the worker needs the prompt registry for the Tier-B pin check")
+			}
+			a := &orchestrator.Activities{
+				LLM: d.LLM, Tools: mcpgw.LocalClient{GW: b.MCP}, Audit: rec, DB: d.DB,
+				Prompts: d.Prompts, Risk: reg, Halts: b.Halts,
+			}
+			if s := cfg.Sentinel; s != nil {
+				a.Sentinel = sentinel.Sentinel{FlagAt: s.FlagAt, QuarantineAt: s.QuarantineAt}
+				a.Judge = s.Judge
+			}
+			d.Worker(a)
 		}
 	}
 	if cfg.A2A != nil {
@@ -117,5 +141,6 @@ func buildA2A(cfg Config, d Deps, az *authz.Authorizer, rec audit.Recorder) (*a2
 	return &a2agw.Server{
 		DB: d.DB, Authz: az, Audit: rec, Runs: d.Runs, Agent: a.Agent,
 		AllowedTools: a.AllowedTools, Card: card, Log: d.Log,
+		Halt: d.Plane.State, Governor: d.Plane.Bus,
 	}, nil
 }

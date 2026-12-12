@@ -29,7 +29,7 @@ func Event(ctx context.Context, kind suryav1.TelemetryKind) (*suryav1.TelemetryE
 		return nil, err
 	}
 	return &suryav1.TelemetryEvent{
-		Kind: kind, TenantId: p.TenantID, EnvironmentId: p.EnvironmentID, RunId: tenancy.RunFrom(ctx),
+		Kind: kind, TenantId: p.TenantID, EnvironmentId: p.EnvironmentID, EnvKind: p.EnvKind, RunId: tenancy.RunFrom(ctx),
 	}, nil
 }
 

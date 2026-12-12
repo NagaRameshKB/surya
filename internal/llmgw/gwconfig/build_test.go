@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
+	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 	"github.com/NagaRameshKB/surya/internal/testpg"
 )
@@ -69,7 +71,10 @@ func TestBuildServesGovernedRequests(t *testing.T) {
 			})))
 		})
 	}
-	h, err := Build(context.Background(), testConfig(srv.URL), Deps{DB: db.App, Authn: authn, Getenv: env(nil), HTTP: srv.Client()})
+	rig := kstest.Start(t, nil)
+	h, err := Build(context.Background(), testConfig(srv.URL), Deps{
+		DB: db.App, Authn: authn, Getenv: env(nil), HTTP: srv.Client(), Halt: rig.Plane.State, Gov: rig.Plane.Bus,
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,10 +107,15 @@ func TestBuildServesGovernedRequests(t *testing.T) {
 }
 
 func TestBuildFailsClosedOnMissingSecrets(t *testing.T) {
-	ok := Deps{DB: noDB{}, Authn: func(h http.Handler) http.Handler { return h }, Getenv: env(nil)}
+	ok := Deps{DB: noDB{}, Authn: func(h http.Handler) http.Handler { return h }, Getenv: env(nil), Halt: openHalt{}, Gov: openGov{}}
 	cfg := testConfig("http://127.0.0.1:1")
 	if _, err := Build(context.Background(), cfg, Deps{}); err == nil {
 		t.Error("missing deps accepted")
+	}
+	noKill := ok
+	noKill.Halt = nil
+	if _, err := Build(context.Background(), cfg, noKill); err == nil {
+		t.Error("gateway built without a kill switch")
 	}
 	for name, get := range map[string]func(string) string{
 		"kek":     env(map[string]string{"KEK": ""}),
@@ -132,3 +142,14 @@ func TestBuildFailsClosedOnMissingSecrets(t *testing.T) {
 }
 
 type noDB struct{ tenancy.Beginner }
+
+type openHalt struct{}
+
+func (openHalt) Halted(context.Context) error { return nil }
+
+type openGov struct{}
+
+func (openGov) Check(context.Context, suryav1.TelemetryKind, string, string, string, []string) error {
+	return nil
+}
+func (openGov) Spent(context.Context, int64) {}

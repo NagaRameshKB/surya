@@ -9,10 +9,18 @@ import (
 	"path/filepath"
 
 	"github.com/NagaRameshKB/surya/contracts"
+	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 )
 
 // Config is the decoded agentgwconfig.v1 document.
 type Config struct {
+	plane.Config // nats, killswitch (with the controller's signing key), governor (M4)
+
+	Sentinel *struct {
+		FlagAt       float64 `json:"flag_at"`
+		QuarantineAt float64 `json:"quarantine_at"`
+		Judge        bool    `json:"judge"`
+	} `json:"sentinel"`
 	Listen string `json:"listen"`
 	TLS    *struct {
 		CertFile string `json:"cert_file"`
@@ -85,7 +93,7 @@ func Parse(raw []byte) (Config, error) {
 			return Config{}, fmt.Errorf("agentgw: duplicate mcp server %q", s.Name)
 		}
 		if s.Credential != "none" {
-			return Config{}, fmt.Errorf("agentgw: server %q: credential backends are bound per environment by envmgr (M4); only \"none\" is accepted in M3", s.Name)
+			return Config{}, fmt.Errorf("agentgw: server %q: credential backends are bound per environment by envmgr (M5); only \"none\" is accepted until then", s.Name)
 		}
 		seen[s.Name] = true
 	}

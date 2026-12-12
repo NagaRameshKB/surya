@@ -26,6 +26,7 @@ message TelemetryEvent {
   repeated string chain = 9; // delegation chain of agent identities, outermost first
   int64 at_unix_ms = 10;
   string source = 11; // publishing process id
+  string env_kind = 12;
 }
 
 // GovernorAction is what the governor decided.
