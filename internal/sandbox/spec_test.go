@@ -12,9 +12,11 @@ import (
 const img = "registry.example/tools/demo-ops@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 func req() Request {
-	return Request{TaskID: "run-1-step-2", TenantID: "t", EnvironmentID: "e", Tool: "demo-ops/read_metrics",
+	return Request{
+		TaskID: "run-1-step-2", TenantID: "t", EnvironmentID: "e", Tool: "demo-ops/read_metrics",
 		Image: img, EgressAllow: []string{"mcp.demo-ops.internal:443"}, LeaseTTL: 90 * time.Second,
-		Now: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)}
+		Now: time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC),
+	}
 }
 
 func get(m map[string]any, path ...string) any {
@@ -40,10 +42,10 @@ func TestPodIsLockedDown(t *testing.T) {
 		"spec.runtimeClassName": "gvisor", "spec.automountServiceAccountToken": false,
 		"spec.activeDeadlineSeconds": int64(90), "spec.hostNetwork": false, "spec.hostPID": false,
 		"spec.securityContext.runAsNonRoot": true, "spec.securityContext.seccompProfile.type": "RuntimeDefault",
-		"spec.containers.securityContext.readOnlyRootFilesystem": true,
+		"spec.containers.securityContext.readOnlyRootFilesystem":   true,
 		"spec.containers.securityContext.allowPrivilegeEscalation": false,
 		"spec.containers.securityContext.privileged":               false,
-		"spec.restartPolicy":                                       "Never",
+		"spec.restartPolicy": "Never",
 	}
 	for path, want := range checks {
 		if got := get(p, strings.Split(path, ".")...); got != want {

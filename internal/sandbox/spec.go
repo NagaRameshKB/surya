@@ -94,7 +94,8 @@ func Build(r Request) (Spec, error) {
 	name := "sbx-" + r.TaskID
 	labels := map[string]any{LabelTask: r.TaskID, LabelTenant: r.TenantID, LabelEnv: r.EnvironmentID}
 	meta := map[string]any{"name": name, "labels": labels, "annotations": map[string]any{
-		AnnotDeadline: deadline.Format(time.RFC3339), AnnotTool: r.Tool}}
+		AnnotDeadline: deadline.Format(time.RFC3339), AnnotTool: r.Tool,
+	}}
 	pod := map[string]any{
 		"apiVersion": "v1", "kind": "Pod", "metadata": meta,
 		"spec": map[string]any{
@@ -133,7 +134,8 @@ func Build(r Request) (Spec, error) {
 func networkPolicy(name string, labels map[string]any, egress []hostPort) map[string]any {
 	rules := []any{map[string]any{
 		"toEndpoints": []any{map[string]any{"matchLabels": map[string]any{
-			"k8s:io.kubernetes.pod.namespace": "kube-system", "k8s-app": "kube-dns"}}},
+			"k8s:io.kubernetes.pod.namespace": "kube-system", "k8s-app": "kube-dns",
+		}}},
 		"toPorts": []any{map[string]any{
 			"ports": []any{map[string]any{"port": "53", "protocol": "ANY"}},
 			"rules": map[string]any{"dns": dnsRules(egress)},
@@ -152,7 +154,7 @@ func networkPolicy(name string, labels map[string]any, egress []hostPort) map[st
 			"endpointSelector":  map[string]any{"matchLabels": map[string]any{LabelTask: labels[LabelTask]}},
 			"enableDefaultDeny": map[string]any{"egress": true, "ingress": true},
 			"ingress":           []any{map[string]any{}},
-			"egress":           rules,
+			"egress":            rules,
 		},
 	}
 }

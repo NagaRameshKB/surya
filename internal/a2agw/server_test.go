@@ -41,7 +41,6 @@ type a2aFx struct {
 	db   *testpg.DB
 	srv  *Server
 	runs *fakeRuns
-	mux  map[string]*http.ServeMux
 	tid  string
 	envs map[string]string
 	pub  ed25519.PublicKey

@@ -29,7 +29,9 @@ func (r Runs) Start(ctx context.Context, in *suryav1.AgentRunInput) error {
 }
 
 // Cancel requests cancellation of a run.
-func (r Runs) Cancel(ctx context.Context, runID string) error { return r.C.CancelWorkflow(ctx, runID, "") }
+func (r Runs) Cancel(ctx context.Context, runID string) error {
+	return r.C.CancelWorkflow(ctx, runID, "")
+}
 
 // Signal forwards a committed HITL decision to the waiting run (hitl.Store.OnDecision).
 func (r Runs) Signal(ctx context.Context, a hitl.Approval) {

@@ -12,7 +12,7 @@ Full design: `docs/milestones/M<N>-design.md`. Stack + licenses: `docs/architect
 
 ## Directory map
 ```
-cmd/                 thin mains; cmd/surya = operator CLI, cmd/surya-gw = LLM gateway
+cmd/                 thin mains; surya = operator CLI, surya-gw = LLM gateway, surya-agentgw = MCP/A2A/HITL
 contracts/           Go: embedded JSON Schemas + domain-pack loader (LoadPack)
 internal/<module>/   one module per boundary below; files < 300 lines, single responsibility
 contracts/proto/     canonical Protobuf (buf) — source of truth for APIs and events
@@ -27,6 +27,8 @@ deploy/              compose/ (single node), helm/ (k8s), airgap/ (offline bundl
 web/                 React + Vite console (M6)
 test/                integration/ (tag integration), rls/ (tag rls), dast/, bench/
 internal/testpg      throw-away migrated Postgres per test; internal/testoidc: in-process IdP
+internal/httpx       shared HTTP hardening; internal/agentgw assembles surya-agentgw from config
+internal/registry/regtest  signed pack-manifest fixtures (tests only)
 supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
 scripts/             verification scripts; tools.lock pins every tool by version + SHA-256
 docs/                architecture/, milestones/, compliance/
@@ -73,6 +75,8 @@ no cycles; domain packs are data and are never imported by Go code.
 - APIs/events: `contracts/proto/surya/v1/*.proto` (M1)
 - Agent / DomainPack / ToolManifest / GatewayConfig YAML: `contracts/jsonschema/*.v1.json`
 - LLM gateway: `docs/milestones/M2-design.md`; example config `deploy/gateway/gateway.example.yaml`
+- Agent gateway (MCP/A2A/HITL/orchestrator): `docs/milestones/M3-design.md`; example
+  `deploy/agentgw/agentgw.example.yaml`; signing scheme in `internal/registry/signing`
 - DB: `migrations/*.sql` · RLS scope GUCs: `surya.tenant_id`, `surya.environment_id`, set only by
   `tenancy.WithTx` (transaction-local) · Audit hash preimage: `docs/milestones/M1-design.md`
 - Policies: `policy/rego/surya/{authz,supplychain/license}` · License data:
