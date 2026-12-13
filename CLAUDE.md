@@ -23,7 +23,7 @@ migrations/          ordered SQL, embedded; applied by internal/dbmigrate as adm
 policy/rego/         OPA policies (+ *_test.rego, 100% coverage required)
 policy/data/         OPA data (license allowlist, …)
 domain-packs/        pluggable data-only bundles; core-ops-demo is the reference pack
-deploy/              compose/ (single node), helm/surya (k8s), airgap/ (bundle.sh, verify.sh, images.txt)
+deploy/              compose/ (single node), helm/surya (k8s), airgap/ (bundle.sh, verify.sh, third-party-images.sh)
 web/                 React + TS console, esbuild; src/, test/ (node:test); dist/ is committed + go:embed
 test/                integration/, rls/, dast/, bench/, web/ (browser e2e), chaos/, redteam/ (build tags)
 internal/console     console API (runs, SSE, metrics, registry reads, studio validate) + static UI/CSP
@@ -41,7 +41,8 @@ internal/sandbox     reaper + kube.go (cluster deletion of sandbox pods / networ
 deploy/github/       example keyless release workflow (Actions pinned by SHA)
 supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
 scripts/             verification scripts; tools.lock pins every tool by version + SHA-256
-docs/                architecture/, milestones/, compliance/, runbooks/ (install, airgap, keys, DR, …)
+docs/                architecture/, milestones/, design/ (post-M6), compliance/, runbooks/ (install, airgap, patching, …)
+.github/workflows/   ci (verify-all), security-scan (daily), dependabot-automerge, release (signed)
 .claude/             settings.json + hooks (secret blocking, formatting, schema checks)
 ```
 
@@ -122,7 +123,9 @@ make test-chaos    # NATS/PostgreSQL/Temporal/IdP outages fail closed (tag chaos
 make test-redteam  # red-team corpus through real AgentRun workflows (tag redteam)
 make check-deploy  # helm lint/template + kubeconform, compose config, shipped configs load
 make airgap-bundle OUT=<dir>  # offline bundle; deploy/airgap/verify.sh <dir> checks it
-make verify-all    # everything above; CI runs exactly this
+make sec-images    # build first-party images + trivy all images (Docker; CI and release only)
+make check-updates # Go toolchain / tools.lock behind upstream (daily scan)
+make verify-all    # everything above except sec-images/check-updates; CI runs it + sec-images
 ```
 A `PENDING(Mx)` line is not a pass; it marks a suite that does not exist yet.
 DB tests need PostgreSQL server binaries; `scripts/pg-test.sh` starts a throw-away cluster

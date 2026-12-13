@@ -1,7 +1,0 @@
-# Third-party images for an offline site, pinned by digest (the compose file uses the same
-# digests; scripts/test-tooling.sh checks they agree). First-party images are added by
-# bundle.sh from SURYA_IMAGES. Format: <reference>@sha256:<digest>
-docker.io/pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
-docker.io/library/nats:2.12.4-alpine@sha256:31c6ed3b2da61645aaa3ad9217b5a52b34b6ebd555ecb71259cd7723c59ae1ea
-docker.io/temporalio/auto-setup:1.29.1@sha256:5b3502a3b685f9eff1b925af90c57c9e3dbeccbef367cc28a2a9712c63379312
-docker.io/ollama/ollama:0.13.5@sha256:2c9595c555fd70a28363489ac03bd5bf9e7c5bdf2890373c3a830ffd7252ce6d

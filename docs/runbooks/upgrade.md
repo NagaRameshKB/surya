@@ -6,6 +6,8 @@ migration: rolling back the schema means restoring a backup ([backup-restore.md]
 ## Before
 
 1. Read the release notes and the new `migrations/` files (`git diff <old>..<new> -- migrations`).
+   Verify the image signatures as in [patching.md](patching.md) (releases come from
+   `.github/workflows/release.yml`, with the chart's digests already set).
 2. Take a backup and confirm it restores ([backup-restore.md](backup-restore.md)).
 3. Record the audit head per tenant: `surya audit verify --tenant <uuid>` prints the head
    `<seq>:<hash>`; keep it as the anchor for after.
