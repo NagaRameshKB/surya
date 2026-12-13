@@ -2,9 +2,11 @@ package orchestrator
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/audit"
@@ -103,5 +105,29 @@ func TestRunReadModelIsScopedAndFinal(t *testing.T) {
 	_ = db.Admin.QueryRow(bg, `SELECT count(*) FROM surya.agent_runs WHERE id = 'wf-1'`).Scan(&n)
 	if n != 2 {
 		t.Fatalf("same run id in two environments must be two rows, got %d", n)
+	}
+}
+
+type failingTracer struct{}
+
+func (failingTracer) Record(context.Context, telemetry.Decision) (*suryav1.TraceEvent, error) {
+	return nil, errors.New("trace store down")
+}
+
+// A decision that cannot be stored stops the run before any tool is called: the trace is part
+// of the run's audit trail (design §3), unlike the OTLP export, which may drop.
+func TestTraceStorageFailureStopsTheRun(t *testing.T) {
+	h := newHarness(t, readPlan)
+	h.acts.Traces = failingTracer{}
+	h.env.ExecuteWorkflow(Workflows{HITLTimeout: time.Hour}.AgentRun, input())
+	if !h.env.IsWorkflowCompleted() {
+		t.Fatal("workflow did not finish")
+	}
+	var res suryav1.AgentRunResult
+	if err := h.env.GetWorkflowResult(&res); err == nil && res.GetState() == StateCompleted {
+		t.Fatalf("run completed without its traces: %+v", &res)
+	}
+	if len(h.tools.calls) != 0 {
+		t.Fatalf("tool called without a stored trace: %v", h.tools.calls)
 	}
 }

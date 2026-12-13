@@ -25,7 +25,7 @@ muts = [
  ("W6 token persisted to localStorage", "web/src/auth.ts",
   "  token = t;\n", "  token = t;\n  localStorage.setItem(\"surya.token\", t);\n", TOOLING),
  ("H1 HITL preview not redacted", "internal/orchestrator/hitl/preview.go",
-  "json.Marshal(telemetry.RedactMap(m))", "json.Marshal(m)",
+  "json.Marshal(telemetry.RedactMap(m))", "json.Marshal(m); _ = telemetry.RedactMap",
   PG + " go test -count=1 ./internal/orchestrator/hitl/ -run Preview"),
  ("T1 trace summary not redacted", "internal/telemetry/trace.go",
   "clip(Redact(d.Summary), MaxSummaryRunes)", "clip(d.Summary, MaxSummaryRunes)",
@@ -44,9 +44,13 @@ muts = [
   PG + " go test -count=1 ./internal/secrets/ -run EnvironmentBackendBinding"),
  ("S1 sentinel never flags (red-team end to end)", "internal/sentinel/sentinel.go",
   "\treturn f, q\n}", "\treturn 1.01, 1.01\n}", "make test-redteam"),
- ("S2 tool call sent without its audit record (chaos)", "internal/mcpgw/call.go",
+ # S2: run against `make test-chaos` first, this survived: with PostgreSQL cut the credential
+ # lease (also in PostgreSQL) fails right after, so no call leaves anyway. The unit suite
+ # isolates the audit-before-call rule (invariant 7) and is the target here.
+ ("S2b audit failure ignored (unit, invariant 7)", "internal/mcpgw/call.go",
   "\t}}); err != nil {\n\t\treturn nil, rpcErr(codeUnavailable, \"audit unavailable\", nil)",
-  "\t}}); err != nil && false {\n\t\treturn nil, rpcErr(codeUnavailable, \"audit unavailable\", nil)", "make test-chaos"),
+  "\t}}); err != nil && false {\n\t\treturn nil, rpcErr(codeUnavailable, \"audit unavailable\", nil)",
+  PG + " go test -count=1 ./internal/mcpgw/"),
  ("D1 air-gap verify accepts unlisted files", "deploy/airgap/verify.sh",
   "[[ -z \"$extra\" ]] || { echo", "[[ -n \"$extra\" || -z \"$extra\" ]] || { echo", TOOLING),
  ("D2 air-gap verify accepts incomplete bundles", "deploy/airgap/verify.sh",

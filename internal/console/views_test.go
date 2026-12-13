@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -102,6 +103,10 @@ func TestRegistryViews(t *testing.T) {
 	tools, _ := out["tools"].([]any)
 	if c != 200 || len(tools) != 1 || tools[0].(map[string]any)["requires_hitl"] != true {
 		t.Fatalf("tools %d %v", c, out)
+	}
+	// The console names the logical server, never the upstream URL (an internal endpoint).
+	if tl := tools[0].(map[string]any); tl["server"] != "demo-ops" || strings.Contains(fmt.Sprint(out), "ops.example") {
+		t.Fatalf("tool view exposes the upstream: %v", tl)
 	}
 	if c, out := do(t, dev, e.svc, "GET", "/v1/registry/agents", ""); c != 200 || len(out["agents"].([]any)) != 1 {
 		t.Fatalf("agents %d %v", c, out)
