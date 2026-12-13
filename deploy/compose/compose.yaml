@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
 
   nats:
-    image: nats:2.12.4-alpine@sha256:31c6ed3b2da61645aaa3ad9217b5a52b34b6ebd555ecb71259cd7723c59ae1ea
+    image: nats:2.15.3-alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
     # TLS only (nats-server negotiates X25519MLKEM768 first); clients use tls://nats:4222.
     command: ["-js", "-sd", "/data", "--http_port", "8222", "--tls", "--tlscert", "/etc/surya/pki/nats/tls.crt", "--tlskey", "/etc/surya/pki/nats/tls.key"]
     volumes:
