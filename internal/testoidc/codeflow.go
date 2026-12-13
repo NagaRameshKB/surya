@@ -21,6 +21,7 @@ type codeFlow struct {
 	claims   map[string]any
 	codes    map[string]pending
 	n        int
+	redirect string // the one registered redirect URI (AllowRedirect); exact match only
 }
 
 type pending struct{ challenge, redirect string }
@@ -29,6 +30,14 @@ type pending struct{ challenge, redirect string }
 // for an access token with audience aud. SetLogin changes who signs in next.
 func (is *Issuer) EnableCodeFlow(t testing.TB, clientID, aud string, claims map[string]any) {
 	is.flow = &codeFlow{t: t, clientID: clientID, aud: aud, claims: claims, codes: map[string]pending{}}
+}
+
+// AllowRedirect registers the client's redirect URI. Like a real IdP, /authorize accepts only
+// an exact match, so it can never be used as an open redirect.
+func (is *Issuer) AllowRedirect(uri string) {
+	is.flow.mu.Lock()
+	defer is.flow.mu.Unlock()
+	is.flow.redirect = uri
 }
 
 // SetLogin changes the claims of the next sign-in.
@@ -46,11 +55,17 @@ func (is *Issuer) authorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.mu.Lock()
+	registered := f.redirect
+	if registered == "" || q.Get("redirect_uri") != registered {
+		f.mu.Unlock()
+		http.Error(w, "invalid_request: unregistered redirect_uri", http.StatusBadRequest)
+		return
+	}
 	f.n++
 	code := "code-" + strconv.Itoa(f.n)
-	f.codes[code] = pending{challenge: q.Get("code_challenge"), redirect: q.Get("redirect_uri")}
+	f.codes[code] = pending{challenge: q.Get("code_challenge"), redirect: registered}
 	f.mu.Unlock()
-	back, err := url.Parse(q.Get("redirect_uri"))
+	back, err := url.Parse(registered)
 	if err != nil {
 		http.Error(w, "invalid_request", http.StatusBadRequest)
 		return

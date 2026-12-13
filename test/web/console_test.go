@@ -87,6 +87,7 @@ func TestConsoleInBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	is.AllowRedirect("http://" + ln.Addr().String() + "/console/callback")
 	srv := &http.Server{Handler: b.Handler, ReadHeaderTimeout: 5 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
