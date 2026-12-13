@@ -82,7 +82,7 @@ services:
 
   # Local models (MIT). Weights are loaded offline into the volume (docs/runbooks/airgap.md).
   ollama:
-    image: ollama/ollama:0.13.5@sha256:2c9595c555fd70a28363489ac03bd5bf9e7c5bdf2890373c3a830ffd7252ce6d
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     volumes: [models:/root/.ollama]
     networks:
       data: {aliases: [ollama.models.svc]}
