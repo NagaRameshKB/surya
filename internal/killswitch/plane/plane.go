@@ -22,7 +22,10 @@ import (
 type Config struct {
 	// PostQuantumTLS is the process-wide TLS policy (tlspolicy.Parse): "preferred" or "required".
 	PostQuantumTLS string `json:"post_quantum_tls"`
-	NATS           struct {
+	// DatabasePostQuantumTLS overrides PostQuantumTLS for the PostgreSQL link only; it may
+	// tighten it ("required") but never loosen it (tlspolicy.ForLink). Empty inherits.
+	DatabasePostQuantumTLS string `json:"database_post_quantum_tls"`
+	NATS                   struct {
 		URL       string `json:"url"`
 		CredsFile string `json:"creds_file"`
 		CAFile    string `json:"ca_file"`

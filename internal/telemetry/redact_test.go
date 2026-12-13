@@ -1,6 +1,7 @@
 package telemetry
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -81,5 +82,45 @@ func TestRedactMapRecursive(t *testing.T) {
 	}
 	if in["user"] != "a@b.io" {
 		t.Fatal("input mutated")
+	}
+}
+
+// Run and tenant ids are UUIDs; digit groups inside them must never be taken for PII. This
+// run id lost "4790-8314-512" to the phone rule and broke the audit lookup in TestHaltRun.
+func TestRedactKeepsIdentifiers(t *testing.T) {
+	keep := []string{
+		"39e808d6-edb5-4790-8314-512e0a35c5b0",
+		"run 2e33786a-76f5-4123-9876-543210fedcba halted",
+		"sha256 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+		"digest e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 ok",
+	}
+	for _, s := range keep {
+		if got := Redact(s); got != s {
+			t.Errorf("identifier changed: %q -> %q", s, got)
+		}
+	}
+	// PII next to an id is still redacted, and the id survives.
+	in := "run 39e808d6-edb5-4790-8314-512e0a35c5b0 for +91 98765 43210 at 10.1.2.3"
+	got := Redact(in)
+	for _, want := range []string{"39e808d6-edb5-4790-8314-512e0a35c5b0", RedPhone, RedIPv4} {
+		if !strings.Contains(got, want) {
+			t.Errorf("Redact(%q) = %q, missing %q", in, got, want)
+		}
+	}
+	// A secret made of hex is still caught by its prefix rule (secret rules run first).
+	if got := Redact("key sk-0123456789abcdef0123456789abcdef0123"); strings.Contains(got, "0123456789abcdef") {
+		t.Errorf("hex secret leaked: %q", got)
+	}
+	// Input that already holds NUL is not protected: the rules see all of it.
+	if got := Redact("\x00 call 98765 43210 \x00"); !strings.Contains(got, RedPhone) {
+		t.Errorf("phone kept beside NUL: %q", got)
+	}
+	// Many ids in one string are all restored in place.
+	var b strings.Builder
+	for i := range 30 {
+		fmt.Fprintf(&b, "%08x-edb5-4790-8314-512e0a35c5b0 ", i)
+	}
+	if got := Redact(b.String()); got != b.String() {
+		t.Errorf("multi-id string changed:\n%q\n%q", b.String(), got)
 	}
 }

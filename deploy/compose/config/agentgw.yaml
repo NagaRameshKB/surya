@@ -2,7 +2,8 @@
 # and the MCP servers for the site; secrets come from the environment (see compose.yaml).
 apiVersion: surya.dev/v1
 kind: AgentGatewayConfig
-post_quantum_tls: preferred   # "required" once PostgreSQL and Temporal links are hybrid (install.md)
+post_quantum_tls: preferred   # "required" once the Temporal and model links are hybrid too (install.md)
+database_post_quantum_tls: required   # PostgreSQL 18 with ssl_groups: hybrid only
 listen: ":8444"
 # The console needs a secure context (PKCE uses WebCrypto): serve TLS with the site's cert.
 tls: {cert_file: /etc/surya/tls/tls.crt, key_file: /etc/surya/tls/tls.key}

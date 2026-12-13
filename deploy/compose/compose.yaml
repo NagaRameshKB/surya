@@ -26,12 +26,14 @@ x-surya: &surya
 
 services:
   postgres:
-    image: pgvector/pgvector:1.0.0-pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+    image: pgvector/pgvector:1.0.0-pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
     environment:
       POSTGRES_USER: surya_admin
       POSTGRES_DB: surya
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?export POSTGRES_PASSWORD}
-    # TLS 1.3 only. The key must be owned by the image's postgres user (uid 999), mode 0600.
+      POSTGRES_INITDB_ARGS: --data-checksums   # PostgreSQL 18's default, stated explicitly
+    # TLS 1.3 only, hybrid post-quantum key exchange first (ssl_groups needs PostgreSQL 18+;
+    # docs/design/postgres-18-upgrade.md). The key must be owned by uid 999, mode 0600.
     command:
       - postgres
       - -c
@@ -42,8 +44,11 @@ services:
       - ssl_key_file=/etc/surya/pki/postgres/tls.key
       - -c
       - ssl_min_protocol_version=TLSv1.3
+      - -c
+      - ssl_groups=X25519MLKEM768:X25519:prime256v1
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # PostgreSQL 18 images keep PGDATA under /var/lib/postgresql/18/docker.
+      - pgdata18:/var/lib/postgresql
       - ./pki/postgres:/etc/surya/pki/postgres:ro
     networks: [data]
     security_opt: ["no-new-privileges:true"]
@@ -95,6 +100,9 @@ services:
     command: ["db", "migrate"]
     environment:
       SURYA_ADMIN_DSN: ${SURYA_ADMIN_DSN:?export SURYA_ADMIN_DSN}
+      SURYA_POST_QUANTUM_TLS: required   # the database link is hybrid post-quantum only
+    volumes:
+      - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
     depends_on:
       postgres: {condition: service_healthy}
     networks: [data]
@@ -132,5 +140,5 @@ networks:
 
 volumes:
   models: {}
-  pgdata: {}
+  pgdata18: {}
   natsdata: {}

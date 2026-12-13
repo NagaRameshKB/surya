@@ -56,7 +56,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if err := mode.HardenDefaultTransport(); err != nil {
 		return err
 	}
-	pool, err := mode.Pool(ctx, dsn)
+	dbMode, err := tlspolicy.ForLink(mode, cfg.DatabasePostQuantumTLS)
+	if err != nil {
+		return err
+	}
+	pool, err := dbMode.Pool(ctx, dsn)
 	if err != nil {
 		return err
 	}

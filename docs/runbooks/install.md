@@ -30,6 +30,9 @@ Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under 
 1. Edit `deploy/compose/config/{gateway,agentgw}.yaml`: issuer, audiences, key ids and public
    keys, MCP servers, `console.client_id`. Put the TLS pair at `deploy/compose/config/tls/tls.{crt,key}` (mounted
    read-only as `/etc/surya`).
+   PostgreSQL is 18 (pgvector image) with data checksums on and hybrid post-quantum key exchange
+   only (`database_post_quantum_tls: required` in both configs, `SURYA_POST_QUANTUM_TLS=required`
+   for `migrate`), so both DSNs must use TLS as below.
    Issue the internal TLS certificates for NATS and PostgreSQL (TLS 1.3 only), then move the
    CA key offline ([post-quantum-tls.md](post-quantum-tls.md)):
    ```sh
@@ -78,7 +81,9 @@ Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under 
 2. Create the Secrets named in `values.yaml` out of band (`surya-runtime`: `db-dsn`, `kek`,
    `cache-key`, `halt-seed`; `surya-admin`: `admin-dsn`; `surya-tls`; NATS creds), for example
    with `kubectl create secret generic surya-runtime --from-file=kek=/dev/stdin`.
-3. Point `values.yaml` at your PostgreSQL, NATS and Temporal, and at the image digests. Use
+3. Point `values.yaml` at your PostgreSQL, NATS and Temporal, and at the image digests. The
+   values expect PostgreSQL 18+ with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` and
+   `database_post_quantum_tls: required`; on an older server set it to `preferred`. Use
    `tls://` for NATS (`nats.ca_file` for a private CA), `sslmode=verify-full` in the DSNs, and
    `temporal.tls` for the Temporal frontend; `post_quantum_tls` is explained in
    [post-quantum-tls.md](post-quantum-tls.md).

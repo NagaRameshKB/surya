@@ -21,7 +21,7 @@ PG := scripts/pg-test.sh
 .PHONY: help tools fmt gen check-gen lint check-limits test-unit test-int test-policy test-rls test-tooling \
         sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean \
         web-deps web-build check-web test-web test-chaos test-redteam check-deploy airgap-bundle \
-        images sec-images sec-images-third-party scan-images check-updates
+        images sec-images sec-images-third-party scan-images check-updates check-pg-pq
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -152,6 +152,9 @@ images: ## Build the three first-party images locally (needs a Docker daemon; CI
 
 sec-images: images tools ## Fixable HIGH/CRITICAL CVEs in SURYA's own images fail (CI gate)
 	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$(IMAGE_PREFIX)/surya:local $(IMAGE_PREFIX)/surya-gw:local $(IMAGE_PREFIX)/surya-agentgw:local"
+
+check-pg-pq: ## Shipped PostgreSQL image + compose command negotiate hybrid PQ TLS, checksums on (Docker; CI)
+	@scripts/check-pg-pq.sh
 
 sec-images-third-party: tools ## Same scan over the pinned third-party images (daily scan; patched by Dependabot bumps)
 	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$$(deploy/airgap/third-party-images.sh)"

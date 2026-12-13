@@ -69,3 +69,20 @@ func IsLocal(host string) bool {
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
 }
+
+// ForLink returns the mode for one link that has its own setting (for example
+// database_post_quantum_tls). Empty inherits global. A link setting may tighten the global
+// policy but never loosen it: "preferred" under a "required" process fails closed.
+func ForLink(global Mode, link string) (Mode, error) {
+	if link == "" {
+		return global, nil
+	}
+	m, err := Parse(link)
+	if err != nil {
+		return "", err
+	}
+	if global == Required && m != Required {
+		return "", fmt.Errorf("tlspolicy: a link cannot be %q when post_quantum_tls is required", link)
+	}
+	return m, nil
+}

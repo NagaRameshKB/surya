@@ -128,8 +128,9 @@ make test-redteam  # red-team corpus through real AgentRun workflows (tag redtea
 make check-deploy  # helm lint/template + kubeconform, compose config, shipped configs load
 make airgap-bundle OUT=<dir>  # offline bundle; deploy/airgap/verify.sh <dir> checks it
 make sec-images    # build first-party images + trivy all images (Docker; CI and release only)
+make check-pg-pq   # shipped PostgreSQL 18 image negotiates hybrid PQ TLS, checksums on (Docker; CI)
 make check-updates # Go toolchain / tools.lock behind upstream (daily scan)
-make verify-all    # everything above except sec-images/check-updates; CI runs it + sec-images
+make verify-all    # everything above except sec-images/check-pg-pq/check-updates; CI runs it + sec-images + check-pg-pq
 ```
 A `PENDING(Mx)` line is not a pass; it marks a suite that does not exist yet.
 DB tests need PostgreSQL server binaries; `scripts/pg-test.sh` starts a throw-away cluster

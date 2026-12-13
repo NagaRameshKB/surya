@@ -24,7 +24,8 @@ type rule struct {
 	check func(match string) bool // optional validator; nil means always redact
 }
 
-// Order matters: secrets and structured identifiers run before the generic digit patterns.
+// Order matters: secrets and structured identifiers run before the generic digit patterns
+// (digitRules below).
 var rules = []rule{
 	{re: regexp.MustCompile(`(?i)\bbearer\s+[a-z0-9._~+/=-]{16,}`), repl: "Bearer " + RedSecret},
 	{re: regexp.MustCompile(`\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}\b`), repl: RedSecret},
@@ -33,6 +34,12 @@ var rules = []rule{
 	{re: regexp.MustCompile(`(?i)\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b`), repl: RedEmail},
 	{re: regexp.MustCompile(`\b[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b`), repl: RedIBAN},
 	{re: regexp.MustCompile(`\b[A-Z]{5}[0-9]{4}[A-Z]\b`), repl: RedPAN},
+}
+
+// digitRules run after identifiers (UUIDs, hex digests) are set aside, so digit groups inside
+// an id are never taken for a phone, card or Aadhaar number. Secrets above run first, on the
+// whole string, so a hex-looking secret is still caught by its prefix rule.
+var digitRules = []rule{
 	{re: regexp.MustCompile(`\b(?:\d[ -]?){12,18}\d\b`), repl: RedCard, check: luhnDigits},
 	{re: regexp.MustCompile(`\b[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}\b`), repl: RedAadhar, check: verhoeffDigits},
 	{re: regexp.MustCompile(`\b\d{3}-\d{2}-\d{4}\b`), repl: RedSSN},
@@ -43,7 +50,13 @@ var rules = []rule{
 // Redact replaces personal data and credentials in s. It is applied to every log line and
 // audit payload string the gateway emits; prompts themselves are only ever logged as digests.
 func Redact(s string) string {
-	for _, r := range rules {
+	s = apply(rules, s)
+	s, restore := protect(s)
+	return restore(apply(digitRules, s))
+}
+
+func apply(rs []rule, s string) string {
+	for _, r := range rs {
 		if r.check == nil {
 			s = r.re.ReplaceAllString(s, r.repl)
 			continue
