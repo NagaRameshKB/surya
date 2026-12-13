@@ -98,6 +98,9 @@ bench-killswitch: ## Kill-switch SLA: 20 processes, 3,000 bound contexts, teleme
 
 sbom: tools ## CycloneDX + SPDX SBOMs into build/sbom/
 	@mkdir -p $(BUILD)/sbom
+	@# syft reads Go licenses from the module cache: fetch every module in the graph first, or
+	@# modules not compiled on this platform show as NOASSERTION and the gate (rightly) fails.
+	go mod download all
 	SYFT_CHECK_FOR_APP_UPDATE=false SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES=true syft scan dir:. -q \
 	  --exclude './.bin/**' --exclude './build/**' --exclude './web/node_modules/**' \
 	  -o cyclonedx-json=$(BUILD)/sbom/repo.cdx.json -o spdx-json=$(BUILD)/sbom/repo.spdx.json
