@@ -12,9 +12,9 @@ import (
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
-	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/registry/prompts"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/release/eval"
 	"github.com/NagaRameshKB/surya/internal/release/github"
 	"github.com/NagaRameshKB/surya/internal/testpg"
