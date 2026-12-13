@@ -193,3 +193,29 @@ func TestApplyPG(t *testing.T) {
 		}
 	}
 }
+
+func TestForLink(t *testing.T) {
+	for _, c := range []struct {
+		global Mode
+		link   string
+		want   Mode
+	}{
+		{Preferred, "", Preferred},
+		{Required, "", Required},
+		{Preferred, "required", Required},
+		{Required, "required", Required},
+		{Preferred, "preferred", Preferred},
+	} {
+		if got, err := ForLink(c.global, c.link); err != nil || got != c.want {
+			t.Errorf("ForLink(%q, %q) = %q, %v; want %q", c.global, c.link, got, err, c.want)
+		}
+	}
+	for _, c := range []struct {
+		global Mode
+		link   string
+	}{{Required, "preferred"}, {Preferred, "optional"}, {Required, "off"}} {
+		if got, err := ForLink(c.global, c.link); err == nil {
+			t.Errorf("ForLink(%q, %q) = %q, want an error (fail closed)", c.global, c.link, got)
+		}
+	}
+}

@@ -1,8 +1,10 @@
 # Design: PostgreSQL 16 → 18 with pg_upgrade, for post-quantum database TLS
 
 Follows issue 8 (TLS 1.3 everywhere, hybrid ML-KEM) and Dependabot PR #17 (pgvector 1.0.0).
-Status: proposed in its pull request; the PR review is the approval gate. Nothing here is
-implemented until it is approved.
+Status: approved (PR #22). Since no site has data yet, new installs start directly on
+PostgreSQL 18 (compose image, `ssl_groups`, checksums on, `database_post_quantum_tls: required`,
+CI on 18 plus `make check-pg-pq`). The `pg_upgrade` tooling below is kept on file and is built
+only when a real install with PostgreSQL 16 data needs to move.
 
 ## Problem
 

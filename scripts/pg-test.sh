@@ -35,8 +35,17 @@ EOF
 "${as[@]}" openssl req -x509 -new -nodes -newkey ec -pkeyopt ec_paramgen_curve:P-256 -days 1 \
   -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1" \
   -keyout "$dir/data/server.key" -out "$dir/data/server.crt" >/dev/null 2>&1
+# Hybrid post-quantum key exchange first, as deployed, where the server can do it: PostgreSQL 18+
+# (ssl_groups) linked against an OpenSSL with ML-KEM (3.5+). Older servers stay classical.
+groups=""
+export SURYA_TEST_PG_EXPECT_HYBRID=0
+major="$(basename "$(dirname "$pgbin")")"
+if [[ "${major%%.*}" -ge 18 ]] && openssl list -kem-algorithms 2>/dev/null | grep -qi mlkem768; then
+  groups="-c ssl_groups=X25519MLKEM768:X25519:prime256v1"
+  export SURYA_TEST_PG_EXPECT_HYBRID=1
+fi
 "${as[@]}" "$pgbin/pg_ctl" -D "$dir/data" -w -l "$dir/log" \
-  -o "-p $port -k $dir -c listen_addresses=127.0.0.1 -c fsync=off -c max_connections=200 -c ssl=on -c ssl_min_protocol_version=TLSv1.3" start >/dev/null
+  -o "-p $port -k $dir -c listen_addresses=127.0.0.1 -c fsync=off -c max_connections=200 -c ssl=on -c ssl_min_protocol_version=TLSv1.3 $groups" start >/dev/null
 export SURYA_TEST_PG_DSN="host=127.0.0.1 port=$port user=postgres dbname=postgres sslmode=disable"
 export SURYA_TEST_PG_TLS_CA="$dir/data/server.crt"
 cd "$root"

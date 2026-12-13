@@ -26,5 +26,7 @@ spec:
           env:
             - name: SURYA_ADMIN_DSN
               valueFrom: {secretKeyRef: {name: {{ .Values.secrets.adminName }}, key: admin-dsn}}
+            - name: SURYA_POST_QUANTUM_TLS
+              value: {{ .Values.migrate.postQuantumTLS | quote }}
           resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
 {{- end }}

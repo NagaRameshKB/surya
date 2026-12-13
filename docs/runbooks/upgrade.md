@@ -67,9 +67,11 @@ a global halt ([killswitch-drill.md](killswitch-drill.md)).
 The Debian move brings OpenSSL 3.5, but that alone does not make the database link
 post-quantum: PostgreSQL 16 still offers only the one curve in `ssl_ecdh_curve`, so
 `surya tls check postgres://<host>:5432` reports `CurveP256, post-quantum: no`. Post-quantum key
-exchange needs PostgreSQL 18 with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'`; that is a
-major-version upgrade (`pg_upgrade` or dump and restore), planned separately. Keep
-`post_quantum_tls: preferred` for PostgreSQL until then ([post-quantum-tls.md](post-quantum-tls.md)).
+exchange needs PostgreSQL 18 with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'`, which is
+what new installs now get (`pgvector/pgvector:1.0.0-pg18`, `database_post_quantum_tls: required`).
+A site still holding PostgreSQL 16 data needs a major-version upgrade, designed in
+[postgres-18-upgrade.md](../design/postgres-18-upgrade.md) and not yet built; until then it sets
+`database_post_quantum_tls: preferred` ([post-quantum-tls.md](post-quantum-tls.md)).
 
 ## Promotion is not an upgrade
 
