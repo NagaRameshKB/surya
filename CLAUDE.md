@@ -23,9 +23,11 @@ migrations/          ordered SQL, embedded; applied by internal/dbmigrate as adm
 policy/rego/         OPA policies (+ *_test.rego, 100% coverage required)
 policy/data/         OPA data (license allowlist, …)
 domain-packs/        pluggable data-only bundles; core-ops-demo is the reference pack
-deploy/              compose/ (single node), helm/ (k8s), airgap/ (offline bundles)
-web/                 React + Vite console (M6)
-test/                integration/ (tag integration), rls/ (tag rls), dast/, bench/ (tag bench)
+deploy/              compose/ (single node), helm/surya (k8s), airgap/ (bundle.sh, verify.sh, images.txt)
+web/                 React + TS console, esbuild; src/, test/ (node:test); dist/ is committed + go:embed
+test/                integration/, rls/, dast/, bench/, web/ (browser e2e), chaos/, redteam/ (build tags)
+internal/console     console API (runs, SSE, metrics, registry reads, studio validate) + static UI/CSP
+internal/telemetry   decision traces (Recorder, redaction) + OTLP GenAI exporter
 internal/testpg      throw-away migrated Postgres per test; internal/testoidc: in-process IdP
 internal/testnats    in-process JetStream; internal/killswitch/kstest: running halt plane (tests)
 internal/killswitch/plane  NATS conn + kill-switch State + governor Bus, built from config
@@ -39,7 +41,7 @@ internal/sandbox     reaper + kube.go (cluster deletion of sandbox pods / networ
 deploy/github/       example keyless release workflow (Actions pinned by SHA)
 supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
 scripts/             verification scripts; tools.lock pins every tool by version + SHA-256
-docs/                architecture/, milestones/, compliance/
+docs/                architecture/, milestones/, compliance/, runbooks/ (install, airgap, keys, DR, …)
 .claude/             settings.json + hooks (secret blocking, formatting, schema checks)
 ```
 
@@ -60,6 +62,7 @@ docs/                architecture/, milestones/, compliance/
 | governor / sentinel | anomaly + full-flow intent | be tenant-controllable |
 | release / envmgr | GitHub sync, signed bundles, promotion | rebuild between environments |
 | telemetry | OTel GenAI traces, runtime CoT, PII redaction | export unredacted PII |
+| console | read views, SSE, studio validation, static UI | write the registry; serve without OPA + RLS |
 
 Dependency direction: `cmd -> internal/*`; `internal/*` depends on `contracts` and `tenancy`;
 no cycles; domain packs are data and are never imported by Go code.
@@ -89,6 +92,8 @@ no cycles; domain packs are data and are never imported by Go code.
   `governor`, `sentinel`; halt state lives in NATS KV `surya_halt_{runs,global,lifts}`
 - Release / environments / promotion: `docs/milestones/M5-design.md`; protos `release`, `environment`;
   schemas `environment.v1`, `evalsuite.v1`; bundle format in `internal/release/bundle`; red-team corpus in `release/eval`
+- Console / traces / Rule 26 enforcement: `docs/milestones/M6-design.md`; protos `run`, `trace_event`;
+  agentgw config `console`, `otel`, `secret_backends`; profiles `default`/`strict` in authz Rego
 - DB: `migrations/*.sql` · RLS scope GUCs: `surya.tenant_id`, `surya.environment_id`, set only by
   `tenancy.WithTx` (transaction-local) · Audit hash preimage: `docs/milestones/M1-design.md`
 - Policies: `policy/rego/surya/{authz,supplychain/license}` · License data:
@@ -111,11 +116,18 @@ make sec-license   # OPA license gate over stack manifest + SBOM
 make sbom          # CycloneDX + SPDX into build/sbom/
 make sec-dast      # DAST attack harness vs surya-gw and surya-agentgw incl. release (tag dast)
 make bench-killswitch  # halt propagation p99 < 100 ms across 20 processes (test/bench)
+make test-web      # console unit tests, tsc, Chromium e2e vs a real agentgw (tag web)
+make check-web     # web/dist matches a fresh build of web/src (web-deps, web-build first)
+make test-chaos    # NATS/PostgreSQL/Temporal/IdP outages fail closed (tag chaos)
+make test-redteam  # red-team corpus through real AgentRun workflows (tag redteam)
+make check-deploy  # helm lint/template + kubeconform, compose config, shipped configs load
+make airgap-bundle OUT=<dir>  # offline bundle; deploy/airgap/verify.sh <dir> checks it
 make verify-all    # everything above; CI runs exactly this
 ```
 A `PENDING(Mx)` line is not a pass; it marks a suite that does not exist yet.
 DB tests need PostgreSQL server binaries; `scripts/pg-test.sh` starts a throw-away cluster
 (or set `SURYA_TEST_PG_DSN`). Air-gapped vuln scans: `make sec-vuln GOVULNDB=file:///mirror`.
+Operator DB setup: `surya db migrate` and `surya db create-tenant` (SURYA_ADMIN_DSN, never the app role).
 
 ## Working rules for agents
 - Read only the modules you touch; contracts first, then code, then tests.

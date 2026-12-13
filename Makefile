@@ -62,6 +62,7 @@ test-unit: ## Go unit tests (real PostgreSQL via scripts/pg-test.sh) + >=85% cov
 
 test-int: ## Integration suites (real PostgreSQL, in-process OIDC issuer, OPA)
 	@scripts/suite.sh test-int M1 test/integration $(PG) go test -race -tags=integration -count=1 ./test/integration/...
+	$(PG) scripts/check-runbook-sql.sh
 
 test-rls: ## PostgreSQL Row-Level Security proofs as non-superuser app role
 	@scripts/suite.sh test-rls M1 test/rls $(PG) go test -race -tags=rls -count=1 ./test/rls/...

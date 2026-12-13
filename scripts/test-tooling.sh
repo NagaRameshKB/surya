@@ -139,5 +139,16 @@ printf 'bundle-format: surya-airgap/1\nmissing: images\n' > "$b/MANIFEST"
 deploy/airgap/verify.sh "$b" >/dev/null 2>&1 && ko "incomplete bundle rejected by default" || ok "incomplete bundle rejected by default"
 deploy/airgap/verify.sh "$b" --allow-missing >/dev/null 2>&1 && ok "incomplete bundle accepted only when allowed" || ko "incomplete bundle accepted only when allowed"
 
+echo "== console source has no HTML sinks or persistent token storage (M6)"
+# React escapes text; these are the ways around it, and the places a token could outlive the tab.
+sinks='dangerouslySetInnerHTML|\.innerHTML|\.outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function\(|localStorage|indexedDB|document\.cookie'
+console_sinks() { grep -rnE "$sinks" "$1" --include='*.ts' --include='*.tsx' | grep -vE '^[^:]+:[0-9]+:\s*//' || true; }
+found=$(console_sinks web/src)
+[[ -z "$found" ]] && ok "web/src uses no HTML sink, eval or persistent storage" || ko "console sinks: $found"
+mkdir -p "$tmp/websrc" && echo 'export const X = () => <div dangerouslySetInnerHTML={{__html: s}} />;' > "$tmp/websrc/x.tsx"
+[[ -n "$(console_sinks "$tmp/websrc")" ]] && ok "sink check catches dangerouslySetInnerHTML" || ko "sink check catches dangerouslySetInnerHTML"
+echo 'localStorage.setItem("t", tok);' > "$tmp/websrc/y.ts"
+[[ $(console_sinks "$tmp/websrc" | wc -l) -eq 2 ]] && ok "sink check catches localStorage" || ko "sink check catches localStorage"
+
 echo "tooling tests: $pass passed, $fail failed"
 (( fail == 0 ))
