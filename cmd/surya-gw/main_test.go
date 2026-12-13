@@ -58,3 +58,25 @@ func TestRunFailsClosed(t *testing.T) {
 		t.Error("malformed DSN accepted")
 	}
 }
+
+func TestRunRequiredPostQuantumTLS(t *testing.T) {
+	raw, err := os.ReadFile(writeConfig(t, "https://127.0.0.1:1/realms/x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(t.TempDir(), "gw.yaml")
+	if err := os.WriteFile(p, []byte(strings.Replace(string(raw), "post_quantum_tls: preferred", "post_quantum_tls: required", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := func(k string) string {
+		if k == "SURYA_GW_DATABASE_DSN" {
+			return "host=db.example user=x sslmode=disable"
+		}
+		return ""
+	}
+	var stderr bytes.Buffer
+	// The example listens on :8080 without a tls block: required mode refuses to start.
+	if err := run(context.Background(), []string{"-config", p}, env, &stderr); err == nil || !strings.Contains(err.Error(), "tls block") {
+		t.Errorf("plaintext listener under required: %v", err)
+	}
+}

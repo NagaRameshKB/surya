@@ -6,3 +6,6 @@ build/
 *.pem
 *.key
 node_modules/
+
+# compose internal PKI (deploy/compose/make-pki.sh): private keys never enter git
+deploy/compose/pki/

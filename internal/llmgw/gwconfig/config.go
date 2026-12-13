@@ -44,6 +44,7 @@ type Config struct {
 		Issuer         string   `json:"issuer"`
 		Audience       string   `json:"audience"`
 		AllowedClients []string `json:"allowed_clients"`
+		Algorithms     []string `json:"algorithms"`
 	} `json:"oidc"`
 	DatabaseDSNEnv string            `json:"database_dsn_env"`
 	KEKEnv         string            `json:"kek_env"`

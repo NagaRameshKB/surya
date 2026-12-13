@@ -2,6 +2,7 @@
 # and the MCP servers for the site; secrets come from the environment (see compose.yaml).
 apiVersion: surya.dev/v1
 kind: AgentGatewayConfig
+post_quantum_tls: preferred   # "required" once PostgreSQL and Temporal links are hybrid (install.md)
 listen: ":8444"
 # The console needs a secure context (PKCE uses WebCrypto): serve TLS with the site's cert.
 tls: {cert_file: /etc/surya/tls/tls.crt, key_file: /etc/surya/tls/tls.key}
@@ -14,7 +15,7 @@ tool_keys:
 mcp_servers:
   - {name: demo-ops, credential: none}
 console: {client_id: surya-console, max_streams_per_user: 4}
-nats: {url: "nats://nats:4222"}
+nats: {url: "tls://nats:4222", ca_file: /etc/surya/pki/ca.crt}
 killswitch:
   public_keys:
     "halt:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="

@@ -17,6 +17,7 @@ Kubernetes Secret created out of band.
 | [disaster-recovery.md](disaster-recovery.md) | losing a node, a zone or the site |
 | [incident-response.md](incident-response.md) | a suspected compromise, injection or data leak |
 | [trace-retention.md](trace-retention.md) | purging decision traces and run rows past retention |
+| [post-quantum-tls.md](post-quantum-tls.md) | checking TLS peers and moving `post_quantum_tls` to `required` |
 
 Roles used below: **platform operator** (OIDC role `platform_operator`, MFA), **tenant admin**
 (`tenant_admin`), **DBA** (holds `SURYA_ADMIN_DSN`, the database owner/superuser), **auditor**

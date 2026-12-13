@@ -201,3 +201,25 @@ func TestMiddleware(t *testing.T) {
 		t.Errorf("tenant must come from the token, got %s", got.TenantID)
 	}
 }
+
+func TestConfiguredAlgorithms(t *testing.T) {
+	for _, bad := range [][]string{{"HS256"}, {"none"}, {"RS256", "HS512"}, {"rs256"}, {"ML-DSA-65"}} {
+		if _, err := Algs(bad); err == nil {
+			t.Errorf("Algs(%v) accepted", bad)
+		}
+		if _, err := New(context.Background(), Config{IssuerURL: "https://x", Audience: aud, Algorithms: bad}); err == nil {
+			t.Errorf("New with %v accepted", bad)
+		}
+	}
+	if got, err := Algs(nil); err != nil || len(got) != len(AllowedAlgs) {
+		t.Errorf("default = %v, %v", got, err)
+	}
+	is := newIssuer(t)
+	tok := is.sign(t, is.claims())
+	if _, err := newVerifier(t, is, Config{Algorithms: []string{"PS256", "RS256"}}).Verify(context.Background(), tok); err != nil {
+		t.Errorf("RS256 token refused with RS256 allowed: %v", err)
+	}
+	if _, err := newVerifier(t, is, Config{Algorithms: []string{"ES384"}}).Verify(context.Background(), tok); err == nil {
+		t.Error("RS256 token accepted with only ES384 allowed")
+	}
+}

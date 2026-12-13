@@ -31,8 +31,13 @@ host  all /^surya_lease_ 127.0.0.1/32 scram-sha-256
 host  all all            127.0.0.1/32 trust
 EOF
 "${as[@]}" cp "$dir/hba" "$dir/data/pg_hba.conf"
+# TLS 1.3 only, as deployed (issue 8); tests that do not ask for TLS still use sslmode=disable.
+"${as[@]}" openssl req -x509 -new -nodes -newkey ec -pkeyopt ec_paramgen_curve:P-256 -days 1 \
+  -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1" \
+  -keyout "$dir/data/server.key" -out "$dir/data/server.crt" >/dev/null 2>&1
 "${as[@]}" "$pgbin/pg_ctl" -D "$dir/data" -w -l "$dir/log" \
-  -o "-p $port -k $dir -c listen_addresses=127.0.0.1 -c fsync=off -c max_connections=200" start >/dev/null
+  -o "-p $port -k $dir -c listen_addresses=127.0.0.1 -c fsync=off -c max_connections=200 -c ssl=on -c ssl_min_protocol_version=TLSv1.3" start >/dev/null
 export SURYA_TEST_PG_DSN="host=127.0.0.1 port=$port user=postgres dbname=postgres sslmode=disable"
+export SURYA_TEST_PG_TLS_CA="$dir/data/server.crt"
 cd "$root"
 "$@"

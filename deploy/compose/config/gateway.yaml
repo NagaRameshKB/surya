@@ -2,6 +2,7 @@
 # from deploy/gateway/gateway.example.yaml where the site allows egress.
 apiVersion: surya.dev/v1
 kind: GatewayConfig
+post_quantum_tls: preferred   # "required" once PostgreSQL and Temporal links are hybrid (install.md)
 listen: ":8080"
 tls: {cert_file: /etc/surya/tls/tls.crt, key_file: /etc/surya/tls/tls.key}
 oidc:
@@ -32,7 +33,7 @@ models:
     input_micro_usd_per_mtok: 0
     output_micro_usd_per_mtok: 0
     context_window_tokens: 512
-nats: {url: "nats://nats:4222"}
+nats: {url: "tls://nats:4222", ca_file: /etc/surya/pki/ca.crt}
 killswitch:
   public_keys:
     "halt:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="

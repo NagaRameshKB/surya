@@ -38,6 +38,7 @@ internal/envmgr      org-defined environments (Rule 26 profile, budget, MCP allo
 internal/release     GitHub webhook + Actions OIDC ingest, signed bundles, promotion, rollback;
                      bundle/ (canonical bundle), github/ (HMAC + OIDC checks), eval/ (EvalRun gate)
 internal/sandbox     reaper + kube.go (cluster deletion of sandbox pods / network policies)
+internal/tlspolicy   post_quantum_tls: TLS 1.3 on every link, hybrid ML-KEM; probe for `surya tls check`
 deploy/github/       example keyless release workflow (Actions pinned by SHA)
 supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
 scripts/             verification scripts; tools.lock pins every tool by version + SHA-256
@@ -63,6 +64,7 @@ docs/                architecture/, milestones/, design/ (post-M6), compliance/,
 | governor / sentinel | anomaly + full-flow intent | be tenant-controllable |
 | release / envmgr | GitHub sync, signed bundles, promotion | rebuild between environments |
 | telemetry | OTel GenAI traces, runtime CoT, PII redaction | export unredacted PII |
+| tlspolicy | TLS 1.3 + hybrid ML-KEM on every link, `required` mode | allow TLS < 1.3; accept an unknown mode |
 | console | read views, SSE, studio validation, static UI | write the registry; serve without OPA + RLS |
 
 Dependency direction: `cmd -> internal/*`; `internal/*` depends on `contracts` and `tenancy`;
@@ -97,6 +99,7 @@ no cycles; domain packs are data and are never imported by Go code.
   agentgw config `console`, `otel`, `secret_backends`; profiles `default`/`strict` in authz Rego
 - DB: `migrations/*.sql` · RLS scope GUCs: `surya.tenant_id`, `surya.environment_id`, set only by
   `tenancy.WithTx` (transaction-local) · Audit hash preimage: `docs/milestones/M1-design.md`
+- TLS policy (issue 8) and token algorithms (issue 11): `docs/design/post-quantum-tls.md`
 - Policies: `policy/rego/surya/{authz,supplychain/license}` · License data:
   `policy/data/surya/license/data.json`
 

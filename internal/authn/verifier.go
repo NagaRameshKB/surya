@@ -16,12 +16,34 @@ type Config struct {
 	IssuerURL      string   // must equal the token's iss and the discovery document's issuer
 	Audience       string   // must appear in the token's aud
 	AllowedClients []string // if non-empty, a present azp must be one of these
+	Algorithms     []string // token signature algorithms; empty = AllowedAlgs (see Algs)
 	// Claim names; defaults are used when empty.
 	TenantClaim, EnvClaim, EnvKindClaim, RolesClaim string
 }
 
-// AllowedAlgs is the asymmetric signature allowlist; "none" and HMAC are never accepted.
+// AllowedAlgs is the default asymmetric signature allowlist; "none" and HMAC are never accepted.
 var AllowedAlgs = []string{oidc.RS256, oidc.ES256, oidc.EdDSA}
+
+// SupportedAlgs is every algorithm an operator may configure: asymmetric JOSE algorithms only.
+// When post-quantum JOSE algorithms are standardised and supported they are added here (issue 11).
+var SupportedAlgs = []string{
+	oidc.RS256, oidc.RS384, oidc.RS512, oidc.PS256, oidc.PS384, oidc.PS512,
+	oidc.ES256, oidc.ES384, oidc.ES512, oidc.EdDSA,
+}
+
+// Algs returns the configured allowlist, or AllowedAlgs when none is configured. An algorithm
+// outside SupportedAlgs (HS*, none, a typo) fails closed.
+func Algs(configured []string) ([]string, error) {
+	if len(configured) == 0 {
+		return AllowedAlgs, nil
+	}
+	for _, a := range configured {
+		if !slices.Contains(SupportedAlgs, a) {
+			return nil, fmt.Errorf("authn: algorithm %q is not an allowed asymmetric JOSE algorithm", a)
+		}
+	}
+	return slices.Clone(configured), nil
+}
 
 // ErrUnauthenticated wraps every verification failure.
 var ErrUnauthenticated = errors.New("authn: unauthenticated")
@@ -37,12 +59,16 @@ func New(ctx context.Context, cfg Config) (*Verifier, error) {
 	if cfg.IssuerURL == "" || cfg.Audience == "" {
 		return nil, errors.New("authn: issuer and audience are required")
 	}
+	algs, err := Algs(cfg.Algorithms)
+	if err != nil {
+		return nil, err
+	}
 	provider, err := oidc.NewProvider(ctx, cfg.IssuerURL)
 	if err != nil {
 		return nil, fmt.Errorf("authn: discovery: %w", err)
 	}
 	return newWithKeySet(cfg, provider.Verifier(&oidc.Config{
-		ClientID: cfg.Audience, SupportedSigningAlgs: AllowedAlgs,
+		ClientID: cfg.Audience, SupportedSigningAlgs: algs,
 	})), nil
 }
 
