@@ -22,6 +22,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/registry/prompts"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
+	"github.com/NagaRameshKB/surya/internal/tlspolicy"
 	"github.com/NagaRameshKB/surya/policy"
 )
 
@@ -156,9 +157,10 @@ func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, erro
 }
 
 // Server returns an http.Server with conservative timeouts for handler h.
-func Server(addr string, h http.Handler) *http.Server {
+func Server(addr string, h http.Handler, mode tlspolicy.Mode) *http.Server {
 	return &http.Server{
 		Addr: addr, Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second,
 		WriteTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10,
+		TLSConfig: mode.Apply(nil), // TLS 1.3 only; used when a tls block is configured
 	}
 }

@@ -8,8 +8,6 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/NagaRameshKB/surya/internal/dbmigrate"
 	"github.com/NagaRameshKB/surya/migrations"
 )
@@ -42,7 +40,7 @@ func dbCommand(ctx context.Context, args []string, out, errOut io.Writer, env fu
 	if err := fs.Parse(args[1:]); err != nil {
 		return 2
 	}
-	conn, err := pgx.Connect(ctx, dsn)
+	conn, err := connect(ctx, env, dsn)
 	if err != nil {
 		fmt.Fprintln(errOut, "connect:", err)
 		return 1

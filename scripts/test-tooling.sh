@@ -121,6 +121,21 @@ done
 [[ -z "$drift" ]] && ok "air-gap image list covers every compose image digest" || ko "images.txt misses:$drift"
 grep -q '^ARG GO_IMAGE=.*@sha256:[0-9a-f]\{64\}$' Dockerfile && ok "Dockerfile build image pinned by digest" || ko "Dockerfile build image not pinned"
 
+echo "== compose internal PKI (issue 8)"
+pki="$tmp/pki"
+if deploy/compose/make-pki.sh "$pki" >/dev/null 2>&1 \
+  && openssl verify -CAfile "$pki/ca.crt" "$pki/nats/tls.crt" "$pki/postgres/tls.crt" >/dev/null 2>&1; then
+  ok "make-pki issues NATS and PostgreSQL certificates under one CA"
+else ko "make-pki failed"; fi
+openssl x509 -in "$pki/postgres/tls.crt" -noout -ext subjectAltName 2>/dev/null | grep -q 'DNS:postgres' \
+  && ok "PostgreSQL certificate names the compose host" || ko "PostgreSQL certificate SAN"
+[[ "$(stat -c %a "$pki/postgres/tls.key" "$pki/nats/tls.key" "$pki/ca.key" | sort -u)" == 600 ]] \
+  && ok "PKI private keys are mode 0600" || ko "PKI private key permissions"
+deploy/compose/make-pki.sh "$pki" >/dev/null 2>&1 && ko "make-pki overwrote an existing CA" || ok "make-pki refuses to overwrite an existing CA"
+grep -q 'ssl_min_protocol_version=TLSv1.3' deploy/compose/compose.yaml && grep -q '"--tls"' deploy/compose/compose.yaml \
+  && ok "compose PostgreSQL and NATS require TLS 1.3 / TLS" || ko "compose data services without TLS"
+git check-ignore -q deploy/compose/pki/ca.key && ok "compose PKI is git-ignored" || ko "compose PKI not git-ignored"
+
 echo "== air-gap bundle verification refuses tampering (M6)"
 b="$tmp/bundle"
 mkdir -p "$b/bin"

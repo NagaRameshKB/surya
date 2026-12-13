@@ -40,7 +40,8 @@ func example(t *testing.T) []byte {
 func TestParse(t *testing.T) {
 	c, err := Parse(example(t))
 	if err != nil || c.A2A.Agent != "triage" || c.Temporal.Namespace != "surya" || len(c.MCPServers) != 1 ||
-		len(c.SecretBackends) != 1 || c.Console.ClientID != "surya-console" {
+		len(c.SecretBackends) != 1 || c.Console.ClientID != "surya-console" ||
+		c.PostQuantumTLS != "preferred" || len(c.OIDC.Algorithms) != 3 {
 		t.Fatalf("%+v %v", c, err)
 	}
 	env := strings.Replace(string(example(t)), "credential: none}", "credential: environment}", 1)
@@ -55,7 +56,14 @@ func TestParse(t *testing.T) {
 		"duplicate backend": strings.Replace(string(example(t)), "secret_backends:\n", "secret_backends:\n  - {name: idp-dev, kind: token_exchange, "+
 			"token_endpoint: \"https://x\", subject_token_file: /t, audiences: {a: b}}\n", 1),
 		"http token endpoint": strings.Replace(string(example(t)), "token_endpoint: https://", "token_endpoint: http://", 1),
+		"unknown pq tls mode": strings.Replace(string(example(t)), "post_quantum_tls: preferred", "post_quantum_tls: classical", 1),
+		"hmac jwt algorithm":  strings.Replace(string(example(t)), "algorithms: [RS256,", "algorithms: [HS256,", 1),
 	}
+	withTLS := strings.Replace(string(example(t)), "  hitl_timeout_seconds: 86400\n", "  hitl_timeout_seconds: 86400\n  tls: {ca_file: /etc/surya/temporal/ca.crt, server_name: temporal}\n", 1)
+	if c, err := Parse([]byte(withTLS)); err != nil || c.Temporal.TLS == nil || c.Temporal.TLS.ServerName != "temporal" {
+		t.Fatalf("temporal tls: %+v %v", c.Temporal, err)
+	}
+	bad["temporal tls extra"] = strings.Replace(withTLS, "server_name: temporal}", "server_name: temporal, insecure_skip_verify: true}", 1)
 	for name, raw := range bad {
 		if _, err := Parse([]byte(raw)); err == nil {
 			t.Errorf("%s accepted", name)

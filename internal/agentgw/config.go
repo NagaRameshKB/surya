@@ -12,6 +12,12 @@ import (
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 )
 
+// ClientTLS is an outbound TLS link: trust root (default: system roots) and expected name.
+type ClientTLS struct {
+	CAFile     string `json:"ca_file"`
+	ServerName string `json:"server_name"`
+}
+
 // Config is the decoded agentgwconfig.v1 document.
 type Config struct {
 	plane.Config // nats, killswitch (with the controller's signing key), governor (M4)
@@ -30,6 +36,7 @@ type Config struct {
 		Issuer         string   `json:"issuer"`
 		Audience       string   `json:"audience"`
 		AllowedClients []string `json:"allowed_clients"`
+		Algorithms     []string `json:"algorithms"`
 	} `json:"oidc"`
 	DatabaseDSNEnv string            `json:"database_dsn_env"`
 	ToolKeys       map[string]string `json:"tool_keys"`
@@ -49,10 +56,11 @@ type Config struct {
 	CallTimeoutSeconds int `json:"call_timeout_seconds"`
 	HITLTTLSeconds     int `json:"hitl_ttl_seconds"`
 	Temporal           *struct {
-		HostPort           string `json:"host_port"`
-		Namespace          string `json:"namespace"`
-		LLMGatewayConfig   string `json:"llm_gateway_config"`
-		HITLTimeoutSeconds int    `json:"hitl_timeout_seconds"`
+		HostPort           string     `json:"host_port"`
+		Namespace          string     `json:"namespace"`
+		LLMGatewayConfig   string     `json:"llm_gateway_config"`
+		HITLTimeoutSeconds int        `json:"hitl_timeout_seconds"`
+		TLS                *ClientTLS `json:"tls"`
 	} `json:"temporal"`
 	Sandbox *struct {
 		APIServer           string `json:"api_server"`

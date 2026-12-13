@@ -1,0 +1,56 @@
+# Post-quantum TLS
+
+Every SURYA link is TLS 1.3 only. Key exchange prefers the hybrid post-quantum groups
+(X25519MLKEM768 first), which protects recorded traffic against later decryption by a quantum
+computer ("harvest now, decrypt later"). Design: [docs/design/post-quantum-tls.md](../design/post-quantum-tls.md).
+
+## The setting
+
+`post_quantum_tls` in `gateway.yaml` and `agentgw.yaml` (the operator CLI reads
+`SURYA_POST_QUANTUM_TLS`):
+
+| Value | What it does |
+|---|---|
+| `preferred` (default) | TLS 1.3 only on every link. Hybrid post-quantum key exchange when the peer offers it, classical (X25519, P-256) otherwise. Plaintext stays possible where the config allows it (for example a cluster-internal `http://` model). |
+| `required` | Hybrid post-quantum key exchange only: a peer without it fails the handshake. No plaintext except to loopback; the gateways refuse to start with a plaintext listener, a `nats://` URL, a plaintext Temporal link or a DSN without TLS to a non-local host. |
+
+What it covers: the two gateway listeners, the database pool, NATS (kill switch and governor),
+the Temporal client, the sandbox Kubernetes API, and every outbound HTTPS client (model
+providers, OIDC discovery and JWKS, OTLP export, token exchange, A2A peers).
+
+## Check the peers
+
+Run from a host on the same network as the gateways (results through a TLS-intercepting proxy
+describe the proxy, not the peer):
+
+```sh
+surya tls check --ca /etc/surya/pki/ca.crt \
+  postgres://postgres:5432 nats://nats:4222 tls://temporal:7233 \
+  https://idp.example.internal:443 https://api.anthropic.com:443 https://api.openai.com:443
+```
+
+Each line says the TLS version, the negotiated group and whether it is post-quantum. Add
+`--required` to see exactly what `required` mode would refuse (exit 1 if anything fails).
+
+## What each peer needs
+
+| Peer | Post-quantum when | Notes |
+|---|---|---|
+| NATS | nats-server 2.11 or later (Go 1.24+) | Offers X25519MLKEM768 first by default. |
+| PostgreSQL | its OpenSSL is 3.5 or later | With OpenSSL 3.0 (Debian bookworm, Ubuntu 24.04) the link is TLS 1.3 with a classical group only; the repository's own test server shows exactly this. Images built on Debian trixie ship OpenSSL 3.5. Keep `preferred` until `surya tls check --required postgres://...` passes. |
+| Temporal | frontend built with Go 1.24+ | Set `temporal.tls`; `required` refuses a plaintext Temporal link. |
+| Kubernetes API (sandbox) | Kubernetes 1.33+ (Go 1.24+) | |
+| OIDC provider | its TLS terminator supports X25519MLKEM768 | Many IdPs sit behind a CDN or load balancer: check that, not the IdP. |
+| Model providers | their edge supports X25519MLKEM768 | Check with `surya tls check`; local models over `http://` on loopback are allowed in both modes. |
+
+Login tokens themselves are still signed with classical algorithms (RS256, ES256, EdDSA):
+post-quantum JOSE signatures are not standardised yet (issue 11). `oidc.algorithms` narrows
+what the gateways accept today and is where a post-quantum algorithm will be added.
+
+## Moving to `required`
+
+1. `surya tls check --required` passes for every peer above.
+2. Every listener has a `tls` block (or binds to `127.0.0.1` behind a sidecar that terminates
+   TLS), NATS URLs are `tls://`, DSNs use `sslmode=verify-full`, `temporal.tls` is set.
+3. Set `post_quantum_tls: required` on one gateway replica, roll it, watch for handshake
+   errors in its log, then roll the rest. To roll back, set `preferred` and roll again.

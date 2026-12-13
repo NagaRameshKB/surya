@@ -20,9 +20,12 @@ import (
 
 // Config is the YAML block shared by gatewayconfig and agentgwconfig.
 type Config struct {
-	NATS struct {
+	// PostQuantumTLS is the process-wide TLS policy (tlspolicy.Parse): "preferred" or "required".
+	PostQuantumTLS string `json:"post_quantum_tls"`
+	NATS           struct {
 		URL       string `json:"url"`
 		CredsFile string `json:"creds_file"`
+		CAFile    string `json:"ca_file"`
 	} `json:"nats"`
 	Killswitch struct {
 		PublicKeys    map[string]string `json:"public_keys"`
@@ -81,6 +84,11 @@ func Start(c Config, log *slog.Logger) (*Plane, error) {
 		return nil, fmt.Errorf("plane: killswitch.public_keys: %w", errors.Join(err, errors.New("at least one key is required")))
 	}
 	opts := []nats.Option{nats.Name("surya"), nats.MaxReconnects(-1), nats.ReconnectWait(250 * time.Millisecond)}
+	secure, err := natsTLS(c)
+	if err != nil {
+		return nil, err
+	}
+	opts = append(opts, secure...)
 	if c.NATS.CredsFile != "" {
 		opts = append(opts, nats.UserCredentials(c.NATS.CredsFile))
 	}

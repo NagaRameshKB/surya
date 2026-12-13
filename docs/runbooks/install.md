@@ -30,6 +30,14 @@ Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under 
 1. Edit `deploy/compose/config/{gateway,agentgw}.yaml`: issuer, audiences, key ids and public
    keys, MCP servers, `console.client_id`. Put the TLS pair at `deploy/compose/config/tls/tls.{crt,key}` (mounted
    read-only as `/etc/surya`).
+   Issue the internal TLS certificates for NATS and PostgreSQL (TLS 1.3 only), then move the
+   CA key offline ([post-quantum-tls.md](post-quantum-tls.md)):
+   ```sh
+   cd deploy/compose && sudo ./make-pki.sh && cd -   # writes deploy/compose/pki (git-ignored)
+   ```
+   Both DSNs then use TLS: append `sslmode=verify-full sslrootcert=/etc/surya/pki/ca.crt`
+   (host `postgres`) to `SURYA_DB_DSN`, and `sslmode=verify-full sslrootcert=<path>/pki/ca.crt` to
+   `SURYA_ADMIN_DSN`.
 2. Start the data plane and migrate:
    ```sh
    export POSTGRES_PASSWORD=... SURYA_ADMIN_DSN=... SURYA_DB_DSN=... SURYA_KEK=... \
@@ -61,6 +69,7 @@ Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under 
    bucket stays halted until two operators lift it.
 6. Smoke test: open `https://<host>:8444/console/`, sign in, check Mission Control loads and
    `GET /v1/halts/status` reports not halted. Run the [kill-switch drill](killswitch-drill.md).
+7. Check every TLS peer with `surya tls check` ([post-quantum-tls.md](post-quantum-tls.md)).
 
 ## Kubernetes (Helm)
 
@@ -69,7 +78,10 @@ Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under 
 2. Create the Secrets named in `values.yaml` out of band (`surya-runtime`: `db-dsn`, `kek`,
    `cache-key`, `halt-seed`; `surya-admin`: `admin-dsn`; `surya-tls`; NATS creds), for example
    with `kubectl create secret generic surya-runtime --from-file=kek=/dev/stdin`.
-3. Point `values.yaml` at your PostgreSQL, NATS and Temporal, and at the image digests.
+3. Point `values.yaml` at your PostgreSQL, NATS and Temporal, and at the image digests. Use
+   `tls://` for NATS (`nats.ca_file` for a private CA), `sslmode=verify-full` in the DSNs, and
+   `temporal.tls` for the Temporal frontend; `post_quantum_tls` is explained in
+   [post-quantum-tls.md](post-quantum-tls.md).
 4. `helm install surya deploy/helm/surya -n surya -f site-values.yaml`. The pre-install hook runs
    `surya db migrate`; set role passwords and create the tenant as in compose steps 2–3
    (`kubectl run` the `surya` image with `SURYA_ADMIN_DSN` from `surya-admin`).
