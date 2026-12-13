@@ -2,6 +2,7 @@
 # Permissive license gate (Rule 4). Deny-by-default; see policy/rego/surya/supplychain/license/license.rego.
 #  1. Gate self-test: the proposed stack must pass AND every rejected alternative must be denied.
 #  2. Repository SBOM (CycloneDX, from `make sbom`) normalised and evaluated by the same policy.
+#  3. The console's npm lockfile, dev dependencies included.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -44,5 +45,19 @@ n=$(jq '.components | length' "$norm")
 d=$(deny_count "$norm")
 if [[ "$d" == "0" ]]; then echo "ok   $n third-party components in SBOM, 0 denied"; else
   echo "FAIL $d of $n SBOM components denied:"; "$opa" eval -f pretty "${pol[@]}" -i "$norm" "$q.deny"; fail=1; fi
+
+# 3. Every npm package the console's lockfile resolves, build tooling included (syft lists only
+#    runtime dependencies; a dev-only bundler can still pull a copyleft dependency, M6).
+lock="web/package-lock.json"
+echo "== console lockfile ($lock, dev dependencies included)"
+npm_in="build/sbom/license-input-npm.json"
+mkdir -p "$(dirname "$npm_in")"
+jq '{components: [ .packages | to_entries[] | select(.key != "")
+  | {name: (.key | sub("^.*node_modules/"; "")), version: (.value.version // ""), scope: "npm",
+     license: (.value.license // "NOASSERTION")} ]}' "$lock" > "$npm_in"
+n=$(jq '.components | length' "$npm_in")
+d=$(deny_count "$npm_in")
+if [[ "$d" == "0" ]]; then echo "ok   $n npm packages, 0 denied"; else
+  echo "FAIL $d of $n npm packages denied:"; "$opa" eval -f pretty "${pol[@]}" -i "$npm_in" "$q.deny"; fail=1; fi
 
 exit "$fail"

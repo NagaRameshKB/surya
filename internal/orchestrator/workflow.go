@@ -38,7 +38,7 @@ func (w Workflows) AgentRun(ctx workflow.Context, in *suryav1.AgentRunInput) (*s
 		dctx, _ := workflow.NewDisconnectedContext(ctx)
 		err := workflow.ExecuteActivity(dctx, acts.Transition, TransitionInput{
 			Scope: s, State: state,
-			Answer: answer, Detail: detail,
+			Answer: answer, Detail: detail, Proposed: res.ProposedCalls,
 		}).Get(dctx, nil)
 		return res, err
 	}
@@ -76,7 +76,7 @@ func (w Workflows) AgentRun(ctx workflow.Context, in *suryav1.AgentRunInput) (*s
 			observations = append(observations, "dry run: "+st.Tool+" was proposed and not executed")
 			continue
 		}
-		out, err := w.runStep(ctx, toolCtx, s, st)
+		out, err := w.runStep(ctx, toolCtx, s, st, plan.Risk[st.Tool])
 		if err != nil {
 			return w.end(ctx, finish, "tool "+st.Tool+": ", err)
 		}
@@ -127,9 +127,9 @@ func (w Workflows) end(ctx workflow.Context, finish func(string, string, string)
 }
 
 // runStep calls one tool, pausing durably for a human decision when the gateway asks.
-func (w Workflows) runStep(ctx, toolCtx workflow.Context, s Scope, st Step) (ToolOutcome, error) {
+func (w Workflows) runStep(ctx, toolCtx workflow.Context, s Scope, st Step, risk string) (ToolOutcome, error) {
 	var out ToolOutcome
-	if err := workflow.ExecuteActivity(toolCtx, acts.CallTool, CallInput{Scope: s, Step: st}).Get(ctx, &out); err != nil {
+	if err := workflow.ExecuteActivity(toolCtx, acts.CallTool, CallInput{Scope: s, Step: st, Risk: risk}).Get(ctx, &out); err != nil {
 		return out, err
 	}
 	if out.ApprovalID == "" {
@@ -146,7 +146,7 @@ func (w Workflows) runStep(ctx, toolCtx workflow.Context, s Scope, st Step) (Too
 	}
 	var again ToolOutcome // fresh value: a decoded result must not inherit the old approval id
 	if err := workflow.ExecuteActivity(toolCtx, acts.CallTool, CallInput{
-		Scope: s, Step: st,
+		Scope: s, Step: st, Risk: risk,
 		ApprovalID: out.ApprovalID,
 	}).Get(ctx, &again); err != nil {
 		return again, err

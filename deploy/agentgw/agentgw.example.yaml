@@ -12,6 +12,19 @@ tool_keys:
   "release:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 mcp_servers:
   - {name: demo-ops, credential: none}
+  # A server that needs a credential: `credential: environment` leases a 60-300 s token per
+  # call from the backend the calling environment's secret_backend names (Rule 26, M6).
+# Platform-defined secret backends; environments choose one by name (secret_backend).
+secret_backends:
+  - name: idp-dev
+    kind: token_exchange
+    token_endpoint: https://idp.example.internal/realms/surya/protocol/openid-connect/token
+    subject_token_file: /var/run/secrets/tokens/surya-agentgw
+    audiences: {"https://mcp.demo-ops.internal/mcp": demo-ops}
+# Web console (M6): a public OIDC client (authorization code + PKCE) served at /console/.
+console: {client_id: surya-console, max_streams_per_user: 4}
+# Decision traces are always stored in PostgreSQL; uncomment to also export OTel GenAI spans.
+# otel: {endpoint: "http://otel-collector.surya.svc:4318", service: surya-agentgw}
 # Kill switch controller and supervisory governor (M4). This process holds the halt-signing
 # key (seed in SURYA_HALT_KEY); data-plane processes only hold the public keys.
 nats: {url: "tls://nats.surya.svc:4222", creds_file: /etc/surya/nats/agentgw.creds}

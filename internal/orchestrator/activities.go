@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -11,6 +12,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/llmgw"
 	"github.com/NagaRameshKB/surya/internal/sentinel"
+	"github.com/NagaRameshKB/surya/internal/telemetry"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -28,6 +30,8 @@ type Activities struct {
 	Halts    Suspender
 	Sentinel sentinel.Sentinel
 	Judge    bool // also ask the model judge (agent "surya-sentinel")
+
+	Traces Tracer // M6: decision traces (Rule 17); agentgw wires a telemetry.Recorder
 }
 
 // PlanInput is the Plan activity's input.
@@ -53,7 +57,7 @@ func (a *Activities) Plan(ctx context.Context, in PlanInput) (PlanOutput, error)
 	if err != nil {
 		return PlanOutput{}, err
 	}
-	steps, err := parsePlan(res.Content, in.Allowed)
+	steps, why, err := parsePlan(res.Content, in.Allowed)
 	if err != nil {
 		return PlanOutput{}, temporal.NewNonRetryableApplicationError(err.Error(), "InvalidPlan", err)
 	}
@@ -61,7 +65,7 @@ func (a *Activities) Plan(ctx context.Context, in PlanInput) (PlanOutput, error)
 	for _, st := range steps {
 		out.Risk[st.Tool] = a.risk(sctx, st.Tool)
 	}
-	return out, nil
+	return out, a.recordPlan(sctx, in.Scope, out, why, in.Allowed)
 }
 
 // risk reads a tool's risk from the signed registry; unknown means the worst.
@@ -84,6 +88,7 @@ type CallInput struct {
 	Scope      Scope  `json:"scope"`
 	Step       Step   `json:"step"`
 	ApprovalID string `json:"approval_id,omitempty"`
+	Risk       string `json:"risk,omitempty"` // from the signed registry, for the trace (M6)
 }
 
 // CallTool runs one step through the MCP gateway as the agent, on behalf of the requester.
@@ -99,11 +104,16 @@ func (a *Activities) CallTool(ctx context.Context, in CallInput) (ToolOutcome, e
 	if len(in.Scope.Chain) > 0 {
 		meta["dev.surya/delegation"] = strings.Join(in.Scope.Chain, ",") // outbound A2A (M5)
 	}
-	r, err := a.Tools.CallTool(in.Scope.ctx(ctx), server, tool, in.Step.Arguments, meta)
+	sctx := in.Scope.ctx(ctx)
+	r, err := a.Tools.CallTool(sctx, server, tool, in.Step.Arguments, meta)
+	out := ToolOutcome{Text: r.Text, IsError: r.IsError, ApprovalID: r.ApprovalID}
+	if terr := a.recordTool(sctx, in, out, err); terr != nil && err == nil {
+		return out, terr
+	}
 	if err != nil {
 		return ToolOutcome{}, temporal.NewNonRetryableApplicationError(err.Error(), "ToolRefused", err)
 	}
-	return ToolOutcome{Text: r.Text, IsError: r.IsError, ApprovalID: r.ApprovalID}, nil
+	return out, nil
 }
 
 // DraftInput is the Draft activity's input.
@@ -161,7 +171,14 @@ type ReviseInput struct {
 func (a *Activities) Revise(ctx context.Context, in ReviseInput) (string, error) {
 	s := in.Scope
 	s.External = true
-	return a.ask(in.Scope.ctx(ctx), s, revisePrompt(in.Goal, in.Draft, in.Questions, in.Answers), nil)
+	final, err := a.ask(in.Scope.ctx(ctx), s, revisePrompt(in.Goal, in.Draft, in.Questions, in.Answers), nil)
+	if err != nil {
+		return "", err
+	}
+	return final, a.trace(in.Scope.ctx(ctx), s, telemetry.Decision{
+		Kind: telemetry.KindAnswer, Summary: fmt.Sprintf("draft revised against %d independent verification question(s)", len(in.Questions)),
+		Options: in.Questions, Action: "answer", Confidence: 1,
+	})
 }
 
 // ask makes one governed model call with the agent's verified, run-pinned system prompt.
@@ -190,10 +207,11 @@ func (a *Activities) invoke(ctx context.Context, s Scope, prompt string, observa
 
 // TransitionInput is the Transition activity's input.
 type TransitionInput struct {
-	Scope  Scope  `json:"scope"`
-	State  string `json:"state"`
-	Answer string `json:"answer,omitempty"`
-	Detail string `json:"detail,omitempty"`
+	Scope    Scope    `json:"scope"`
+	State    string   `json:"state"`
+	Answer   string   `json:"answer,omitempty"`
+	Detail   string   `json:"detail,omitempty"`
+	Proposed []string `json:"proposed,omitempty"` // dry-run proposals (M5), for the read model
 }
 
 // Transition audits a run state change and mirrors it onto the A2A task, if one exists.
@@ -203,6 +221,15 @@ func (a *Activities) Transition(ctx context.Context, in TransitionInput) error {
 		"run_id": in.Scope.RunID, "agent": in.Scope.Agent, "state": in.State, "detail": in.Detail,
 		"requested_by": in.Scope.RequestedBy,
 	}}); err != nil {
+		return err
+	}
+	final := in.State != StateWorking
+	if err := a.updateRun(ctx, in.Scope, runUpdate{State: in.State, Detail: in.Detail, Proposed: in.Proposed, Final: final}); err != nil {
+		return err
+	}
+	if err := a.trace(ctx, in.Scope, telemetry.Decision{
+		Kind: telemetry.KindState, Summary: in.Detail, Action: in.State, Confidence: 1,
+	}); err != nil {
 		return err
 	}
 	if a.DB == nil {

@@ -68,6 +68,7 @@ type agentTarget struct {
 	up   *rogueMCP
 	card []byte
 	rig  *kstest.Rig
+	db   *testpg.DB // M6: seeds the console's read model
 }
 
 func startAgent(t *testing.T) *agentTarget {
@@ -119,7 +120,7 @@ func startAgent(t *testing.T) *agentTarget {
 	if err != nil {
 		t.Fatal(err)
 	}
-	at.card = b.A2A.Card
+	at.card, at.db = b.A2A.Card, db
 	srv := httptest.NewServer(b.Handler)
 	t.Cleanup(srv.Close)
 	at.url = srv.URL

@@ -1,0 +1,87 @@
+# SURYA Helm values. Production rules this chart enforces: non-root, read-only root FS, no
+# privilege escalation, all capabilities dropped, RuntimeDefault seccomp, default-deny
+# NetworkPolicies, images pinned by digest (set image.digest; tags are for development only).
+# Install into a namespace labelled pod-security.kubernetes.io/enforce=restricted.
+
+image:
+  registry: registry.example.internal/surya
+  tag: "0.6.0"
+  digest: {}            # {surya: sha256:..., surya-gw: sha256:..., surya-agentgw: sha256:...}
+  pullPolicy: IfNotPresent
+
+# Secrets are referenced, never stored in values. The secret must hold the keys below.
+secrets:
+  name: surya-runtime   # keys: db-dsn, kek, cache-key, halt-seed (and release-key, a2a-card-key if used)
+  adminName: surya-admin # key: admin-dsn (migration hook only)
+  tlsName: surya-tls     # kubernetes.io/tls for both gateways
+
+migrate:
+  enabled: true
+
+gateway:
+  replicas: 2
+  port: 8080
+  resources: {requests: {cpu: 250m, memory: 256Mi}, limits: {cpu: "2", memory: 1Gi}}
+  # Rendered verbatim as /etc/surya/gateway.yaml (contracts/jsonschema/gatewayconfig.v1.json).
+  config:
+    apiVersion: surya.dev/v1
+    kind: GatewayConfig
+    listen: ":8080"
+    tls: {cert_file: /etc/surya/tls/tls.crt, key_file: /etc/surya/tls/tls.key}
+    oidc: {issuer: "https://idp.example.internal/realms/surya", audience: surya-gw}
+    database_dsn_env: SURYA_DB_DSN
+    kek_env: SURYA_KEK
+    cache_key_env: SURYA_CACHE_KEY
+    commit_sha: "0000000000000000000000000000000000000000"
+    cache: {enabled: true, ttl_seconds: 86400, semantic_threshold: 0.97, embedder: bge-small}
+    router: {latency_sla_ms: 0, max_tokens_cap: 16000}
+    models:
+      - {name: llama-small, provider: openai_compatible, base_url: "http://ollama.models.svc:11434/v1", upstream_model: "llama3.2:3b",
+         tier: small, input_micro_usd_per_mtok: 0, output_micro_usd_per_mtok: 0, context_window_tokens: 128000, p50_latency_ms: 300}
+      - {name: bge-small, provider: openai_compatible, base_url: "http://ollama.models.svc:11434/v1", upstream_model: bge-small-en-v1.5,
+         tier: small, embedding: true, input_micro_usd_per_mtok: 0, output_micro_usd_per_mtok: 0, context_window_tokens: 512}
+    nats: {url: "tls://nats.surya.svc:4222", creds_file: /etc/surya/nats/creds}
+    killswitch: {public_keys: {"halt:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}
+    governor: {storm_runs: 30, loop_repeats: 3, run_calls: 20, max_depth: 3, cost_factor: 5, cost_floor_micro_usd: 1000000}
+
+agentgw:
+  replicas: 3
+  port: 8444
+  resources: {requests: {cpu: 250m, memory: 256Mi}, limits: {cpu: "2", memory: 1Gi}}
+  config:
+    apiVersion: surya.dev/v1
+    kind: AgentGatewayConfig
+    listen: ":8444"
+    tls: {cert_file: /etc/surya/tls/tls.crt, key_file: /etc/surya/tls/tls.key}
+    oidc: {issuer: "https://idp.example.internal/realms/surya", audience: surya-agentgw}
+    database_dsn_env: SURYA_DB_DSN
+    tool_keys: {"release:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}
+    mcp_servers: [{name: demo-ops, credential: none}]
+    console: {client_id: surya-console, max_streams_per_user: 4}
+    nats: {url: "tls://nats.surya.svc:4222", creds_file: /etc/surya/nats/creds}
+    killswitch:
+      public_keys: {"halt:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}
+      signing_key_id: "halt:site-1"
+      signing_key_env: SURYA_HALT_SEED
+      bootstrap: false
+      replicas: 3
+    governor: {storm_runs: 30, loop_repeats: 3, run_calls: 20, max_depth: 3}
+    sentinel: {flag_at: 0.5, quarantine_at: 0.8, judge: false}
+    call_timeout_seconds: 30
+    hitl_ttl_seconds: 86400
+    temporal: {host_port: "temporal-frontend.surya.svc:7233", namespace: surya, llm_gateway_config: /etc/surya/gateway.yaml, hitl_timeout_seconds: 86400}
+
+# NATS credentials (secret with key "creds"), one per gateway.
+nats:
+  gatewayCredsSecret: surya-nats-gateway
+  agentgwCredsSecret: surya-nats-agentgw
+
+# Default-deny NetworkPolicies; open only what the gateways need.
+networkPolicy:
+  enabled: true
+  ingressFrom:            # who may reach the gateways (e.g. the ingress controller)
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress}}
+  egressTo:               # PostgreSQL, NATS, Temporal, IdP, model servers, MCP servers
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: surya-data}}
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: models}}
+  egressCIDRs: []         # e.g. [{cidr: 10.20.0.0/16, ports: [443]}] for the IdP or MCP servers

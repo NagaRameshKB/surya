@@ -39,8 +39,10 @@ type TraceEvent struct {
 	PolicyChecks      []*PolicyCheck         `protobuf:"bytes,11,rep,name=policy_checks,json=policyChecks,proto3" json:"policy_checks,omitempty"`
 	InputTrust        TrustLevel             `protobuf:"varint,12,opt,name=input_trust,json=inputTrust,proto3,enum=surya.v1.TrustLevel" json:"input_trust,omitempty"`
 	Redacted          bool                   `protobuf:"varint,13,opt,name=redacted,proto3" json:"redacted,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// M6: which decision this records: plan, guard, tool, answer or state.
+	DecisionKind  string `protobuf:"bytes,14,opt,name=decision_kind,json=decisionKind,proto3" json:"decision_kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TraceEvent) Reset() {
@@ -164,6 +166,13 @@ func (x *TraceEvent) GetRedacted() bool {
 	return false
 }
 
+func (x *TraceEvent) GetDecisionKind() string {
+	if x != nil {
+		return x.DecisionKind
+	}
+	return ""
+}
+
 type PolicyCheck struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"` // e.g. "prompt_signature", "intent_sentinel", "tool_registry", "budget"
@@ -228,7 +237,7 @@ var File_surya_v1_trace_event_proto protoreflect.FileDescriptor
 
 const file_surya_v1_trace_event_proto_rawDesc = "" +
 	"\n" +
-	"\x1asurya/v1/trace_event.proto\x12\bsurya.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15surya/v1/common.proto\"\x85\x04\n" +
+	"\x1asurya/v1/trace_event.proto\x12\bsurya.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15surya/v1/common.proto\"\xaa\x04\n" +
 	"\n" +
 	"TraceEvent\x12\x19\n" +
 	"\btrace_id\x18\x01 \x01(\tR\atraceId\x12\x17\n" +
@@ -248,7 +257,8 @@ const file_surya_v1_trace_event_proto_rawDesc = "" +
 	"\rpolicy_checks\x18\v \x03(\v2\x15.surya.v1.PolicyCheckR\fpolicyChecks\x125\n" +
 	"\vinput_trust\x18\f \x01(\x0e2\x14.surya.v1.TrustLevelR\n" +
 	"inputTrust\x12\x1a\n" +
-	"\bredacted\x18\r \x01(\bR\bredacted\"Q\n" +
+	"\bredacted\x18\r \x01(\bR\bredacted\x12#\n" +
+	"\rdecision_kind\x18\x0e \x01(\tR\fdecisionKind\"Q\n" +
 	"\vPolicyCheck\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06passed\x18\x02 \x01(\bR\x06passed\x12\x16\n" +

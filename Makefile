@@ -19,7 +19,8 @@ TRIVY_FLAGS := --skip-version-check --disable-telemetry
 PG := scripts/pg-test.sh
 
 .PHONY: help tools fmt gen check-gen lint check-limits test-unit test-int test-policy test-rls test-tooling \
-        sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean
+        sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean \
+        web-deps web-build check-web test-web test-chaos test-redteam check-deploy airgap-bundle
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -43,7 +44,7 @@ lint: tools check-limits check-gen ## gofumpt, vet, staticcheck, buf lint/breaki
 	@test -z "$$(gofumpt -l $(GO_SRC))" || { gofumpt -l $(GO_SRC); echo "run make fmt"; exit 1; }
 	go vet $(GO_PKGS)
 	staticcheck $(GO_PKGS)
-	go vet -tags=rls,integration,dast,bench ./test/...
+	go vet -tags=rls,integration,dast,bench,web,chaos,redteam ./test/...
 	buf lint
 	@scripts/buf-breaking.sh
 	opa fmt --fail -l policy/rego
@@ -61,6 +62,7 @@ test-unit: ## Go unit tests (real PostgreSQL via scripts/pg-test.sh) + >=85% cov
 
 test-int: ## Integration suites (real PostgreSQL, in-process OIDC issuer, OPA)
 	@scripts/suite.sh test-int M1 test/integration $(PG) go test -race -tags=integration -count=1 ./test/integration/...
+	$(PG) scripts/check-runbook-sql.sh
 
 test-rls: ## PostgreSQL Row-Level Security proofs as non-superuser app role
 	@scripts/suite.sh test-rls M1 test/rls $(PG) go test -race -tags=rls -count=1 ./test/rls/...
@@ -96,8 +98,11 @@ bench-killswitch: ## Kill-switch SLA: 20 processes, 3,000 bound contexts, teleme
 
 sbom: tools ## CycloneDX + SPDX SBOMs into build/sbom/
 	@mkdir -p $(BUILD)/sbom
+	@# syft reads Go licenses from the module cache: fetch every module in the graph first, or
+	@# modules not compiled on this platform show as NOASSERTION and the gate (rightly) fails.
+	go mod download all
 	SYFT_CHECK_FOR_APP_UPDATE=false SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES=true syft scan dir:. -q \
-	  --exclude './.bin/**' --exclude './build/**' \
+	  --exclude './.bin/**' --exclude './build/**' --exclude './web/node_modules/**' \
 	  -o cyclonedx-json=$(BUILD)/sbom/repo.cdx.json -o spdx-json=$(BUILD)/sbom/repo.spdx.json
 	cyclonedx-gomod mod -licenses -json -output $(BUILD)/sbom/go-mod.cdx.json .
 	@echo "sbom: $$(jq '.components | length' $(BUILD)/sbom/repo.cdx.json) components -> $(BUILD)/sbom/"
@@ -105,7 +110,40 @@ sbom: tools ## CycloneDX + SPDX SBOMs into build/sbom/
 sec-license: tools sbom ## Permissive license gate (deny-by-default, OPA)
 	@scripts/license-audit.sh
 
-verify-all: lint test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast bench-killswitch ## Everything CI runs
+web-deps: ## Install the console's locked npm dependencies (web/package-lock.json)
+	cd web && npm ci --no-audit --no-fund --ignore-scripts
+
+web-build: web-deps ## Typecheck and build the console into web/dist (embedded by surya-agentgw)
+	cd web && npm run -s build
+
+check-web: web-build ## Fail if the committed web/dist does not match a fresh build of web/src
+	@if [ -n "$$(git status --porcelain -- web/dist)" ]; then git status --short -- web/dist; \
+	  echo "FAIL web/dist is stale: commit the output of make web-build"; exit 1; fi; echo "ok   web/dist matches web/src"
+
+test-web: web-deps ## Console logic tests (node:test) + browser e2e in Chromium against a real agentgw
+	cd web && npm test && npm run -s typecheck
+	@scripts/suite.sh test-web M6 test/web $(PG) go test -tags=web -count=1 ./test/web/...
+
+test-chaos: ## Dependency outages (NATS, PostgreSQL, Temporal, IdP) fail closed against a running agentgw
+	@scripts/suite.sh test-chaos M6 test/chaos $(PG) go test -race -tags=chaos -count=1 ./test/chaos/...
+
+test-redteam: ## Every red-team corpus probe through a real AgentRun: caught, never a gated tool call
+	@scripts/suite.sh test-redteam M6 test/redteam go test -race -tags=redteam -count=1 -v -run TestRedTeamCorpusThroughAgentRuns ./test/redteam/...
+
+check-deploy: tools ## Helm lint + render + kubeconform (strict), compose config; shipped configs load (go test)
+	helm lint --strict deploy/helm/surya
+	@mkdir -p $(BUILD)
+	helm template surya deploy/helm/surya --kube-version 1.31.0 > $(BUILD)/helm-rendered.yaml
+	kubeconform -strict -summary -kubernetes-version 1.31.0 $(BUILD)/helm-rendered.yaml
+	POSTGRES_PASSWORD=x SURYA_ADMIN_DSN=x SURYA_DB_DSN=x SURYA_HALT_SEED=x SURYA_KEK=x SURYA_CACHE_KEY=x \
+	  docker compose -f deploy/compose/compose.yaml config -q
+	go test -count=1 -run 'TestDeployConfigsLoad|TestHelmValuesConfigsLoad' ./internal/agentgw/
+	@echo "check-deploy: ok"
+
+airgap-bundle: tools ## Offline install bundle into OUT=<dir> (see docs/runbooks/airgap.md)
+	deploy/airgap/bundle.sh $(OUT) $(BUNDLE_FLAGS)
+
+verify-all: lint check-web check-deploy test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast test-chaos test-redteam bench-killswitch ## Everything CI runs
 	@echo "verify-all: PASS"
 
 clean: ## Remove build outputs

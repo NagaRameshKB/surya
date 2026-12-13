@@ -56,6 +56,13 @@ tenant_level := {"environment.manage", "github.bind"}
 
 strong_acr := {"mfa", "phr", "phrh"}
 
+# Rule 26 (M6): the environment's policy profile, looked up server-side from the environment
+# the action targets. "default" is the base rules; "strict" adds MFA for every change and a
+# human approval for every non-read tool call. Any other name denies everything.
+known_profiles := {"default", "strict"}
+
+profile := object.get(input, ["env", "profile"], "default")
+
 granted contains action if {
 	some role in input.principal.roles
 	some action in permissions[role]
@@ -117,6 +124,18 @@ deny contains "a global lift must be confirmed by a second operator" if {
 	input.resource.requested_by == input.principal.subject
 }
 
+# Rule 26 (M6): see known_profiles.
+deny contains $"unknown policy profile \"{profile}\"" if not profile in known_profiles
+
+# A tool write is not refused here: strict makes it pause for a human (hitl_trigger), and that
+# reviewer's decision (hitl.decide, mutating) needs MFA.
+deny contains "strict profile: every change requires MFA (acr)" if {
+	profile == "strict"
+	input.action in mutating
+	input.action != "tool.call.write"
+	not input.principal.acr in strong_acr
+}
+
 # A tool write carrying a consumed human approval: the reviewer's decision already required
 # MFA in prod (hitl.decide is mutating), so the strong factor is the reviewer's.
 approved_tool_write if {
@@ -139,6 +158,8 @@ hitl_trigger if input.resource.requires_hitl == true
 hitl_trigger if input.resource.destructive == true
 
 hitl_trigger if input.resource.requires_approval_for_write == true
+
+hitl_trigger if profile == "strict"
 
 # METADATA
 # description: The single decision document consumed by internal/authz.

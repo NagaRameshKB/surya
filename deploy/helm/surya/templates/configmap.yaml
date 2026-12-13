@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: surya-config
+  labels: {{- include "surya.labels" . | nindent 4 }}
+data:
+  gateway.yaml: |
+{{ toYaml .Values.gateway.config | indent 4 }}
+  agentgw.yaml: |
+{{ toYaml .Values.agentgw.config | indent 4 }}

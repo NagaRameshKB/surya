@@ -37,6 +37,15 @@ type Config struct {
 		Name       string `json:"name"`
 		Credential string `json:"credential"`
 	} `json:"mcp_servers"`
+	SecretBackends []struct {
+		Name             string            `json:"name"`
+		Kind             string            `json:"kind"`
+		TokenEndpoint    string            `json:"token_endpoint"`
+		RevokeEndpoint   string            `json:"revoke_endpoint"`
+		ClientID         string            `json:"client_id"`
+		SubjectTokenFile string            `json:"subject_token_file"`
+		Audiences        map[string]string `json:"audiences"`
+	} `json:"secret_backends"`
 	CallTimeoutSeconds int `json:"call_timeout_seconds"`
 	HITLTTLSeconds     int `json:"hitl_ttl_seconds"`
 	Temporal           *struct {
@@ -56,6 +65,15 @@ type Config struct {
 		Endpoint         string `json:"endpoint"`
 		SubjectTokenFile string `json:"subject_token_file"`
 	} `json:"token_exchange"`
+	OTel *struct {
+		Endpoint string `json:"endpoint"`
+		Service  string `json:"service"`
+		Queue    int    `json:"queue"`
+	} `json:"otel"`
+	Console *struct {
+		ClientID          string `json:"client_id"`
+		MaxStreamsPerUser int    `json:"max_streams_per_user"`
+	} `json:"console"`
 	Release *struct {
 		KeyID         string `json:"key_id"`
 		SigningKeyEnv string `json:"signing_key_env"`
@@ -111,10 +129,14 @@ func Parse(raw []byte) (Config, error) {
 		if seen[s.Name] {
 			return Config{}, fmt.Errorf("agentgw: duplicate mcp server %q", s.Name)
 		}
-		if s.Credential != "none" {
-			return Config{}, fmt.Errorf("agentgw: server %q: credential backends are bound per environment by envmgr (M5); only \"none\" is accepted until then", s.Name)
-		}
 		seen[s.Name] = true
+	}
+	names := map[string]bool{}
+	for _, b := range c.SecretBackends {
+		if names[b.Name] {
+			return Config{}, fmt.Errorf("agentgw: duplicate secret backend %q", b.Name)
+		}
+		names[b.Name] = true
 	}
 	return c, nil
 }

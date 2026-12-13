@@ -14,3 +14,5 @@ go  gofumpt         mvdan.cc/gofumpt                                   v0.12.0
 go  cyclonedx-gomod github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod v1.12.0
 go  buf             github.com/bufbuild/buf/cmd/buf                    v1.76.0
 go  protoc-gen-go   google.golang.org/protobuf/cmd/protoc-gen-go        v1.36.12
+go  helm            helm.sh/helm/v3/cmd/helm                           v3.22.2
+go  kubeconform     github.com/yannh/kubeconform/cmd/kubeconform       v0.8.0

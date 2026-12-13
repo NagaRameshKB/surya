@@ -34,7 +34,7 @@ func do(t *testing.T, ctx context.Context, st *hitl.Store, method, path, body st
 
 func TestApprovalsHTTP(t *testing.T) {
 	e := newEnv(t)
-	id, _ := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice", "")
+	id, _ := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice", "", nil)
 	bob := e.as("dev", "dev", "bob", "pwd", "hitl_reviewer")
 	if c, out := do(t, bob, e.st, "GET", "/v1/approvals", ""); c != 200 || len(out["approvals"].([]any)) != 1 {
 		t.Fatalf("list %d %v", c, out)

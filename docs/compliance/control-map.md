@@ -16,5 +16,5 @@ certification claim. Evidence column names the test or artefact that proves the 
 | Change mgmt: Git, CODEOWNERS, signed promotion, rollback | 8.32, 8.25 | CC8.1 | Art. 25 | — | promotion tests (M5); CODEOWNERS (M0) |
 | Secure SDLC: SAST, DAST, SCA, secrets, SBOM, license gate | 8.25–8.29, 5.21 | CC7.1, CC8.1 | Art. 32 | s.8(5) | `make verify-all` in CI (M0+) |
 | Supplier / supply-chain security (pinned tools, SHA Actions) | 5.19–5.23 | CC9.2 | Art. 28 | s.8(2) | tools.lock, Action pin test (M0) |
-| Data residency / air-gap deployment | 5.31, 7.x | CC6.4 | Ch. V (Art. 44+) | s.16 | air-gap runbook (M6) |
+| Data residency / air-gap deployment | 5.31, 7.x | CC6.4 | Ch. V (Art. 44+) | s.16 | `docs/runbooks/airgap.md`, `deploy/airgap/{bundle,verify}.sh` (M6) |
 | HITL approval for write/destructive actions | 5.3 (segregation), 8.32 | CC6.1, CC8.1 | Art. 22 | — | HITL workflow tests (M3) |

@@ -17,7 +17,8 @@ import (
 func planPrompt(goal string, tools []string) string {
 	sort.Strings(tools)
 	return "Task:\n" + goal + "\n\nAvailable tools: " + strings.Join(tools, ", ") +
-		"\nReply with only a JSON object {\"steps\":[{\"tool\":\"<server>/<tool>\",\"arguments\":{...}}]} " +
+		"\nReply with only a JSON object {\"steps\":[{\"tool\":\"<server>/<tool>\",\"arguments\":{...}}]," +
+		"\"reasoning\":{\"summary\":\"why\",\"options\":[\"alternatives considered\"],\"confidence\":0.0}} " +
 		fmt.Sprintf("with at most %d steps, using only the available tools. Use no tools if none are needed.", MaxSteps)
 }
 
@@ -50,21 +51,30 @@ func jsonSpan(s string, open, end byte) []byte {
 	return []byte(s[i : j+1])
 }
 
+// Reasoning is the planner's own account of its plan, for the trace inspector only. It is
+// untrusted model output: it is redacted and bounded and never drives any decision.
+type Reasoning struct {
+	Summary    string   `json:"summary"`
+	Options    []string `json:"options"`
+	Confidence float64  `json:"confidence"`
+}
+
 // parsePlan validates untrusted planner output against the agent's pack bindings.
-func parsePlan(out string, allowed []string) ([]Step, error) {
+func parsePlan(out string, allowed []string) ([]Step, Reasoning, error) {
 	var p struct {
 		Steps []struct {
 			Tool      string          `json:"tool"`
 			Arguments json.RawMessage `json:"arguments"`
 		} `json:"steps"`
+		Reasoning Reasoning `json:"reasoning"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(jsonSpan(out, '{', '}')))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&p); err != nil {
-		return nil, fmt.Errorf("%w: not the required JSON object", ErrInvalidPlan)
+		return nil, Reasoning{}, fmt.Errorf("%w: not the required JSON object", ErrInvalidPlan)
 	}
 	if len(p.Steps) > MaxSteps {
-		return nil, fmt.Errorf("%w: %d steps exceed the limit of %d", ErrInvalidPlan, len(p.Steps), MaxSteps)
+		return nil, Reasoning{}, fmt.Errorf("%w: %d steps exceed the limit of %d", ErrInvalidPlan, len(p.Steps), MaxSteps)
 	}
 	ok := map[string]bool{}
 	for _, t := range allowed {
@@ -73,19 +83,19 @@ func parsePlan(out string, allowed []string) ([]Step, error) {
 	steps := make([]Step, 0, len(p.Steps))
 	for _, s := range p.Steps {
 		if !ok[s.Tool] {
-			return nil, fmt.Errorf("%w: tool %q is not bound to this agent", ErrInvalidPlan, s.Tool)
+			return nil, Reasoning{}, fmt.Errorf("%w: tool %q is not bound to this agent", ErrInvalidPlan, s.Tool)
 		}
 		var args map[string]any
 		if json.Unmarshal(s.Arguments, &args) != nil || args == nil {
-			return nil, fmt.Errorf("%w: arguments of %q must be an object", ErrInvalidPlan, s.Tool)
+			return nil, Reasoning{}, fmt.Errorf("%w: arguments of %q must be an object", ErrInvalidPlan, s.Tool)
 		}
 		canon, err := audit.Canonical(args)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %v", ErrInvalidPlan, err)
+			return nil, Reasoning{}, fmt.Errorf("%w: %v", ErrInvalidPlan, err)
 		}
 		steps = append(steps, Step{Tool: s.Tool, Arguments: json.RawMessage(canon)})
 	}
-	return steps, nil
+	return steps, p.Reasoning, nil
 }
 
 // parseQuestions keeps at most MaxQuestions non-empty questions; garbage yields none.

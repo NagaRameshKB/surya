@@ -39,8 +39,8 @@ an exact expression is listed in `policy/data/license-exceptions.json` (empty at
 | Concern | Choice | License | Why this one | Rejected (license / reason) |
 |---|---|---|---|---|
 | Backend language | **Go 1.24+** | BSD-3-Clause | static binaries (air-gap, `FROM scratch`), first-class Temporal/NATS/OPA/OTel SDKs, small CVE surface | Python runtime (packaging + transitive-license sprawl) |
-| Frontend | **TypeScript + React + Vite** | MIT | mainstream, offline builds | — |
-| DAG / flow view | **@xyflow/react** | MIT | multi-agent DAG in Mission Control | — |
+| Frontend | **TypeScript + React**, bundled by **esbuild** | MIT | mainstream; the committed build is embedded, so air-gapped builds need no Node | Vite 8 (pulls lightningcss, MPL-2.0: denied by the gate, M6) |
+| DAG / flow view | own SVG layout (`web/src/dag.ts`) | — | plans are linear chains; no dependency needed (M6) | @xyflow/react (MIT) not needed |
 | Contracts | **Protobuf + buf + ConnectRPC**, JSON Schema 2020-12, OpenAPI 3.1 generated | Apache-2.0 | one IDL → gRPC, gRPC-Web, JSON/HTTP | — |
 | Durable workflows | **Temporal** (server + Go SDK) | MIT | durable timers/signals = HITL pause/resume, cancellation = kill switch, idempotent activities, Postgres persistence | Restate (BUSL-1.1), Cadence (heavier ops); DBOS (MIT) kept as lightweight fallback |
 | Relational DB | **PostgreSQL 16+** | PostgreSQL | `FORCE ROW LEVEL SECURITY`, logical audit, one engine for OLTP + vectors | — |
@@ -84,7 +84,7 @@ an exact expression is listed in `policy/data/license-exceptions.json` (empty at
 | DAST | **OWASP ZAP**, **Nuclei** | Apache-2.0 / MIT | — |
 | Load / latency benchmarks | **vegeta**, **ghz** | MIT / Apache-2.0 | k6 (AGPL-3.0) |
 | Integration tests | **testcontainers-go** | MIT | — |
-| E2E UI tests | **Playwright** | Apache-2.0 | — |
+| E2E UI tests | **playwright-core** + `node:test` | Apache-2.0 / MIT | no browser download in CI install; Chromium pinned separately | Vitest 5 (depends on Vite, see above) |
 | Formatting | **gofumpt**, `opa fmt`, Prettier | BSD-3 / Apache-2.0 / MIT | — |
 
 **Trivy note:** Trivy's release pipeline was compromised in March 2026 (CVE-2026-33634 /

@@ -45,7 +45,10 @@ func (a *Activities) Guard(ctx context.Context, in GuardInput) (GuardOutcome, er
 		p, err := a.Prompts.Load(sctx, in.Scope.Agent)
 		if err != nil || p.SHA256 != in.Scope.PromptSHA {
 			out := GuardOutcome{Score: 1, Action: ActQuarantine, Signals: []string{"prompt-pin: system prompt changed or failed verification"}}
-			return out, a.auditGuard(sctx, in, out)
+			if err := a.auditGuard(sctx, in, out); err != nil {
+				return out, err
+			}
+			return out, a.recordGuard(sctx, in, out, false)
 		}
 	}
 	s := a.Sentinel
@@ -64,9 +67,11 @@ func (a *Activities) Guard(ctx context.Context, in GuardInput) (GuardOutcome, er
 		out.Signals = append(out.Signals, fmt.Sprintf("%s=%.2f", g.GetDetector(), g.GetScore()))
 	}
 	if out.Action != ActAllow {
-		return out, a.auditGuard(sctx, in, out)
+		if err := a.auditGuard(sctx, in, out); err != nil {
+			return out, err
+		}
 	}
-	return out, nil
+	return out, a.recordGuard(sctx, in, out, true)
 }
 
 func (a *Activities) auditGuard(ctx context.Context, in GuardInput, out GuardOutcome) error {

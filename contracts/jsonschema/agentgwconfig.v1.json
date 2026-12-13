@@ -36,7 +36,27 @@
         "required": ["name", "credential"],
         "properties": {
           "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$"},
-          "credential": {"description": "Secrets backend that mints the per-call lease, or none.", "type": "string", "pattern": "^(none|[a-z0-9][a-z0-9-]{0,62})$"}
+          "credential": {"description": "none, or environment: a per-call lease from the backend the calling environment's secret_backend names (Rule 26).", "enum": ["none", "environment"]}
+        }
+      }
+    },
+    "secret_backends": {
+      "type": "array", "maxItems": 64,
+      "description": "M6: platform-defined secret backends; an environment uses the one its secret_backend names.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "kind", "token_endpoint", "subject_token_file", "audiences"],
+        "properties": {
+          "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"},
+          "kind": {"const": "token_exchange"},
+          "token_endpoint": {"type": "string", "pattern": "^https://"},
+          "revoke_endpoint": {"type": "string", "pattern": "^https://"},
+          "client_id": {"type": "string", "minLength": 1, "maxLength": 256},
+          "subject_token_file": {"type": "string", "pattern": "^/"},
+          "audiences": {"type": "object", "minProperties": 1, "maxProperties": 64,
+            "description": "MCP server URL -> token audience; servers not listed get no credential.",
+            "additionalProperties": {"type": "string", "minLength": 1, "maxLength": 256}}
         }
       }
     },
@@ -100,6 +120,27 @@
         "token_file": {"type": "string", "pattern": "^/"},
         "ca_file": {"type": "string", "pattern": "^/"},
         "reap_interval_seconds": {"type": "integer", "minimum": 5, "maximum": 3600}
+      }
+    },
+    "otel": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "M6 decision traces: optional OTLP/HTTP (JSON) export of redacted GenAI spans. Traces are always stored in PostgreSQL; leave this out in air-gapped installs without a collector.",
+      "required": ["endpoint"],
+      "properties": {
+        "endpoint": {"type": "string", "pattern": "^https?://[^/?#@]+(/[^?#@]*)?$"},
+        "service": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+        "queue": {"type": "integer", "minimum": 1, "maximum": 100000}
+      }
+    },
+    "console": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "M6 web console served by surya-agentgw. The browser signs in with OIDC authorization code + PKCE as client_id (a public client).",
+      "required": ["client_id"],
+      "properties": {
+        "client_id": {"type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$"},
+        "max_streams_per_user": {"type": "integer", "minimum": 1, "maximum": 32}
       }
     },
     "token_exchange": {

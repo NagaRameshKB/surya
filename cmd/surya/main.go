@@ -3,6 +3,8 @@
 //	surya audit verify --tenant <uuid> [--expect-head <seq>:<hash>] [--file chain.jsonl]
 //	surya audit export --tenant <uuid> > chain.jsonl
 //	surya release bundle --pack <dir> --repository <o/r> --repository-id <n> --commit <sha>
+//	surya db migrate                                  (SURYA_ADMIN_DSN, the database owner; M6)
+//	surya db create-tenant --name <n> --env dev=dev --env prod=prod
 //
 // Database access uses SURYA_AUDIT_DSN (connect as surya_auditor; never pass passwords as flags).
 package main
@@ -26,12 +28,16 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, out, errOut io.Writer, env func(string) string) int {
+	if len(args) >= 1 && args[0] == "db" {
+		return dbCommand(ctx, args[1:], out, errOut, env)
+	}
 	if len(args) >= 2 && args[0] == "release" && args[1] == "bundle" {
 		return releaseBundle(args[2:], out, errOut)
 	}
 	if len(args) < 2 || args[0] != "audit" || (args[1] != "verify" && args[1] != "export") {
 		fmt.Fprintln(errOut, "usage: surya audit {verify|export} --tenant <uuid> [--expect-head seq:hash] [--file path]")
 		fmt.Fprintln(errOut, "       surya release bundle --pack <dir> --repository <o/r> --repository-id <n> --commit <sha>")
+		fmt.Fprintln(errOut, "       surya db migrate | surya db create-tenant --name <n> --env <name>=<kind> ...")
 		return 2
 	}
 	fs := flag.NewFlagSet("surya audit "+args[1], flag.ContinueOnError)
