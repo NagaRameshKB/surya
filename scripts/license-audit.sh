@@ -51,6 +51,7 @@ if [[ "$d" == "0" ]]; then echo "ok   $n third-party components in SBOM, 0 denie
 lock="web/package-lock.json"
 echo "== console lockfile ($lock, dev dependencies included)"
 npm_in="build/sbom/license-input-npm.json"
+mkdir -p "$(dirname "$npm_in")"
 jq '{components: [ .packages | to_entries[] | select(.key != "")
   | {name: (.key | sub("^.*node_modules/"; "")), version: (.value.version // ""), scope: "npm",
      license: (.value.license // "NOASSERTION")} ]}' "$lock" > "$npm_in"
