@@ -62,9 +62,14 @@ REINDEX DATABASE surya;
 ALTER DATABASE surya REFRESH COLLATION VERSION;
 ```
 `REINDEX` locks each table while it rebuilds; on a single node, run it in a quiet window or under
-a global halt ([killswitch-drill.md](killswitch-drill.md)). The same Debian move brings OpenSSL
-3.5, which lets the database link use post-quantum key exchange: check with
-`surya tls check --required postgres://<host>:5432` ([post-quantum-tls.md](post-quantum-tls.md)).
+a global halt ([killswitch-drill.md](killswitch-drill.md)).
+
+The Debian move brings OpenSSL 3.5, but that alone does not make the database link
+post-quantum: PostgreSQL 16 still offers only the one curve in `ssl_ecdh_curve`, so
+`surya tls check postgres://<host>:5432` reports `CurveP256, post-quantum: no`. Post-quantum key
+exchange needs PostgreSQL 18 with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'`; that is a
+major-version upgrade (`pg_upgrade` or dump and restore), planned separately. Keep
+`post_quantum_tls: preferred` for PostgreSQL until then ([post-quantum-tls.md](post-quantum-tls.md)).
 
 ## Promotion is not an upgrade
 

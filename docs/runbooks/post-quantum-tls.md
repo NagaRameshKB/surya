@@ -37,7 +37,7 @@ Each line says the TLS version, the negotiated group and whether it is post-quan
 | Peer | Post-quantum when | Notes |
 |---|---|---|
 | NATS | nats-server 2.11 or later (Go 1.24+) | Offers X25519MLKEM768 first by default. |
-| PostgreSQL | its OpenSSL is 3.5 or later | With OpenSSL 3.0 (Debian bookworm, Ubuntu 24.04) the link is TLS 1.3 with a classical group only; the repository's own test server shows exactly this. Images built on Debian trixie ship OpenSSL 3.5. Keep `preferred` until `surya tls check --required postgres://...` passes. |
+| PostgreSQL | PostgreSQL 18+ on OpenSSL 3.5+, with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` | PostgreSQL 16 and 17 offer the single curve in `ssl_ecdh_curve` (default `prime256v1`) and reject hybrid group names, so they are classical whatever their OpenSSL. PostgreSQL 18's default `ssl_groups` is `X25519:prime256v1`, also classical, so the hybrid group must be listed first. Keep `preferred` until `surya tls check --required postgres://...` passes. |
 | Temporal | frontend built with Go 1.24+ | Set `temporal.tls`; `required` refuses a plaintext Temporal link. |
 | Kubernetes API (sandbox) | Kubernetes 1.33+ (Go 1.24+) | |
 | OIDC provider | its TLS terminator supports X25519MLKEM768 | Many IdPs sit behind a CDN or load balancer: check that, not the IdP. |

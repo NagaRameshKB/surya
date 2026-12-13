@@ -60,7 +60,10 @@ the internal network, which `preferred` allows.
 ## Limits (stated, not hidden)
 
 - PostgreSQL with OpenSSL 3.0 negotiates TLS 1.3 with a classical group; `TestPostgresLink`
-  records this against the local test server. Post-quantum needs OpenSSL 3.5 on the server.
+  records this against the local test server. Post-quantum needs PostgreSQL 18 or later
+  (the `ssl_groups` setting, with a hybrid group listed) and OpenSSL 3.5 on the server.
+  PostgreSQL 16 and 17 pin one elliptic curve through `ssl_ecdh_curve`, so they stay classical
+  even on OpenSSL 3.5 (checked against `pgvector/pgvector:1.0.0-pg16`, Debian 13, OpenSSL 3.5).
 - Certificates and token signatures remain classical (ECDSA/RSA/Ed25519): post-quantum
   authentication is issues #9, #10 (hybrid ML-DSA for SURYA's own signatures) and #11.
 - The gateway that the agent gateway embeds for Temporal workers uses the agent gateway's
