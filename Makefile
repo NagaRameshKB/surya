@@ -21,7 +21,7 @@ PG := scripts/pg-test.sh
 .PHONY: help tools fmt gen check-gen lint check-limits test-unit test-int test-policy test-rls test-tooling \
         sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean \
         web-deps web-build check-web test-web test-chaos test-redteam check-deploy airgap-bundle \
-        images sec-images check-updates
+        images sec-images sec-images-third-party scan-images check-updates
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -150,9 +150,14 @@ images: ## Build the three first-party images locally (needs a Docker daemon; CI
 	for b in surya surya-gw surya-agentgw; do \
 	  docker build --build-arg BIN=$$b -t $(IMAGE_PREFIX)/$$b:local . || exit 1; done
 
-sec-images: images tools ## Fixable HIGH/CRITICAL CVEs in first-party and third-party images fail
-	@fail=0; for r in $(IMAGE_PREFIX)/surya:local $(IMAGE_PREFIX)/surya-gw:local \
-	  $(IMAGE_PREFIX)/surya-agentgw:local $$(deploy/airgap/third-party-images.sh); do \
+sec-images: images tools ## Fixable HIGH/CRITICAL CVEs in SURYA's own images fail (CI gate)
+	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$(IMAGE_PREFIX)/surya:local $(IMAGE_PREFIX)/surya-gw:local $(IMAGE_PREFIX)/surya-agentgw:local"
+
+sec-images-third-party: tools ## Same scan over the pinned third-party images (daily scan; patched by Dependabot bumps)
+	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$$(deploy/airgap/third-party-images.sh)"
+
+scan-images:
+	@fail=0; for r in $(SCAN_IMAGES); do \
 	  echo "== $$r"; $(BIN)/trivy image --skip-version-check --quiet --severity HIGH,CRITICAL \
 	    --ignore-unfixed --exit-code 1 "$$r" || fail=1; \
 	done; exit $$fail

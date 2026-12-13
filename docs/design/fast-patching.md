@@ -25,7 +25,7 @@ A CVE published against an unchanged dependency could therefore sit unnoticed.
 | 6 | Version updates have a **3-day cooldown**; security updates are exempt | A hijacked upstream release is usually pulled within days, so this limits exposure to it |
 | 7 | **Release workflow**: tag, manual run, or an automatic patch release after Dependabot changes on `main`. Images are scanned before push, signed keylessly, and get an SBOM attestation. The chart carries their digests; the air-gap bundle is signed keylessly | A merged fix ships without someone having to cut a release. Every artifact can be verified to come from this workflow |
 | 8 | `verify.sh` gains keyless verification (`--cosign-identity`, offline `--trusted-root`) | Air-gapped sites can verify release provenance without a long-lived signing key |
-| 9 | CI builds and scans the images on every PR (`make sec-images`) | The Dockerfile is exercised continuously, not only at release time |
+| 9 | CI builds and scans SURYA's own images on every PR (`make sec-images`); third-party images are scanned daily (`make sec-images-third-party`) | The Dockerfile is exercised continuously. Third-party images are not a PR gate: on 2026-12-13 the newest NATS, PostgreSQL/pgvector, Temporal and Ollama images all still had fixable HIGH/CRITICAL findings, which no SURYA PR can fix |
 
 ## Threats (STRIDE delta)
 
