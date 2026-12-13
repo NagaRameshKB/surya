@@ -21,6 +21,8 @@ initdb_args="$(jq -r '.environment.POSTGRES_INITDB_ARGS // ""' <<<"$svc")"
 printf '%s\n' "${cmd[@]}" | grep -q '^ssl_groups=X25519MLKEM768' ||
   { echo "check-pg-pq: compose postgres command has no hybrid ssl_groups" >&2; exit 1; }
 
+# The container runs as the calling user, which has no passwd entry there: client tools must be
+# given -U, or libpq cannot pick a user name and pg_isready reports "no attempt".
 # A certificate for 127.0.0.1 at the paths the compose command names. The container runs as the
 # calling user, so the 0600 key is readable without chown.
 umask 077
@@ -39,14 +41,14 @@ docker run -d --name "$name" --user "$uid:$gid" \
   -p 127.0.0.1::5432 "$image" "${cmd[@]}" >/dev/null
 
 for _ in $(seq 60); do
-  docker exec "$name" pg_isready -q -h 127.0.0.1 && break
+  docker exec "$name" pg_isready -q -U postgres -h 127.0.0.1 && break
   sleep 1
 done
-docker exec "$name" pg_isready -q -h 127.0.0.1 || { docker logs "$name" >&2; exit 1; }
+docker exec "$name" pg_isready -q -U postgres -h 127.0.0.1 || { docker logs "$name" >&2; exit 1; }
 port="$(docker port "$name" 5432/tcp | head -1 | sed 's/.*://')"
 
 echo "check-pg-pq: $image"
-docker exec "$name" psql -U postgres -Atc 'SELECT version()'
-[[ "$(docker exec "$name" psql -U postgres -Atc 'SHOW data_checksums')" == on ]] ||
+docker exec "$name" psql -X -U postgres -Atc 'SELECT version()'
+[[ "$(docker exec "$name" psql -X -U postgres -Atc 'SHOW data_checksums')" == on ]] ||
   { echo "check-pg-pq: data checksums are off" >&2; exit 1; }
 (cd "$root" && go run ./cmd/surya tls check --required --ca "$work/pki/tls.crt" "postgres://127.0.0.1:$port")
