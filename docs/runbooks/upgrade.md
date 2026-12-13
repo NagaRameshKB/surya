@@ -38,6 +38,39 @@ global halt for the window ([killswitch-drill.md](killswitch-drill.md)).
 2. Console smoke test and `GET /v1/halts/status`.
 3. Keep `killswitch.bootstrap: false`. An upgrade must never republish RESUMED over a halt.
 
+## Third-party image upgrades (Dependabot)
+
+Compose pins PostgreSQL, NATS, Temporal and Ollama by digest, and Dependabot proposes the bumps
+([patching.md](patching.md)). Most need nothing beyond `docker compose pull` and `up -d`. Two
+need a step after the restart:
+
+**pgvector major version (for example 0.8 to 1.0).** The image carries the new extension
+library, but each database keeps the old extension version until it is updated. As the DBA:
+```sql
+ALTER EXTENSION vector UPDATE;
+SELECT extversion FROM pg_extension WHERE extname = 'vector';   -- the new version
+```
+Helm sites with their own PostgreSQL do the same after upgrading pgvector there.
+
+**PostgreSQL image moving to a new Debian release** (for example pgvector `0.8.1-pg16`, Debian 12,
+to `1.0.0-pg16`, Debian 13). The data directory is compatible (same PostgreSQL major), but the
+C library's collation rules change, so text indexes may sort differently. PostgreSQL logs a
+"collation version mismatch" warning when this applies. Rebuild the indexes, then record the new
+version:
+```sql
+REINDEX DATABASE surya;
+ALTER DATABASE surya REFRESH COLLATION VERSION;
+```
+`REINDEX` locks each table while it rebuilds; on a single node, run it in a quiet window or under
+a global halt ([killswitch-drill.md](killswitch-drill.md)).
+
+The Debian move brings OpenSSL 3.5, but that alone does not make the database link
+post-quantum: PostgreSQL 16 still offers only the one curve in `ssl_ecdh_curve`, so
+`surya tls check postgres://<host>:5432` reports `CurveP256, post-quantum: no`. Post-quantum key
+exchange needs PostgreSQL 18 with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'`; that is a
+major-version upgrade (`pg_upgrade` or dump and restore), planned separately. Keep
+`post_quantum_tls: preferred` for PostgreSQL until then ([post-quantum-tls.md](post-quantum-tls.md)).
+
 ## Promotion is not an upgrade
 
 Agent and pack releases move between environments by promoting a signed bundle digest
