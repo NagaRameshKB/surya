@@ -7,6 +7,7 @@ bin regal    v0.43.0 https://github.com/open-policy-agent/regal/releases/downloa
 bin gitleaks v8.30.1 https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb gitleaks
 bin trivy    v0.77.0 https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 trivy
 bin syft     v1.57.2 https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b syft
+bin cosign   v3.1.6  https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
 go  staticcheck     honnef.co/go/tools/cmd/staticcheck                 v0.8.2
 go  gosec           github.com/securego/gosec/v2/cmd/gosec             v2.30.0
 go  govulncheck     golang.org/x/vuln/cmd/govulncheck                  v1.11.0
@@ -16,3 +17,4 @@ go  buf             github.com/bufbuild/buf/cmd/buf                    v1.76.0
 go  protoc-gen-go   google.golang.org/protobuf/cmd/protoc-gen-go        v1.36.12
 go  helm            helm.sh/helm/v3/cmd/helm                           v3.22.2
 go  kubeconform     github.com/yannh/kubeconform/cmd/kubeconform       v0.8.0
+go  actionlint      github.com/rhysd/actionlint/cmd/actionlint         v1.7.12

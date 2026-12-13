@@ -19,6 +19,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/sandbox"
 	"github.com/NagaRameshKB/surya/internal/secrets"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
+	"github.com/NagaRameshKB/surya/internal/tlspolicy"
 )
 
 // startHalts runs the kill-switch controller (heartbeats, API), the enforcer that applies
@@ -73,7 +74,7 @@ func startHalts(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer, r
 }
 
 // sandboxCluster builds the Kubernetes client for sandbox deletion, if configured. The CA file
-// is the only trust root for the API server.
+// is the only trust root for the API server; the link follows post_quantum_tls.
 func sandboxCluster(cfg Config) (*sandbox.Kube, error) {
 	sc := cfg.Sandbox
 	if sc == nil {
@@ -87,7 +88,11 @@ func sandboxCluster(cfg Config) (*sandbox.Kube, error) {
 	if !pool.AppendCertsFromPEM(pem) {
 		return nil, fmt.Errorf("agentgw: sandbox ca: no certificates in %s", sc.CAFile)
 	}
-	tr := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}}
+	mode, err := tlspolicy.Parse(cfg.PostQuantumTLS)
+	if err != nil {
+		return nil, err
+	}
+	tr := &http.Transport{TLSClientConfig: mode.Apply(&tls.Config{RootCAs: pool})}
 	return &sandbox.Kube{
 		BaseURL: sc.APIServer, Namespace: sc.Namespace, TokenFile: sc.TokenFile,
 		Client: &http.Client{Transport: tr, Timeout: 10 * time.Second},

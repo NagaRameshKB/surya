@@ -343,6 +343,18 @@
    "scope": "tooling"
   },
   {
+   "name": "cosign",
+   "version": "proposed",
+   "license": "Apache-2.0",
+   "scope": "tooling"
+  },
+  {
+   "name": "actionlint",
+   "version": "proposed",
+   "license": "MIT",
+   "scope": "tooling"
+  },
+  {
    "name": "cyclonedx-gomod",
    "version": "proposed",
    "license": "Apache-2.0",

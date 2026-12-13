@@ -1,0 +1,67 @@
+name: security-scan
+
+# Daily scan of main against fresh vulnerability data: new CVEs in dependencies that have
+# not changed since the last PR, in the images SURYA runs, and pinned tools or a Go toolchain
+# that fell behind. Findings open (or update) one issue labelled security-scan.
+# docs/runbooks/patching.md says what to do with it.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: daily security scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install pinned tools (SHA-256 verified)
+        run: make tools
+      - name: Go and npm dependencies (govulncheck, trivy)
+        id: deps
+        continue-on-error: true
+        shell: bash # -eo pipefail: the tee must not hide the exit status
+        run: make sec-vuln 2>&1 | tee build-deps.log
+      - name: Container images (first-party builds and every third-party image)
+        id: images
+        continue-on-error: true
+        shell: bash # -eo pipefail: the tee must not hide the exit status
+        run: |
+          fail=0
+          make sec-images 2>&1 | tee build-images.log || fail=1
+          make sec-images-third-party 2>&1 | tee -a build-images.log || fail=1
+          exit "$fail"
+      - name: Pinned toolchain and tools behind upstream
+        id: updates
+        continue-on-error: true
+        shell: bash # -eo pipefail: the tee must not hide the exit status
+        run: scripts/check-updates.sh 2>&1 | tee build-updates.log
+      - name: Open or update the security-scan issue
+        if: steps.deps.outcome == 'failure' || steps.images.outcome == 'failure' || steps.updates.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          DEPS: ${{ steps.deps.outcome }}
+          IMAGES: ${{ steps.images.outcome }}
+          UPDATES: ${{ steps.updates.outcome }}
+        run: scripts/scan-report.sh
+      - name: Fail the run when a vulnerability was found
+        if: steps.deps.outcome == 'failure' || steps.images.outcome == 'failure'
+        run: exit 1

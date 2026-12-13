@@ -10,12 +10,14 @@ Kubernetes Secret created out of band.
 | [install.md](install.md) | first install, single node (compose) or Kubernetes (Helm) |
 | [airgap.md](airgap.md) | building, carrying and installing the offline bundle |
 | [upgrade.md](upgrade.md) | moving to a new SURYA version (migrations, images by digest) |
+| [patching.md](patching.md) | a security fix: deadlines, the automatic fast lane, signed releases |
 | [key-rotation.md](key-rotation.md) | rotating the halt, release, tool, cache (KEK) and TLS keys |
 | [killswitch-drill.md](killswitch-drill.md) | the quarterly halt drill, and a real emergency halt |
 | [backup-restore.md](backup-restore.md) | backing up and restoring PostgreSQL, NATS and Temporal |
 | [disaster-recovery.md](disaster-recovery.md) | losing a node, a zone or the site |
 | [incident-response.md](incident-response.md) | a suspected compromise, injection or data leak |
 | [trace-retention.md](trace-retention.md) | purging decision traces and run rows past retention |
+| [post-quantum-tls.md](post-quantum-tls.md) | checking TLS peers and moving `post_quantum_tls` to `required` |
 
 Roles used below: **platform operator** (OIDC role `platform_operator`, MFA), **tenant admin**
 (`tenant_admin`), **DBA** (holds `SURYA_ADMIN_DSN`, the database owner/superuser), **auditor**

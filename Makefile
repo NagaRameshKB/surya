@@ -20,7 +20,8 @@ PG := scripts/pg-test.sh
 
 .PHONY: help tools fmt gen check-gen lint check-limits test-unit test-int test-policy test-rls test-tooling \
         sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean \
-        web-deps web-build check-web test-web test-chaos test-redteam check-deploy airgap-bundle
+        web-deps web-build check-web test-web test-chaos test-redteam check-deploy airgap-bundle \
+        images sec-images sec-images-third-party scan-images check-updates
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -50,6 +51,7 @@ lint: tools check-limits check-gen ## gofumpt, vet, staticcheck, buf lint/breaki
 	opa fmt --fail -l policy/rego
 	opa check --strict policy/rego
 	regal lint --format compact policy/rego
+	actionlint .github/workflows/*.yml
 	@echo "lint: ok"
 
 check-limits: ## CLAUDE.md < 200 lines, AGENTS.md symlink, source files < 300 lines
@@ -142,6 +144,26 @@ check-deploy: tools ## Helm lint + render + kubeconform (strict), compose config
 
 airgap-bundle: tools ## Offline install bundle into OUT=<dir> (see docs/runbooks/airgap.md)
 	deploy/airgap/bundle.sh $(OUT) $(BUNDLE_FLAGS)
+
+IMAGE_PREFIX ?= localhost/surya
+images: ## Build the three first-party images locally (needs a Docker daemon; CI and release)
+	for b in surya surya-gw surya-agentgw; do \
+	  docker build --build-arg BIN=$$b -t $(IMAGE_PREFIX)/$$b:local . || exit 1; done
+
+sec-images: images tools ## Fixable HIGH/CRITICAL CVEs in SURYA's own images fail (CI gate)
+	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$(IMAGE_PREFIX)/surya:local $(IMAGE_PREFIX)/surya-gw:local $(IMAGE_PREFIX)/surya-agentgw:local"
+
+sec-images-third-party: tools ## Same scan over the pinned third-party images (daily scan; patched by Dependabot bumps)
+	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$$(deploy/airgap/third-party-images.sh)"
+
+scan-images:
+	@fail=0; for r in $(SCAN_IMAGES); do \
+	  echo "== $$r"; $(BIN)/trivy image --skip-version-check --quiet --severity HIGH,CRITICAL \
+	    --ignore-unfixed --exit-code 1 "$$r" || fail=1; \
+	done; exit $$fail
+
+check-updates: ## Report Go toolchain and scripts/tools.lock versions behind upstream (network)
+	scripts/check-updates.sh
 
 verify-all: lint check-web check-deploy test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast test-chaos test-redteam bench-killswitch ## Everything CI runs
 	@echo "verify-all: PASS"

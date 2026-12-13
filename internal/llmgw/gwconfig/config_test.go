@@ -44,6 +44,10 @@ func TestConfigRejectsUnsafeValues(t *testing.T) {
 		"unknown embedder":       {"embedder: bge-small", "embedder: nope"},
 		"bad commit":             {`commit_sha: "0000000000000000000000000000000000000000"`, "commit_sha: 12345"},
 		"yaml syntax":            {"kind: GatewayConfig", "kind: [GatewayConfig"},
+		"unknown pq tls mode":    {"post_quantum_tls: preferred", "post_quantum_tls: off"},
+		"hmac jwt algorithm":     {"algorithms: [RS256, ES256, EdDSA]", "algorithms: [RS256, HS256]"},
+		"none jwt algorithm":     {"algorithms: [RS256, ES256, EdDSA]", "algorithms: [none]"},
+		"empty nats ca file":     {"nats: {url:", "nats: {ca_file: \"\", url:"},
 	}
 	for name, c := range cases {
 		if err := mutate(t, c[0], c[1]); err == nil {

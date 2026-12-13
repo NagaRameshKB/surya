@@ -17,7 +17,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 
@@ -28,6 +27,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/release/eval"
+	"github.com/NagaRameshKB/surya/internal/tlspolicy"
 	"github.com/NagaRameshKB/surya/web"
 )
 
@@ -56,13 +56,24 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if dsn == "" {
 		return fmt.Errorf("%s is not set", cfg.DatabaseDSNEnv)
 	}
-	pool, err := pgxpool.New(ctx, dsn)
+	mode, err := tlspolicy.Parse(cfg.PostQuantumTLS)
+	if err != nil {
+		return err
+	}
+	if err := mode.CheckListener(cfg.Listen, cfg.TLS != nil); err != nil {
+		return err
+	}
+	if err := mode.HardenDefaultTransport(); err != nil {
+		return err
+	}
+	pool, err := mode.Pool(ctx, dsn)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 	v, err := authn.New(ctx, authn.Config{
 		IssuerURL: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience, AllowedClients: cfg.OIDC.AllowedClients,
+		Algorithms: cfg.OIDC.Algorithms,
 	})
 	if err != nil {
 		return err
@@ -86,7 +97,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 			return err
 		}
 		d.LLM, d.Prompts = gw, gw.Prompts
-		c, err := client.DialContext(ctx, client.Options{HostPort: t.HostPort, Namespace: t.Namespace})
+		opts := client.Options{HostPort: t.HostPort, Namespace: t.Namespace}
+		if opts.ConnectionOptions.TLS, err = temporalTLS(mode, t.HostPort, t.TLS); err != nil {
+			return err
+		}
+		c, err := client.DialContext(ctx, opts)
 		if err != nil {
 			return err
 		}
@@ -111,5 +126,5 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if cfg.TLS != nil {
 		cert, key = cfg.TLS.CertFile, cfg.TLS.KeyFile
 	}
-	return httpx.Serve(ctx, gwconfig.Server(cfg.Listen, b.Handler), cert, key, log)
+	return httpx.Serve(ctx, gwconfig.Server(cfg.Listen, b.Handler, mode), cert, key, log)
 }

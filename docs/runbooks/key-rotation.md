@@ -90,7 +90,14 @@ connections stay open until the pods restart.
 Certificates are read at start: replace `tls.crt`/`tls.key` (or the `surya-tls` Secret) and
 roll the gateways. Console users only need to sign in again.
 
+Single-node internal PKI (NATS, PostgreSQL): certificates last 397 days. Bring the CA key back
+online, issue a new set into a new directory (`sudo ./make-pki.sh pki-2027`), swap it in for
+`deploy/compose/pki`, restart `postgres`, `nats` and the gateways, then move the CA key offline
+again. To change the CA itself, issue the new set and restart everything in one window: the
+gateways trust only `pki/ca.crt`.
+
 ## OIDC signing keys
 
 Rotated at the IdP. The gateways refetch JWKS on an unknown `kid`; publish the new key in the
-IdP's JWKS before it signs with it.
+IdP's JWKS before it signs with it. To change the signature algorithm (for example RS256 to
+ES256), add the new one to `oidc.algorithms` first, switch the IdP, then remove the old one.

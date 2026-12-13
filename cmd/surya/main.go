@@ -6,6 +6,7 @@
 //	surya db migrate                                  (SURYA_ADMIN_DSN, the database owner; M6)
 //	surya db create-tenant --name <n> --env dev=dev --env prod=prod
 //	surya keys generate [--alg ed25519|ed25519+mldsa65] | surya keys public < seed
+//	surya tls check [--required] [--ca file] postgres://db:5432 https://idp:443 ...
 //
 // Database access uses SURYA_AUDIT_DSN (connect as surya_auditor; never pass passwords as flags).
 package main
@@ -18,8 +19,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/NagaRameshKB/surya/internal/audit"
 )
@@ -35,6 +34,9 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, env func(str
 	if len(args) >= 1 && args[0] == "keys" {
 		return keysCommand(args[1:], stdin, out, errOut)
 	}
+	if len(args) >= 2 && args[0] == "tls" && args[1] == "check" {
+		return tlsCheck(ctx, args[2:], out, errOut)
+	}
 	if len(args) >= 2 && args[0] == "release" && args[1] == "bundle" {
 		return releaseBundle(args[2:], out, errOut)
 	}
@@ -43,6 +45,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, env func(str
 		fmt.Fprintln(errOut, "       surya release bundle --pack <dir> --repository <o/r> --repository-id <n> --commit <sha>")
 		fmt.Fprintln(errOut, "       surya db migrate | surya db create-tenant --name <n> --env <name>=<kind> ...")
 		fmt.Fprintln(errOut, "       surya keys generate [--alg ed25519|ed25519+mldsa65] | surya keys public < seed")
+		fmt.Fprintln(errOut, "       surya tls check [--required] [--ca file] <https|tls|postgres|nats>://host:port ...")
 		return 2
 	}
 	fs := flag.NewFlagSet("surya audit "+args[1], flag.ContinueOnError)
@@ -80,7 +83,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, env func(str
 		fmt.Fprintln(errOut, "SURYA_AUDIT_DSN is not set")
 		return 2
 	}
-	conn, err := pgx.Connect(ctx, dsn)
+	conn, err := connect(ctx, env, dsn)
 	if err != nil {
 		fmt.Fprintln(errOut, "connect:", err)
 		return 1

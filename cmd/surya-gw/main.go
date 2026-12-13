@@ -14,12 +14,11 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	"github.com/NagaRameshKB/surya/internal/authn"
 	"github.com/NagaRameshKB/surya/internal/httpx"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
+	"github.com/NagaRameshKB/surya/internal/tlspolicy"
 )
 
 func main() {
@@ -47,13 +46,24 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if dsn == "" {
 		return fmt.Errorf("%s is not set", cfg.DatabaseDSNEnv)
 	}
-	pool, err := pgxpool.New(ctx, dsn)
+	mode, err := tlspolicy.Parse(cfg.PostQuantumTLS)
+	if err != nil {
+		return err
+	}
+	if err := mode.CheckListener(cfg.Listen, cfg.TLS != nil); err != nil {
+		return err
+	}
+	if err := mode.HardenDefaultTransport(); err != nil {
+		return err
+	}
+	pool, err := mode.Pool(ctx, dsn)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
 	v, err := authn.New(ctx, authn.Config{
 		IssuerURL: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience, AllowedClients: cfg.OIDC.AllowedClients,
+		Algorithms: cfg.OIDC.Algorithms,
 	})
 	if err != nil {
 		return err
@@ -73,5 +83,5 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if cfg.TLS != nil {
 		cert, key = cfg.TLS.CertFile, cfg.TLS.KeyFile
 	}
-	return httpx.Serve(ctx, gwconfig.Server(cfg.Listen, h), cert, key, log)
+	return httpx.Serve(ctx, gwconfig.Server(cfg.Listen, h, mode), cert, key, log)
 }

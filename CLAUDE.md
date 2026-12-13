@@ -23,7 +23,7 @@ migrations/          ordered SQL, embedded; applied by internal/dbmigrate as adm
 policy/rego/         OPA policies (+ *_test.rego, 100% coverage required)
 policy/data/         OPA data (license allowlist, …)
 domain-packs/        pluggable data-only bundles; core-ops-demo is the reference pack
-deploy/              compose/ (single node), helm/surya (k8s), airgap/ (bundle.sh, verify.sh, images.txt)
+deploy/              compose/ (single node), helm/surya (k8s), airgap/ (bundle.sh, verify.sh, third-party-images.sh)
 web/                 React + TS console, esbuild; src/, test/ (node:test); dist/ is committed + go:embed
 test/                integration/, rls/, dast/, bench/, web/ (browser e2e), chaos/, redteam/ (build tags)
 internal/console     console API (runs, SSE, metrics, registry reads, studio validate) + static UI/CSP
@@ -38,10 +38,12 @@ internal/envmgr      org-defined environments (Rule 26 profile, budget, MCP allo
 internal/release     GitHub webhook + Actions OIDC ingest, signed bundles, promotion, rollback;
                      bundle/ (canonical bundle), github/ (HMAC + OIDC checks), eval/ (EvalRun gate)
 internal/sandbox     reaper + kube.go (cluster deletion of sandbox pods / network policies)
+internal/tlspolicy   post_quantum_tls: TLS 1.3 on every link, hybrid ML-KEM; probe for `surya tls check`
 deploy/github/       example keyless release workflow (Actions pinned by SHA)
 supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
 scripts/             verification scripts; tools.lock pins every tool by version + SHA-256
-docs/                architecture/, milestones/, compliance/, runbooks/ (install, airgap, keys, DR, …)
+docs/                architecture/, milestones/, design/ (post-M6), compliance/, runbooks/ (install, airgap, patching, …)
+.github/workflows/   ci (verify-all), security-scan (daily), dependabot-automerge, release (signed)
 .claude/             settings.json + hooks (secret blocking, formatting, schema checks)
 ```
 
@@ -62,6 +64,7 @@ docs/                architecture/, milestones/, compliance/, runbooks/ (install
 | governor / sentinel | anomaly + full-flow intent | be tenant-controllable |
 | release / envmgr | GitHub sync, signed bundles, promotion | rebuild between environments |
 | telemetry | OTel GenAI traces, runtime CoT, PII redaction | export unredacted PII |
+| tlspolicy | TLS 1.3 + hybrid ML-KEM on every link, `required` mode | allow TLS < 1.3; accept an unknown mode |
 | console | read views, SSE, studio validation, static UI | write the registry; serve without OPA + RLS |
 
 Dependency direction: `cmd -> internal/*`; `internal/*` depends on `contracts` and `tenancy`;
@@ -97,6 +100,7 @@ no cycles; domain packs are data and are never imported by Go code.
   agentgw config `console`, `otel`, `secret_backends`; profiles `default`/`strict` in authz Rego
 - DB: `migrations/*.sql` · RLS scope GUCs: `surya.tenant_id`, `surya.environment_id`, set only by
   `tenancy.WithTx` (transaction-local) · Audit hash preimage: `docs/milestones/M1-design.md`
+- TLS policy (issue 8) and token algorithms (issue 11): `docs/design/post-quantum-tls.md`
 - Policies: `policy/rego/surya/{authz,supplychain/license}` · License data:
   `policy/data/surya/license/data.json`
 
@@ -123,7 +127,9 @@ make test-chaos    # NATS/PostgreSQL/Temporal/IdP outages fail closed (tag chaos
 make test-redteam  # red-team corpus through real AgentRun workflows (tag redteam)
 make check-deploy  # helm lint/template + kubeconform, compose config, shipped configs load
 make airgap-bundle OUT=<dir>  # offline bundle; deploy/airgap/verify.sh <dir> checks it
-make verify-all    # everything above; CI runs exactly this
+make sec-images    # build first-party images + trivy all images (Docker; CI and release only)
+make check-updates # Go toolchain / tools.lock behind upstream (daily scan)
+make verify-all    # everything above except sec-images/check-updates; CI runs it + sec-images
 ```
 A `PENDING(Mx)` line is not a pass; it marks a suite that does not exist yet.
 DB tests need PostgreSQL server binaries; `scripts/pg-test.sh` starts a throw-away cluster

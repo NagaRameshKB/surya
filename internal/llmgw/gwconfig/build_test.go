@@ -2,6 +2,7 @@ package gwconfig
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 	"github.com/NagaRameshKB/surya/internal/testpg"
+	"github.com/NagaRameshKB/surya/internal/tlspolicy"
 )
 
 var key = base64.StdEncoding.EncodeToString(make([]byte, 32))
@@ -101,7 +103,7 @@ func TestBuildServesGovernedRequests(t *testing.T) {
 	if strings.Join(types, ",") != "llm.invoke,llm.complete,llm.cache_hit" {
 		t.Fatalf("ledger %v", types)
 	}
-	if len(PolicyVersion()) != 64 || Server(":0", h).ReadHeaderTimeout == 0 {
+	if len(PolicyVersion()) != 64 || Server(":0", h, tlspolicy.Required).ReadHeaderTimeout == 0 || Server(":0", h, tlspolicy.Preferred).TLSConfig.MinVersion != tls.VersionTLS13 {
 		t.Fatal("policy version / server timeouts")
 	}
 }
