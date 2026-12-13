@@ -33,7 +33,7 @@ jobs:
         run: |
           ls /usr/lib/postgresql/*/bin/initdb 2>/dev/null ||
             { sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql; }
-          pgmajor="$(ls -d /usr/lib/postgresql/*/ | sort -V | tail -1 | xargs basename)"
+          pgmajor="$(find /usr/lib/postgresql -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -1)"
           if [ ! -f "/usr/share/postgresql/$pgmajor/extension/vector.control" ]; then
             sudo apt-get update && sudo apt-get install -y --no-install-recommends "postgresql-$pgmajor-pgvector"
           fi
