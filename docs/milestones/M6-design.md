@@ -1,6 +1,6 @@
 # M6 design: operations and builder console, end-to-end verification, production runbooks
 
-Status: IMPLEMENTED (awaiting approval at the M6 gate); this text was corrected to match what was built. Verification: `M6-cove-report.md`
+Status: APPROVED 2026-12-13; this text was corrected to match what was built. Verification: `M6-cove-report.md`
 Depends on: M0–M5, all approved 2026-12-12. Closes the M2–M5 "console (M6)" deferrals, the
 air-gap runbook in `docs/compliance/control-map.md`, and two items carried into M6:
 

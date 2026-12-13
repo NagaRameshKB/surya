@@ -1,6 +1,6 @@
 # M6 Tier-A CoVe report: operations and builder console, end-to-end verification, runbooks
 
-Status: AWAITING APPROVAL (last milestone gate). Design: `docs/milestones/M6-design.md`.
+Status: APPROVED 2026-12-13 (Ram, "Approve M6 as recommended"). Design: `docs/milestones/M6-design.md`.
 Every answer below comes from a command run on branch `m6/console-e2e-runbooks` on
 2026-12-13, against a real PostgreSQL 16 cluster (`scripts/pg-test.sh`), an in-process NATS
 JetStream server, the in-process OIDC issuer (with an authorization-code + PKCE flow for the
