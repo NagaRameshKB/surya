@@ -10,6 +10,7 @@ Kubernetes Secret created out of band.
 | [install.md](install.md) | first install, single node (compose) or Kubernetes (Helm) |
 | [airgap.md](airgap.md) | building, carrying and installing the offline bundle |
 | [upgrade.md](upgrade.md) | moving to a new SURYA version (migrations, images by digest) |
+| [patching.md](patching.md) | a security fix: deadlines, the automatic fast lane, signed releases |
 | [key-rotation.md](key-rotation.md) | rotating the halt, release, tool, cache (KEK) and TLS keys |
 | [killswitch-drill.md](killswitch-drill.md) | the quarterly halt drill, and a real emergency halt |
 | [backup-restore.md](backup-restore.md) | backing up and restoring PostgreSQL, NATS and Temporal |

@@ -114,12 +114,11 @@ scripts/check-limits.sh "$tmp/lim" >/dev/null 2>&1 && ko "AGENTS.md copy (not sy
 echo "== deployment images are pinned and agree (M6)"
 unpinned=$(grep -hE '^\s*image:' deploy/compose/compose.yaml | grep -v 'SURYA_REGISTRY' | grep -v '@sha256:[0-9a-f]\{64\}' || true)
 [[ -z "$unpinned" ]] && ok "every third-party compose image is pinned by digest" || ko "unpinned images: $unpinned"
-drift=""
-for d in $(grep -ohE 'sha256:[0-9a-f]{64}' deploy/compose/compose.yaml); do
-  grep -q "$d" deploy/airgap/images.txt || drift="$drift $d"
-done
-[[ -z "$drift" ]] && ok "air-gap image list covers every compose image digest" || ko "images.txt misses:$drift"
-grep -q '^ARG GO_IMAGE=.*@sha256:[0-9a-f]\{64\}$' Dockerfile && ok "Dockerfile build image pinned by digest" || ko "Dockerfile build image not pinned"
+listed=$(deploy/airgap/third-party-images.sh 2>/dev/null) && ok "air-gap image list derives from compose (fully qualified, by digest)" || ko "third-party-images.sh failed"
+[[ $(wc -l <<<"$listed") -eq $(grep -E '^\s*image:' deploy/compose/compose.yaml | grep -cv '\${') ]] && ok "air-gap list covers every third-party compose image" || ko "air-gap list incomplete: $listed"
+printf 'services:\n  x:\n    image: nats:2.12.4\n' > "$tmp/unpinned.yaml"
+deploy/airgap/third-party-images.sh "$tmp/unpinned.yaml" >/dev/null 2>&1 && ko "image list refuses an unpinned image" || ok "image list refuses an unpinned image"
+grep -qE '^FROM (--platform=[^ ]+ )?[^ ]+@sha256:[0-9a-f]{64} AS build$' Dockerfile && ok "Dockerfile build image pinned by digest" || ko "Dockerfile build image not pinned"
 
 echo "== air-gap bundle verification refuses tampering (M6)"
 b="$tmp/bundle"
@@ -138,6 +137,12 @@ printf 'bundle-format: surya-airgap/1\nmissing: images\n' > "$b/MANIFEST"
 (cd "$b" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
 deploy/airgap/verify.sh "$b" >/dev/null 2>&1 && ko "incomplete bundle rejected by default" || ok "incomplete bundle rejected by default"
 deploy/airgap/verify.sh "$b" --allow-missing >/dev/null 2>&1 && ok "incomplete bundle accepted only when allowed" || ko "incomplete bundle accepted only when allowed"
+PATH="$PWD/.bin:$PATH" deploy/airgap/verify.sh "$b" --allow-missing --cosign-identity '^https://github.com/x/' >/dev/null 2>&1 \
+  && ko "keyless identity required but no signature: rejected" || ok "keyless identity required but no signature: rejected"
+echo '{}' > "$b/SHA256SUMS.sigstore.json"
+PATH="$PWD/.bin:$PATH" deploy/airgap/verify.sh "$b" --allow-missing --cosign-identity '^https://github.com/x/' >/dev/null 2>&1 \
+  && ko "forged keyless signature rejected" || ok "forged keyless signature rejected"
+rm "$b/SHA256SUMS.sigstore.json"
 
 echo "== console source has no HTML sinks or persistent token storage (M6)"
 # React escapes text; these are the ways around it, and the places a token could outlive the tab.
@@ -149,6 +154,15 @@ mkdir -p "$tmp/websrc" && echo 'export const X = () => <div dangerouslySetInnerH
 [[ -n "$(console_sinks "$tmp/websrc")" ]] && ok "sink check catches dangerouslySetInnerHTML" || ko "sink check catches dangerouslySetInnerHTML"
 echo 'localStorage.setItem("t", tok);' > "$tmp/websrc/y.ts"
 [[ $(console_sinks "$tmp/websrc" | wc -l) -eq 2 ]] && ok "sink check catches localStorage" || ko "sink check catches localStorage"
+
+echo "== release plan: automatic patch release only after a Dependabot change"
+rp="$tmp/rp" && mkdir -p "$rp" && (cd "$rp" && git init -q && git -c user.name=a -c user.email=a@b commit -q --allow-empty -m a && git tag v1.0.0)
+plan() { (cd "$rp" && EVENT=$1 REF=$2 INPUT_VERSION=${3:-} "$OLDPWD/scripts/release-plan.sh" 2>/dev/null) | tr '\n' ' '; }
+[[ "$(plan push refs/heads/main)" == "release=false "* ]] && ok "no release without a dependency update" || ko "released without a dependency update"
+(cd "$rp" && git -c user.name='dependabot[bot]' -c user.email=d@b commit -q --allow-empty -m bump)
+[[ "$(plan push refs/heads/main)" == "release=true version=v1.0.1 "* ]] && ok "Dependabot change -> patch release v1.0.1" || ko "no patch release after Dependabot: $(plan push refs/heads/main)"
+[[ -z "$(plan workflow_dispatch "" v1.0.0)" ]] && ok "manual release refuses an existing tag" || ko "manual release reused a tag"
+[[ "$(plan push refs/tags/v1.x)" == "release=false "* ]] && ok "non-semver tag not released" || ko "non-semver tag released"
 
 echo "tooling tests: $pass passed, $fail failed"
 (( fail == 0 ))

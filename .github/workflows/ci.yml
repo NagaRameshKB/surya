@@ -33,7 +33,7 @@ jobs:
         run: |
           ls /usr/lib/postgresql/*/bin/initdb 2>/dev/null ||
             { sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql; }
-          pgmajor="$(ls -d /usr/lib/postgresql/*/ | sort -V | tail -1 | xargs basename)"
+          pgmajor="$(find /usr/lib/postgresql -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -1)"
           if [ ! -f "/usr/share/postgresql/$pgmajor/extension/vector.control" ]; then
             sudo apt-get update && sudo apt-get install -y --no-install-recommends "postgresql-$pgmajor-pgvector"
           fi
@@ -72,6 +72,8 @@ jobs:
         run: make test-redteam
       - name: kill-switch latency (p99 < 100 ms)
         run: make bench-killswitch
+      - name: container images build and scan (no fixable HIGH/CRITICAL, incl. third-party)
+        run: make sec-images
       - name: upload SBOMs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

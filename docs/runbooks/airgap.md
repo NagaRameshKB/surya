@@ -16,7 +16,8 @@ make airgap-bundle OUT=/media/transfer/surya-<version>
 ```
 
 `deploy/airgap/bundle.sh` writes `bin/` (static binaries, amd64 + arm64), `images/` (OCI
-archives by digest: `deploy/airgap/images.txt` plus `SURYA_IMAGES`), `chart/`, `compose/`,
+archives by digest: every third-party image in the compose file, listed by
+`deploy/airgap/third-party-images.sh`, plus `SURYA_IMAGES`), `chart/`, `compose/`,
 `src/` (source with vendored Go modules; the console build is committed in `web/dist`),
 `vulndb/` (Go vulnerability DB and Trivy DB), `sbom/`, `MANIFEST`, `SHA256SUMS` and, with
 `COSIGN_KEY`, `SHA256SUMS.sig`. It refuses to overwrite an existing directory.
