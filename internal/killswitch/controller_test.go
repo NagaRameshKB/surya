@@ -64,7 +64,7 @@ func newRig(t *testing.T, bootstrap bool) *rig {
 	au := &fakeAudit{}
 	nc := testnats.Conn(t, srv)
 	ctl, err := NewController(context.Background(), nc, Config{
-		ID: "ctl-1", KeyID: "halt-1", Key: priv, Authz: az, Audit: au, Bootstrap: bootstrap,
+		ID: "ctl-1", KeyID: "halt-1", Key: signing.Ed25519Private(priv), Authz: az, Audit: au, Bootstrap: bootstrap,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +73,7 @@ func newRig(t *testing.T, bootstrap bool) *rig {
 	hctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	go ctl.Heartbeat(hctx, 50*time.Millisecond)
-	keys := signing.Keyring{"halt-1": pub}
+	keys := signing.Keyring{"halt-1": signing.Ed25519Public(pub)}
 	sw, err := Start(testnats.Conn(t, srv), NewState(keys, time.Second, nil), nil)
 	if err != nil {
 		t.Fatal(err)

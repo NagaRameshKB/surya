@@ -247,7 +247,9 @@ func (x *HaltPayload) GetEnvKind() string {
 }
 
 // SignedHalt is the value stored in the NATS KV buckets.
-// signature = Ed25519(key, "surya.halt.v1\n" || sha256(payload)).
+// signature = Ed25519(key, "surya.halt.v1\n" || sha256(payload)), or for a hybrid key
+// Ed25519 || ML-DSA-65 over "surya.halt.v1+ed25519+mldsa65\n" || sha256(payload); the trusted
+// key named by key_id decides which (internal/registry/signing).
 type SignedHalt struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Payload       []byte                 `protobuf:"bytes,1,opt,name=payload,proto3" json:"payload,omitempty"` // deterministic proto encoding of HaltPayload

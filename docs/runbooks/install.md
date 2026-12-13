@@ -20,7 +20,7 @@
 | `SURYA_DB_DSN` | DSN as `surya_app` (no RLS bypass) | password set in step 2 |
 | `SURYA_KEK` | 32-byte cache key-encryption key, base64 | `openssl rand -base64 32` |
 | `SURYA_CACHE_KEY` | 32-byte HMAC key for cache partitions, base64 | `openssl rand -base64 32` |
-| `SURYA_HALT_SEED` | Ed25519 seed for signing halt state, base64 | see [key-rotation.md](key-rotation.md#halt-key) |
+| `SURYA_HALT_SEED` | halt-signing seed (`surya keys generate`, hybrid post-quantum by default) | see [key-rotation.md](key-rotation.md#halt-key) |
 
 Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under the id named by
 `signing_key_id`, and the release public key in `tool_keys`.

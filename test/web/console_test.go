@@ -51,7 +51,7 @@ func TestConsoleInBrowser(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg, err := agentgw.Parse([]byte(strings.Replace(string(raw), `"release:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="`,
-		`"`+regtest.KeyID+`": "`+base64.StdEncoding.EncodeToString(keys[regtest.KeyID])+`"`, 1)))
+		`"`+regtest.KeyID+`": "`+keys[regtest.KeyID].String()+`"`, 1)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -88,6 +88,7 @@ no cycles; domain packs are data and are never imported by Go code.
 - LLM gateway: `docs/milestones/M2-design.md`; example config `deploy/gateway/gateway.example.yaml`
 - Agent gateway (MCP/A2A/HITL/orchestrator): `docs/milestones/M3-design.md`; example
   `deploy/agentgw/agentgw.example.yaml`; signing scheme in `internal/registry/signing`
+  (Ed25519 or hybrid Ed25519+ML-DSA-65, issues 9/10: `docs/design/hybrid-signatures.md`)
 - Kill switch / governor / sentinel: `docs/milestones/M4-design.md`; protos `killswitch`,
   `governor`, `sentinel`; halt state lives in NATS KV `surya_halt_{runs,global,lifts}`
 - Release / environments / promotion: `docs/milestones/M5-design.md`; protos `release`, `environment`;

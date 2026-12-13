@@ -2,8 +2,6 @@ package release_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"errors"
 	"os"
 	"strconv"
@@ -76,12 +74,15 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	ring := signing.Keyring{keyID: pub}
+	key, err := signing.GenerateKey(signing.HybridMLDSA65) // bundles, manifests and prompts: hybrid (issue 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ring := signing.Keyring{keyID: key.Public()}
 	f := &fixture{db: db, env: map[string]string{"SURYA_GH_SECRET": secret, "SURYA_SHORT": "short"}}
 	f.svc = &release.Service{
 		DB: db.App, Authz: az, Tools: &tools.Registry{DB: db.App, Keys: ring}, Prompts: &prompts.Registry{DB: db.App, Keys: ring},
-		Trusted: ring, KeyID: keyID, Key: priv, Actions: fakeActions{}, Getenv: func(k string) string { return f.env[k] },
+		Trusted: ring, KeyID: keyID, Key: key, Actions: fakeActions{}, Getenv: func(k string) string { return f.env[k] },
 	}
 	if err := f.svc.Check(); err != nil {
 		t.Fatal(err)

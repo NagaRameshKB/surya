@@ -55,7 +55,7 @@ func TestReferencePackBundles(t *testing.T) {
 
 func TestOpenVerifiesDigestAndSignature(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-	keys := signing.Keyring{"release-1": pub}
+	keys := signing.Keyring{"release-1": signing.Ed25519Public(pub)}
 	raw, _ := demo(t).Encode()
 	d := Digest(raw)
 	sig := Sign(priv, d)

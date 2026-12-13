@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/registry/prompts"
 	"github.com/NagaRameshKB/surya/internal/release/eval"
@@ -56,6 +57,15 @@ func TestParse(t *testing.T) {
 			"token_endpoint: \"https://x\", subject_token_file: /t, audiences: {a: b}}\n", 1),
 		"http token endpoint": strings.Replace(string(example(t)), "token_endpoint: https://", "token_endpoint: http://", 1),
 	}
+	hybrid, err := signing.GenerateKey(signing.HybridMLDSA65)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pq := strings.ReplaceAll(string(example(t)), "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", hybrid.Public().String())
+	if c, err := Parse([]byte(pq)); err != nil || c.Killswitch.PublicKeys["halt:2026-12"] != hybrid.Public().String() {
+		t.Fatalf("hybrid tool and halt keys: %v", err)
+	}
+	bad["unknown key algorithm"] = strings.Replace(string(example(t)), "\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\"", "\"rsa:AAAA\"", 1)
 	for name, raw := range bad {
 		if _, err := Parse([]byte(raw)); err == nil {
 			t.Errorf("%s accepted", name)

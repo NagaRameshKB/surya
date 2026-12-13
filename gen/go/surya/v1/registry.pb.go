@@ -71,8 +71,10 @@ func (ToolStatus) EnumDescriptor() ([]byte, []int) {
 	return file_surya_v1_registry_proto_rawDescGZIP(), []int{0}
 }
 
-// SignedManifest is a registry entry: the canonical manifest JSON and an Ed25519 signature
-// over "surya.tool.v1\n" || sha256(canonical). The verifying key comes from the gateway's
+// SignedManifest is a registry entry: the canonical manifest JSON and a signature over
+// "surya.tool.v1\n" || sha256(canonical) (Ed25519, 64 bytes), or over
+// "surya.tool.v1+ed25519+mldsa65\n" || sha256(canonical) (hybrid, Ed25519 || ML-DSA-65, 3373
+// bytes). The verifying key comes from the gateway's
 // trust configuration, never from the artifact.
 type SignedManifest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`

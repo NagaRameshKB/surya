@@ -4,7 +4,6 @@ package integration
 
 import (
 	"context"
-	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -25,6 +24,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/llmgw"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/orchestrator/quarantine"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/release/bundle"
 	"github.com/NagaRameshKB/surya/internal/release/eval"
 	"github.com/NagaRameshKB/surya/internal/release/github"
@@ -89,7 +89,7 @@ type releaseSlice struct {
 	srv      *httptest.Server
 	bridge   *evalBridge
 	register func(*testsuite.TestWorkflowEnvironment)
-	keys     map[string]ed25519.PublicKey
+	keys     signing.Keyring
 	upCalls  *[]string
 }
 
@@ -108,15 +108,16 @@ func newReleaseSlice(t *testing.T) *releaseSlice {
 		fmt.Fprint(w, `{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","content":[{"type":"text","text":"cpu=41%"}]}}`)
 	}))
 	t.Cleanup(up.Close)
-	seed := make([]byte, ed25519.SeedSize)
-	seed[0] = 42
-	pub := ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey)
+	relKey, err := signing.GenerateKey(signing.HybridMLDSA65) // the release key is post-quantum (issue 10)
+	if err != nil {
+		t.Fatal(err)
+	}
 	raw, err := os.ReadFile("../../deploy/agentgw/agentgw.example.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := agentgw.Parse([]byte(strings.Replace(string(raw), "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-		base64.StdEncoding.EncodeToString(pub), 1)))
+		relKey.Public().String(), 1)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +128,7 @@ func newReleaseSlice(t *testing.T) *releaseSlice {
 	getenv := func(k string) string {
 		switch k {
 		case "SURYA_RELEASE_KEY":
-			return base64.StdEncoding.EncodeToString(seed)
+			return relKey.Seed()
 		case "SURYA_GH_SECRET":
 			return ghSecret
 		}

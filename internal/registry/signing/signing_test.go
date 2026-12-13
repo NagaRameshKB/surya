@@ -9,7 +9,7 @@ import (
 
 func TestSignVerify(t *testing.T) {
 	pub, priv, _ := ed25519.GenerateKey(nil)
-	kr, err := ParseKeyring(map[string]string{"release:1": base64.StdEncoding.EncodeToString(pub)})
+	kr, err := ParseKeyring(map[string]string{"release:1": base64.StdEncoding.EncodeToString(pub), "release:pq": mustKey(t, HybridMLDSA65).Public().String()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,7 +23,7 @@ func TestLiftControlsHoldWithoutPolicy(t *testing.T) {
 	r := newRig(t, true)
 	pub, priv := testnats.Key(t)
 	lax, err := NewController(context.Background(), r.nc, Config{
-		ID: "lax", KeyID: "lax-1", Key: priv, Authz: allowAll{}, Audit: r.au, Trusted: signing.Keyring{"lax-1": pub},
+		ID: "lax", KeyID: "lax-1", Key: signing.Ed25519Private(priv), Authz: allowAll{}, Audit: r.au, Trusted: signing.Keyring{"lax-1": signing.Ed25519Public(pub)},
 	})
 	if err != nil {
 		t.Fatal(err)
