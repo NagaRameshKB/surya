@@ -78,11 +78,16 @@ func canonical(raw []byte) ([]byte, error) {
 // SignManifest signs the canonical form of a manifest; publishers use it (via the CLI) so
 // that any JSON encoding of the same document verifies.
 func SignManifest(priv ed25519.PrivateKey, manifestJSON []byte) ([]byte, error) {
+	return SignManifestKey(signing.Ed25519Private(priv), manifestJSON)
+}
+
+// SignManifestKey is SignManifest for any signing algorithm (Ed25519 or hybrid).
+func SignManifestKey(k signing.PrivateKey, manifestJSON []byte) ([]byte, error) {
 	canon, err := canonical(manifestJSON)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
-	return signing.Sign(priv, "tool", canon), nil
+	return k.Sign("tool", canon), nil
 }
 
 // Register verifies a signed manifest (schema, then signature over its canonical bytes) and

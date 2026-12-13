@@ -28,7 +28,7 @@ func Keys(t testing.TB) (signing.Keyring, ed25519.PrivateKey) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return signing.Keyring{KeyID: pub}, priv
+	return signing.Keyring{KeyID: signing.Ed25519Public(pub)}, priv
 }
 
 // PackTool returns the JSON form of domain-packs/core-ops-demo/tools/<file>.yaml, after

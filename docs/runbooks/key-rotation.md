@@ -1,18 +1,33 @@
 # Key rotation
 
-All signing keys are Ed25519; configs hold **public** keys in keyrings (`id -> base64 key`), so
-a new key is added beside the old one, used, and the old one removed later. Private keys live
-only in environment variables (compose) or Kubernetes Secrets (Helm).
+Signing keys are Ed25519 or hybrid Ed25519 + ML-DSA-65 (post-quantum; both halves must verify,
+[design](../design/hybrid-signatures.md)). Configs hold **public** keys in keyrings
+(`id -> key`), so a new key is added beside the old one, used, and the old one removed later.
+Keyrings may mix algorithms. Private keys live only in environment variables (compose) or
+Kubernetes Secrets (Helm).
 
-Generate a keypair without writing the private key to disk:
+| Key text | Algorithm |
+|---|---|
+| `base64(32 bytes)` or `ed25519:base64` | Ed25519 |
+| `ed25519+mldsa65:base64(…)` | hybrid Ed25519 + ML-DSA-65 (recommended for halt and release keys) |
+
+Generate a keypair without writing the private key to disk (hybrid is the default):
 
 ```sh
-der=$(openssl genpkey -algorithm ed25519 -outform DER | base64 -w0)
-seed=$(echo "$der" | base64 -d | tail -c 32 | base64)                                    # secret
-pub=$(echo "$der" | base64 -d | openssl pkey -inform DER -pubout -outform DER | tail -c 32 | base64)
+out=$(surya keys generate --alg ed25519+mldsa65)
+pub=$(printf '%s\n' "$out" | sed -n 's/^public //p')
+seed=$(printf '%s\n' "$out" | sed -n 's/^seed //p')                                    # secret
+unset out
 ```
 
+`surya keys public` reads a seed on stdin and prints its public key. A classical Ed25519 key can
+still be made with `--alg ed25519` (or with openssl: the last 32 bytes of the DER private key).
+
 The gateway refuses to start if the seed does not match the public key listed under its id.
+
+**Moving a key to post-quantum** is an ordinary rotation: generate a hybrid key and follow the
+section for that key below. Hybrid halt state is about 3.4 KB larger per entry and verification
+adds well under a millisecond; `make bench-killswitch` runs on hybrid keys.
 
 ## Halt key
 

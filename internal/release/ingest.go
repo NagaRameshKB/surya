@@ -173,7 +173,7 @@ func (s *Service) Submit(ctx context.Context, tenant, bindingID, token string, r
 		_, err = tx.Exec(sys, `INSERT INTO surya.release_bundles (tenant_id, digest, binding_id, commit_sha, pack_name,
 			pack_version, content, key_id, signature, submitted_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
 			tenant, acc.Digest, b.ID, bun.CommitSHA, pack.Name, pack.Version, canon, s.KeyID,
-			bundle.Sign(s.Key, acc.Digest), "github:"+claims.Repository+"@"+claims.RunID)
+			bundle.SignKey(s.Key, acc.Digest), "github:"+claims.Repository+"@"+claims.RunID)
 		return err
 	})
 	if err != nil {

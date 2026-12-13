@@ -2,7 +2,6 @@ package killswitch
 
 import (
 	"context"
-	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -36,12 +35,13 @@ type Auditor interface {
 	Record(ctx context.Context, ev audit.Event) error
 }
 
-// Config configures a Controller. Key is the Ed25519 halt-signing key; it lives only in
+// Config configures a Controller. Key is the halt-signing key (Ed25519 or hybrid Ed25519 +
+// ML-DSA-65); it lives only in
 // processes that host a Controller (surya-agentgw).
 type Config struct {
 	ID        string // controller id carried in heartbeats
 	KeyID     string
-	Key       ed25519.PrivateKey
+	Key       signing.PrivateKey
 	Authz     Authorizer
 	Audit     Auditor
 	Log       *slog.Logger
@@ -73,11 +73,11 @@ func NewController(ctx context.Context, nc *nats.Conn, cfg Config) (*Controller,
 	if cfg.Log == nil {
 		cfg.Log = slog.Default()
 	}
-	if len(cfg.Key) != ed25519.PrivateKeySize || cfg.KeyID == "" || cfg.Authz == nil || cfg.Audit == nil {
+	if !cfg.Key.Valid() || cfg.KeyID == "" || cfg.Authz == nil || cfg.Audit == nil {
 		return nil, fmt.Errorf("%w: key, key id, authz and audit are required", ErrBadRequest)
 	}
 	if cfg.Trusted == nil {
-		cfg.Trusted = signing.Keyring{cfg.KeyID: cfg.Key.Public().(ed25519.PublicKey)}
+		cfg.Trusted = signing.Keyring{cfg.KeyID: cfg.Key.Public()}
 	}
 	if cfg.Replicas < 1 {
 		cfg.Replicas = 1
@@ -132,7 +132,7 @@ func (c *Controller) sign(kind string, m proto.Message) ([]byte, error) {
 		return nil, err
 	}
 	return proto.Marshal(&suryav1.SignedHalt{
-		Payload: payload, KeyId: c.cfg.KeyID, Signature: signing.Sign(c.cfg.Key, kind, payload),
+		Payload: payload, KeyId: c.cfg.KeyID, Signature: c.cfg.Key.Sign(kind, payload),
 	})
 }
 

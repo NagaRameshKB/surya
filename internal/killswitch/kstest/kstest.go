@@ -5,7 +5,6 @@ package kstest
 
 import (
 	"context"
-	"encoding/base64"
 	"testing"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/testnats"
 )
 
@@ -27,7 +27,7 @@ type Rig struct {
 	Plane *plane.Plane
 	Ctl   *killswitch.Controller
 	Cfg   plane.Config
-	Seed  string // base64 Ed25519 seed of the halt key (for configs that name an env var)
+	Seed  string // encoded hybrid Ed25519 + ML-DSA-65 halt seed (for configs that name an env var)
 }
 
 type nopAudit struct{}
@@ -41,13 +41,16 @@ func Start(t testing.TB, au killswitch.Auditor) *Rig {
 		au = nopAudit{}
 	}
 	srv := testnats.Server(t)
-	pub, priv := testnats.Key(t)
+	key, err := signing.GenerateKey(signing.HybridMLDSA65) // halts are post-quantum signed (issue 10)
+	if err != nil {
+		t.Fatal(err)
+	}
 	az, err := authz.New(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctl, err := killswitch.NewController(context.Background(), testnats.Conn(t, srv), killswitch.Config{
-		ID: "test", KeyID: KeyID, Key: priv, Authz: az, Audit: au, Bootstrap: true,
+		ID: "test", KeyID: KeyID, Key: key, Authz: az, Audit: au, Bootstrap: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -57,14 +60,14 @@ func Start(t testing.TB, au killswitch.Auditor) *Rig {
 	go ctl.Heartbeat(ctx, 100*time.Millisecond)
 	var c plane.Config
 	c.NATS.URL = srv.ClientURL()
-	c.Killswitch.PublicKeys = map[string]string{KeyID: base64.StdEncoding.EncodeToString(pub)}
+	c.Killswitch.PublicKeys = map[string]string{KeyID: key.Public().String()}
 	p, err := plane.Start(c, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(p.Close)
 	WaitRunning(t, p.State)
-	return &Rig{Srv: srv, Plane: p, Ctl: ctl, Cfg: c, Seed: base64.StdEncoding.EncodeToString(priv.Seed())}
+	return &Rig{Srv: srv, Plane: p, Ctl: ctl, Cfg: c, Seed: key.Seed()}
 }
 
 // WaitRunning waits until st reports the platform running.

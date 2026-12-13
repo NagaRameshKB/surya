@@ -67,7 +67,7 @@ func live(t *testing.T) (*State, signer, *clock) {
 	pub, priv := testnats.Key(t)
 	sg := signer{"halt-1", priv}
 	ck := &clock{t: time.Unix(1_800_000_000, 0)}
-	st := NewState(signing.Keyring{"halt-1": pub}, time.Second, ck.now)
+	st := NewState(signing.Keyring{"halt-1": signing.Ed25519Public(pub)}, time.Second, ck.now)
 	if err := st.Check(""); !errors.Is(err, ErrNoHeartbeat) {
 		t.Fatalf("new state must start halted, got %v", err)
 	}

@@ -121,7 +121,7 @@ func (s *Service) materialize(ctx context.Context, tx pgx.Tx, env envmgr.Env, di
 		return Release{}, err
 	}
 	for _, name := range toolNames {
-		msig, err := tools.SignManifest(s.Key, pack.ToolDocs[name])
+		msig, err := tools.SignManifestKey(s.Key, pack.ToolDocs[name])
 		if err == nil {
 			_, err = s.Tools.RegisterTx(ctx, tx, pack.ToolDocs[name], s.KeyID, msig)
 		}
@@ -131,7 +131,7 @@ func (s *Service) materialize(ctx context.Context, tx pgx.Tx, env envmgr.Env, di
 	}
 	for _, agent := range agents {
 		text := pack.Prompts[agent]
-		pr, err := s.Prompts.RegisterTx(ctx, tx, agent, commit, text, s.KeyID, prompts.Sign(s.Key, agent, commit, text))
+		pr, err := s.Prompts.RegisterTx(ctx, tx, agent, commit, text, s.KeyID, prompts.SignKey(s.Key, agent, commit, text))
 		if err != nil {
 			return Release{}, fmt.Errorf("release: register prompt %s: %w", agent, err)
 		}

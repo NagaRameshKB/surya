@@ -123,7 +123,7 @@ func newAgentSlice(t *testing.T) *agentSlice {
 	}))
 	t.Cleanup(up.Close)
 	keys, priv := regtest.Keys(t)
-	pubB64 := base64.StdEncoding.EncodeToString(keys[regtest.KeyID])
+	pubB64 := keys[regtest.KeyID].String()
 	pubCtx := regtest.Ctx(tid, envs["dev"], "dev", "publisher", "tenant_admin")
 	reg := &tools.Registry{DB: db.App, Keys: keys}
 	for _, f := range []string{"read-metrics", "restart-service"} {

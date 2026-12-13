@@ -2,7 +2,6 @@ package release
 
 import (
 	"context"
-	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"time"
@@ -50,7 +49,7 @@ type Service struct {
 	Prompts *prompts.Registry // must trust KeyID
 	Trusted signing.Keyring
 	KeyID   string
-	Key     ed25519.PrivateKey
+	Key     signing.PrivateKey // Ed25519 or hybrid Ed25519 + ML-DSA-65
 	Actions TokenVerifier
 	Getenv  func(string) string
 	Now     func() time.Time
@@ -68,10 +67,10 @@ func (s *Service) Check() error {
 	switch {
 	case s.DB == nil || s.Authz == nil || s.Tools == nil || s.Prompts == nil || s.Actions == nil || s.Getenv == nil:
 		return errors.New("release: DB, Authz, registries, Actions verifier and Getenv are required")
-	case len(s.Key) != ed25519.PrivateKeySize || s.KeyID == "":
+	case !s.Key.Valid() || s.KeyID == "":
 		return errors.New("release: release key missing")
 	}
-	pub, _ := s.Key.Public().(ed25519.PublicKey)
+	pub := s.Key.Public()
 	for name, ring := range map[string]signing.Keyring{"trusted": s.Trusted, "tools": s.Tools.Keys, "prompts": s.Prompts.Keys} {
 		if k, ok := ring[s.KeyID]; !ok || !pub.Equal(k) {
 			return fmt.Errorf("release: %s keyring does not trust release key %q", name, s.KeyID)

@@ -93,7 +93,7 @@ func startAgent(t *testing.T) *agentTarget {
 		t.Fatal(err)
 	}
 	cfgText := strings.Replace(string(raw), `"release:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="`,
-		`"`+regtest.KeyID+`": "`+base64.StdEncoding.EncodeToString(keys[regtest.KeyID])+`"`, 1)
+		`"`+regtest.KeyID+`": "`+keys[regtest.KeyID].String()+`"`, 1)
 	cfg, err := agentgw.Parse([]byte(cfgText))
 	if err != nil {
 		t.Fatal(err)

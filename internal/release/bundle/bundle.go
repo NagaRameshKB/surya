@@ -152,7 +152,12 @@ func Digest(canonical []byte) string {
 
 // Sign signs a digest with the release key.
 func Sign(priv ed25519.PrivateKey, digest string) []byte {
-	return signing.Sign(priv, SignKind, []byte(digest))
+	return SignKey(signing.Ed25519Private(priv), digest)
+}
+
+// SignKey signs a digest with the release key of any algorithm (Ed25519 or hybrid).
+func SignKey(k signing.PrivateKey, digest string) []byte {
+	return k.Sign(SignKind, []byte(digest))
 }
 
 // Open re-hashes stored bytes, checks they match the expected digest and the release

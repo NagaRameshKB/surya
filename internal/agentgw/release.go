@@ -2,8 +2,6 @@ package agentgw
 
 import (
 	"context"
-	"crypto/ed25519"
-	"encoding/base64"
 	"fmt"
 	"net/http"
 
@@ -24,9 +22,9 @@ func buildRelease(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer,
 	if rc == nil {
 		return nil, nil
 	}
-	seed, err := base64.StdEncoding.DecodeString(d.Getenv(rc.SigningKeyEnv))
-	if err != nil || len(seed) != ed25519.SeedSize {
-		return nil, fmt.Errorf("agentgw: %s must hold a base64 Ed25519 seed", rc.SigningKeyEnv)
+	key, err := signing.ParsePrivateKey(d.Getenv(rc.SigningKeyEnv))
+	if err != nil {
+		return nil, fmt.Errorf("agentgw: %s must hold a signing seed (base64 Ed25519, or ed25519+mldsa65:...)", rc.SigningKeyEnv)
 	}
 	actions := d.Actions
 	if actions == nil {
@@ -40,7 +38,7 @@ func buildRelease(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer,
 	}
 	s := &release.Service{
 		DB: d.DB, Authz: az, Tools: &tools.Registry{DB: d.DB, Keys: keys}, Prompts: &prompts.Registry{DB: d.DB, Keys: keys},
-		Trusted: keys, KeyID: rc.KeyID, Key: ed25519.NewKeyFromSeed(seed), Actions: actions, Getenv: d.Getenv,
+		Trusted: keys, KeyID: rc.KeyID, Key: key, Actions: actions, Getenv: d.Getenv,
 	}
 	if err := s.Check(); err != nil {
 		return nil, fmt.Errorf("agentgw: %w", err)

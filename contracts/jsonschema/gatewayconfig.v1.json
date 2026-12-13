@@ -49,7 +49,7 @@
       }
     },
     "killswitch": {
-      "description": "Halt-signing public keys (key id -> base64 Ed25519). Data-plane processes never hold the private key.",
+      "description": "Halt-signing public keys (key id -> base64 Ed25519, or ed25519+mldsa65:base64 hybrid; docs/design/hybrid-signatures.md). Data-plane processes never hold the private key.",
       "type": "object", "additionalProperties": false, "required": ["public_keys"],
       "properties": {"public_keys": {"$ref": "#/$defs/keyring", "minProperties": 1}}
     },
@@ -66,10 +66,10 @@
       }
     },
     "prompt_keys": {
-      "description": "Trusted Ed25519 publisher keys (key id -> base64 public key) for signed agent system prompts. Omit to refuse calls that name an agent.",
+      "description": "Trusted publisher keys (key id -> base64 Ed25519, or ed25519+mldsa65:base64 hybrid) for signed agent system prompts. Omit to refuse calls that name an agent.",
       "type": "object", "maxProperties": 16,
       "propertyNames": {"pattern": "^[a-z0-9][a-z0-9:._-]{0,63}$"},
-      "additionalProperties": {"type": "string", "pattern": "^[A-Za-z0-9+/]{43}=$"}
+      "additionalProperties": {"type": "string", "pattern": "^((ed25519:)?[A-Za-z0-9+/]{43}=|ed25519\\+mldsa65:[A-Za-z0-9+/]+={0,2})$"}
     },
     "cache": {
       "type": "object",
@@ -95,7 +95,7 @@
     "keyring": {
       "type": "object", "maxProperties": 16,
       "propertyNames": {"pattern": "^[a-z0-9][a-z0-9:._-]{0,63}$"},
-      "additionalProperties": {"type": "string", "pattern": "^[A-Za-z0-9+/]{43}=$"}
+      "additionalProperties": {"type": "string", "pattern": "^((ed25519:)?[A-Za-z0-9+/]{43}=|ed25519\\+mldsa65:[A-Za-z0-9+/]+={0,2})$"}
     },
     "envName": {"type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,63}$"},
     "model": {

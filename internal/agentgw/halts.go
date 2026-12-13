@@ -2,10 +2,8 @@ package agentgw
 
 import (
 	"context"
-	"crypto/ed25519"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/base64"
 	"fmt"
 	"net/http"
 	"os"
@@ -17,6 +15,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/governor"
 	"github.com/NagaRameshKB/surya/internal/killswitch"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/sandbox"
 	"github.com/NagaRameshKB/surya/internal/secrets"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
@@ -29,12 +28,11 @@ func startHalts(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer, r
 	broker *secrets.Broker,
 ) (*killswitch.Controller, error) {
 	ks := cfg.Killswitch
-	seed, err := base64.StdEncoding.DecodeString(d.Getenv(ks.SigningKeyEnv))
-	if err != nil || len(seed) != ed25519.SeedSize {
-		return nil, fmt.Errorf("agentgw: %s must hold a base64 Ed25519 seed", ks.SigningKeyEnv)
+	key, err := signing.ParsePrivateKey(d.Getenv(ks.SigningKeyEnv))
+	if err != nil {
+		return nil, fmt.Errorf("agentgw: %s must hold a signing seed (base64 Ed25519, or ed25519+mldsa65:...)", ks.SigningKeyEnv)
 	}
-	key := ed25519.NewKeyFromSeed(seed)
-	if !key.Public().(ed25519.PublicKey).Equal(d.Plane.Keys[ks.SigningKeyID]) {
+	if !key.Public().Equal(d.Plane.Keys[ks.SigningKeyID]) {
 		return nil, fmt.Errorf("agentgw: killswitch.public_keys[%q] does not match the signing key", ks.SigningKeyID)
 	}
 	ctl, err := killswitch.NewController(ctx, d.Plane.NC, killswitch.Config{

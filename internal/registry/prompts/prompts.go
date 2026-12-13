@@ -48,7 +48,12 @@ func payload(agent, commit, textSHA string) []byte {
 
 // Sign produces the publisher signature for a prompt (used by the release tooling and tests).
 func Sign(priv ed25519.PrivateKey, agent, commit, text string) []byte {
-	return signing.Sign(priv, "prompt", payload(agent, commit, signing.Digest([]byte(text))))
+	return SignKey(signing.Ed25519Private(priv), agent, commit, text)
+}
+
+// SignKey is Sign for any signing algorithm (Ed25519 or hybrid).
+func SignKey(k signing.PrivateKey, agent, commit, text string) []byte {
+	return k.Sign("prompt", payload(agent, commit, signing.Digest([]byte(text))))
 }
 
 // Register verifies and stores a prompt. Records are immutable: registering the same

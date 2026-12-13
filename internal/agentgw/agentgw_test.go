@@ -14,6 +14,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/registry/prompts"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/release/eval"
 	"github.com/NagaRameshKB/surya/internal/release/github"
 	"github.com/NagaRameshKB/surya/internal/testpg"
@@ -59,6 +60,15 @@ func TestParse(t *testing.T) {
 		"unknown pq tls mode": strings.Replace(string(example(t)), "post_quantum_tls: preferred", "post_quantum_tls: classical", 1),
 		"hmac jwt algorithm":  strings.Replace(string(example(t)), "algorithms: [RS256,", "algorithms: [HS256,", 1),
 	}
+	hybrid, err := signing.GenerateKey(signing.HybridMLDSA65)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pq := strings.ReplaceAll(string(example(t)), "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", hybrid.Public().String())
+	if c, err := Parse([]byte(pq)); err != nil || c.Killswitch.PublicKeys["halt:2026-12"] != hybrid.Public().String() {
+		t.Fatalf("hybrid tool and halt keys: %v", err)
+	}
+	bad["unknown key algorithm"] = strings.Replace(string(example(t)), "\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\"", "\"rsa:AAAA\"", 1)
 	withTLS := strings.Replace(string(example(t)), "  hitl_timeout_seconds: 86400\n", "  hitl_timeout_seconds: 86400\n  tls: {ca_file: /etc/surya/temporal/ca.crt, server_name: temporal}\n", 1)
 	if c, err := Parse([]byte(withTLS)); err != nil || c.Temporal.TLS == nil || c.Temporal.TLS.ServerName != "temporal" {
 		t.Fatalf("temporal tls: %+v %v", c.Temporal, err)
