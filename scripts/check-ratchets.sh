@@ -8,6 +8,8 @@
 #   4. no out-of-unit suite (test/<suite>) loses a test function, unless the PR states
 #      "Tests-Removed: <reason>"
 # Fails closed when there is no base to compare with (fetch origin/main or set BASE_REF).
+# RATCHET_WORKTREE=1 compares the working tree (uncommitted and untracked files included)
+# instead of HEAD: the Claude Code Stop hook uses it before a session ends.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 base="$(scripts/base-ref.sh)"
@@ -19,7 +21,9 @@ if [[ -n "${GITHUB_EVENT_PATH:-}" && -f "$GITHUB_EVENT_PATH" ]]; then
   notes+=$'\n'"$(jq -r '.pull_request.body // empty' "$GITHUB_EVENT_PATH" | tr -d '\r')"
 fi
 stated() { grep -E "^$1:[[:space:]]*\S" <<<"$notes" | grep -vE "^$1:[[:space:]]*<" | head -1; }
-changed="$(git diff --name-only --diff-filter=ACMR "$base" HEAD)"
+if [[ -n "${RATCHET_WORKTREE:-}" ]]; then
+  changed="$(git diff --name-only --diff-filter=ACMR "$base"; git ls-files --others --exclude-standard)"
+else changed="$(git diff --name-only --diff-filter=ACMR "$base" HEAD)"; fi
 
 # 1. product change => test change
 prod="$(grep -E '^(cmd|internal|contracts)/.*\.go$|^policy/rego/.*\.rego$|^web/src/|^scripts/.*\.sh$|^\.claude/hooks/|^deploy/airgap/.*\.sh$' <<<"$changed" |

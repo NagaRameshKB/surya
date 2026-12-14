@@ -30,6 +30,7 @@ one PR; the PR review is the approval gate.
 | 6 | **`scripts/check-ratchets.sh`** against the merge base: (a) a change to product code (Go, Rego, console source, guard scripts) must change a test, unless the PR states `Regression-Test: none - <reason>` in a commit or the PR description; (b) floors only rise; (c) eval corpora (`**/corpus.json`, pack `evals/*.yaml`) never lose a named case; (d) out-of-unit suites never lose a test function unless `Tests-Removed: <reason>` is stated | A reviewer sees every exception as a written reason, and nothing is removed silently. Picks up the detection-eval corpus (PR 27) automatically |
 | 7 | `scripts/suite.sh` fails when a suite for a completed milestone (M0–M6) has no tests; `scripts/coverage-gate.sh` fails on an empty profile | Both were `PENDING` passes, correct before M6, a loophole after it |
 | 8 | Every new `.rego` needs a sibling `_test.rego` (in `check-components`) | Makes the test file explicit, on top of the 100% coverage gate |
+| 10 | **Default behaviour for agents**: a repo skill (`.claude/skills/regression-tests/SKILL.md`) maps each kind of change to the tests it needs, and a Claude Code **Stop hook** (`.claude/hooks/stop-regression-gate.sh`) runs the fast gates on the working tree before a session ends; a failure is sent back so the agent writes the tests. A second stop in a row is let through so a session cannot loop; CI's required check still blocks the merge | Writing the tests becomes part of finishing the work, not something CI catches afterwards |
 | 9 | `.github/pull_request_template.md` checklist; CLAUDE.md non-negotiable; `make check-tests` in `verify-all` and CI | The checklist covers what scripts cannot judge (does the test fail without the change?) |
 
 ## What these gates cannot prove
@@ -48,6 +49,6 @@ covered by CODEOWNERS (`/scripts/`, `/test/`, `/.github/`, `Makefile`) and by
 
 ## Verification
 
-- `scripts/test-regression-gates.sh`: 28 falsification cases (run by `make test-tooling`).
+- `scripts/test-regression-gates.sh`: 32 falsification cases (incl. the Stop hook) (run by `make test-tooling`).
 - `make check-tests` passes on this branch; `make test-chaos` passes with the 3 new tests.
 - `scripts/coverage-packages.sh` passes on two independent full `make test-unit` profiles.

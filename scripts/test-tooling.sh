@@ -55,6 +55,8 @@ jq -e '.hooks.PreToolUse[0].hooks[0].command | test("pre-tool-guard.sh")' .claud
   ok "PreToolUse wired" || ko "PreToolUse wired"
 jq -e '.hooks.PostToolUse[0].hooks[0].command | test("post-tool-format.sh")' .claude/settings.json >/dev/null &&
   ok "PostToolUse wired" || ko "PostToolUse wired"
+jq -e '.hooks.Stop[0].hooks[0].command | test("stop-regression-gate.sh")' .claude/settings.json >/dev/null &&
+  ok "Stop hook (regression gates) wired" || ko "Stop hook wired"
 
 echo "== GitHub Actions supply chain"
 unpinned=$(grep -hE '^\s*-?\s*uses:' .github/workflows/*.yml deploy/github/*.yaml | grep -vE '@[0-9a-f]{40}(\s|$)' || true)

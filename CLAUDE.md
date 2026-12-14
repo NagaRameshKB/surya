@@ -27,7 +27,7 @@ Full design: `docs/milestones/M<N>-design.md`. Stack + licenses: `docs/architect
   coverage-floors`); floors only rise. A new module, binary, Rego policy or third-party service
   needs an entry in `test/components.json` naming real suite tests: chaos for every dependency,
   chaos + DAST for every gateway service. Gaps there are old debt: close them, never add one.
-  Eval corpora and out-of-unit suites only grow.
+  Eval corpora and out-of-unit suites only grow. How: `.claude/skills/regression-tests/SKILL.md`.
 
 ## Milestone gate (Rule 22)
 - All milestones complete: M0–M5 approved 2026-12-12, M6 (the last) approved 2026-12-13.
@@ -70,7 +70,7 @@ supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
 scripts/             verification scripts; tools.lock pins every tool by version + SHA-256
 docs/                architecture/, milestones/, design/ (post-M6), compliance/, runbooks/ (install, airgap, patching, …)
 .github/workflows/   ci (verify-all), security-scan (daily), dependabot-automerge, release (signed)
-.claude/             settings.json + hooks (secret blocking, formatting, schema checks)
+.claude/             settings.json + hooks (secrets, formatting, schemas, Stop: regression gates); skills/
 ```
 
 ## Module boundaries (`internal/`)

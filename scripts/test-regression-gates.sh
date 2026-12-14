@@ -105,5 +105,19 @@ expect fail "deleting a chaos test fails" run
 MSG=$'merge suites\n\nTests-Removed: TestOutageB folded into TestOutageA' change sed -i '/TestOutageB/d' "$g/test/chaos/c_test.go"
 expect pass "a stated test removal passes" run
 
+echo "== Claude Code Stop hook makes the tests part of finishing"
+mkdir -p "$g/.claude/hooks" && cp .claude/hooks/stop-regression-gate.sh "$g/.claude/hooks/"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$g/scripts/check-components.sh" && chmod +x "$g/scripts/check-components.sh"
+G reset -q --hard "$b0"
+G add -A && G commit -qm hook && b0="$(G rev-parse HEAD)"
+stop() { (cd "$g" && BASE_REF="$b0" CLAUDE_PROJECT_DIR="$g" .claude/hooks/stop-regression-gate.sh <<<"{\"stop_hook_active\":$1}" >/dev/null 2>&1); }
+expect pass "no changes: the session may end" stop false
+echo '// fix' >> "$g/internal/x/x.go"
+stop false; [[ $? == 2 ]] && ok "uncommitted code without a test blocks the end of the session" || ko "Stop hook did not block untested code"
+expect pass "a second stop is let through (no loop; CI still blocks)" stop true
+echo 'package x' > "$g/internal/x/x_test.go"
+expect pass "an untracked new test satisfies the hook" stop false
+G checkout -q -- . && rm -f "$g/internal/x/x_test.go"
+
 echo "regression gate tests: $pass passed, $fail failed"
 (( fail == 0 ))
