@@ -80,6 +80,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	}
 	profiles := &envmgr.Profiles{DB: d.DB}
 	az.Profiles = profiles.Profile // Rule 26 policy profiles (M6)
+	az.Kinds = profiles.Kind       // env_kind from stored state, never the token alone
 	keys, err := signing.ParseKeyring(cfg.ToolKeys)
 	if err != nil {
 		return nil, err

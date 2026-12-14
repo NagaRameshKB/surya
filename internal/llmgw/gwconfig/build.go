@@ -94,7 +94,9 @@ func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, erro
 	if err != nil {
 		return nil, err
 	}
-	az.Profiles = (&envmgr.Profiles{DB: d.DB}).Profile // Rule 26 policy profiles (M6)
+	profiles := &envmgr.Profiles{DB: d.DB}
+	az.Profiles = profiles.Profile // Rule 26 policy profiles (M6)
+	az.Kinds = profiles.Kind       // env_kind from stored state, never the token alone
 	kek, err := key32(d.Getenv, cfg.KEKEnv)
 	if err != nil {
 		return nil, err

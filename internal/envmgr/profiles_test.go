@@ -21,7 +21,7 @@ func TestProfilesLookupScopedCachedAndEnforced(t *testing.T) {
 	p := &envmgr.Profiles{DB: db.App, Now: func() time.Time { return now }}
 	ctx := ctxFor(tid, envs["dev"], "dev", "", "viewer")
 	s, err := p.Settings(ctx, tid, envs["dev"])
-	if err != nil || s != (envmgr.Settings{Name: "dev", Profile: "strict", SecretBackend: "vault-dev", PerRunBudget: 250000}) {
+	if err != nil || s != (envmgr.Settings{Name: "dev", Kind: "dev", Profile: "strict", SecretBackend: "vault-dev", PerRunBudget: 250000}) {
 		t.Fatalf("settings %+v %v", s, err)
 	}
 	if _, err := db.Admin.Exec(bg, `UPDATE surya.environments SET policy_profile = 'default' WHERE id = $1`, envs["dev"]); err != nil {
@@ -43,6 +43,12 @@ func TestProfilesLookupScopedCachedAndEnforced(t *testing.T) {
 	}
 	if _, err := p.Profile(bg, tid, envs["dev"]); err == nil {
 		t.Fatal("lookup without a principal")
+	}
+	if k, err := p.Kind(ctx, tid, envs["dev"]); err != nil || k != "dev" {
+		t.Fatalf("stored kind: %q %v", k, err)
+	}
+	if _, err := p.Kind(ctx, tid, genvs["dev"]); !errors.Is(err, authz.ErrUnknownEnvironment) {
+		t.Fatalf("kind of another tenant's environment: %v", err)
 	}
 	// Wired into authz: the manager's own actions now follow the strict profile.
 	_, _ = db.Admin.Exec(bg, `UPDATE surya.environments SET policy_profile = 'strict' WHERE id = $1`, envs["dev"])
