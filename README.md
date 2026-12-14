@@ -1,181 +1,180 @@
-# SURYA
+# SURYA: Secure Unified Runtime for Your Agents
 
-**S**ecure **U**nified **R**untime for **Y**our **A**gents
+**A self-hosted governance runtime for AI agents: every tool call is authorised, audited and
+stoppable in under 100 ms, on any cloud, on-prem or air-gapped.**
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Deployment](https://img.shields.io/badge/Deployment-Air--Gapped_%7C_On--Prem_%7C_K8s-10b981.svg)](#deployment-topologies)
-[![Security](https://img.shields.io/badge/Security-Zero--Trust_Runtime-ef4444.svg)](#zero-trust-security-architecture)
-[![Operations](https://img.shields.io/badge/ITIL-Full_Lifecycle_Automation-6366f1.svg)](#full-lifecycle-itil--infrastructure-automation)
+[![CI](https://github.com/NagaRameshKB/surya/actions/workflows/ci.yml/badge.svg)](https://github.com/NagaRameshKB/surya/actions/workflows/ci.yml)
+[![Status](https://img.shields.io/badge/status-pre--production-orange.svg)](#status)
 
-**SURYA** is a self-hosted, cloud-agnostic Agentic AI runtime engineered for autonomous IT infrastructure and service operations. Built entirely on permissive open-source primitives with zero SaaS or vendor lock-in, SURYA deploys identically across air-gapped data centers, on-premises estates, and multi-cloud Kubernetes clusters.
+SURYA answers the question every security team asks about AI agents: *what happens when one
+goes wrong, and how fast can we stop it?* It sits between your agents and everything they
+touch (models, MCP tools, other agents) and enforces identity, policy, human approval,
+budgets and an emergency stop, with a tamper-evident record of every decision.
 
----
-
-## Why SURYA?
-
-Most enterprise AI tools require shipping sensitive infrastructure telemetry to a black-box SaaS cloud, demand broad long-lived service-account credentials, and rely on probabilistic prompts to avoid destructive commands at 3:00 AM.
-
-SURYA is engineered for the opposite reality:
-
-* **100% Perimeter Sovereignty:** Model inference, telemetry pipelines, state caches, and tool execution remain inside your own network boundary—with full offline support for air-gapped environments.
-* **Zero Standing Privileges:** Agents never hold static admin tokens. Every tool invocation receives task-scoped credentials with a 60-second TTL inside an isolated `IP:Port` micro-segment.
-* **Deterministic Guardrails Over Model Trust:** Gateway-enforced immutable constitutions and dual-LLM telemetry quarantine prevent prompt injections and unauthorized mutations before a single command executes.
+![Run detail: plan graph, a write step blocked for approval, a quarantined tool output and the decision trace](docs/images/run-detail.png)
 
 ---
 
-## Core Capabilities
+## What's inside
 
-### Zero-Trust Security Architecture
+### Secure
 
-| Control Layer | Mechanism | Operational Guarantee |
-| :--- | :--- | :--- |
-| **Delegation Governance** | Cryptographic Scope Intersection | Enforces strict least-privilege intersection across every human-to-agent and agent-to-agent handoff. |
-| **Network Containment** | Task-Scoped `IP:Port` Micro-Segmentation | Isolates each tool execution inside an ephemeral network policy restricted to exact target endpoints and ports. |
-| **Identity & Access** | 60-Second Just-in-Time (JIT) Credentials | Mints short-lived, single-task credentials that automatically expire upon task completion or timeout. |
-| **Prompt Injection Defense** | Dual-LLM Telemetry Quarantine | Sanitizes untrusted logs, alerts, and ticket payloads in an isolated reader plane before reaching decision agents. |
-| **Policy Enforcement** | Gateway-Enforced Immutable Constitutions | Evaluates every proposed action against signed, version-controlled policy rules that agents cannot override. |
+- **Identity:** OIDC single sign-on (RFC 9207 issuer check), RBAC + ABAC in OPA policies with
+  100% policy test coverage.
+- **Tenant isolation:** PostgreSQL row-level security (`FORCE RLS`, a non-bypass app role).
+  Tenant and environment are part of every cache key, lease, storage prefix and NATS subject.
+- **No standing credentials:** task-scoped secret leases of 60–300 s with revocation, and
+  token-exchange backends per environment.
+- **Tamper-evident audit:** an append-only, SHA-256 hash-chained ledger. The record is written
+  *before* the governed action; if the write fails, the action does not happen.
+- **Injection defence:** signed system prompts verified on every load, a dual-LLM quarantine
+  that turns tool output into bounded data, and untrusted text kept out of the instruction
+  channel.
+- **Sandboxes:** ephemeral gVisor/Kata pods per task, with egress denied by default.
+- **PII redaction** in logs, traces and audit payloads, plus per-tenant keys for crypto-erasure.
+- **Post-quantum crypto:**
+  - TLS 1.3 on every link with hybrid ML-KEM (X25519MLKEM768), including PostgreSQL 18.
+  - Hybrid Ed25519 + ML-DSA-65 signatures for halt state and release bundles.
+  - `surya tls check` proves each link.
 
-### Observability, Resilience & Performance
+### Unified
 
-* **Live Plan-vs-Execution Swarm Observability:** Inspect multi-agent reasoning plans side-by-side against real-time execution traces, policy verdicts, and network flows.
-* **Automated 60-Second Post-Change Rollbacks:** Continuously verifies post-change health probes and triggers deterministic state reversion within 60 seconds if SLOs degrade.
-* **Sub-100ms Multi-Layer Kill Switch:** Immediately halts individual agents, swarms, or cluster-wide execution planes at the gateway, network, and runtime layers in under 100 milliseconds.
-* **3-Tier State-Aware Caching:** Deduplicates topology lookups, diagnostic queries, and deterministic runbook steps to cut inference latency and token overhead while preserving strict audit logs.
+- **One LLM gateway** for OpenAI-compatible endpoints (vLLM, Ollama, llama.cpp, LM Studio,
+  OpenAI) and the Anthropic API:
+  - per-model circuit breakers;
+  - failover before the first streamed token;
+  - complexity-, budget- and trust-aware routing.
+- **Two-tier cache:** exact and semantic (pgvector). It is HMAC-partitioned by tenant,
+  environment, role, commit and policy, and never caches writes.
+- **MCP gateway** (spec 2026-07-28) and **A2A v1.0 gateway** with signed agent cards.
+- **Signed tool registry:** a tool's risk (`read` / `write` / `destructive` / `requires_hitl`)
+  comes from the registry, never from the tool's own description. Drift is detected.
 
-### Full-Lifecycle ITIL & Infrastructure Automation
+### Runtime
 
-SURYA coordinates specialized agents across core enterprise IT domains:
+- **Kill switch:** halt one run or everything, propagated in under 100 ms over NATS. The halt
+  state is signed, and halts still work when the database is down.
+- **Human-in-the-loop:** write and destructive tools pause the durable workflow until a
+  reviewer approves the exact call.
+- **Durable runs** on Temporal, with chain-of-verification before every external action.
+- **Governor:** catches trigger storms, tool loops, run floods, deep or circular delegation, and
+  cost spikes. **Sentinel:** scores the whole conversation flow for override, exfiltration and
+  escalation.
+- **Budgets and cost tracking** per call, per run and per environment.
 
-* **Incident & Problem Management:** Automated alert correlation, root-cause diagnostics, blast-radius analysis, and self-healing remediation.
-* **Change Management:** Pre-change risk validation, maintenance-window enforcement, canary execution, and automated rollback verification.
-* **CMDB & Knowledge Management:** Real-time configuration drift reconciliation, dependency mapping, and verified runbook synthesis from resolved incidents.
-* **Patching & Capacity Operations:** Zero-downtime fleet patching orchestration, CVE prioritization, and predictive resource right-sizing.
+### Your Agents
 
----
+- **Environments your organisation defines** (dev, testing, custom, prod), each with its own
+  policy profile, budget, secret backend and MCP allowlist.
+- **Releases from GitHub:**
+  - HMAC webhooks and Actions OIDC ingest, producing signed bundles per commit;
+  - an eval and red-team gate before promotion;
+  - promotion of the *same digest* (no rebuild);
+  - one-click rollback.
+- **Domain packs:** data-only bundles of agents, tools, prompts and evals. `core-ops-demo` is the
+  reference pack.
+- **Operator console:**
+  - Mission Control: live runs, metrics and a halt-everything control.
+  - Run detail: plan graph, decision trace and deviation alerts.
+  - Approval inbox.
+  - Governance Studio.
+  - Release manager.
+- **Observability:** decision traces with structured reasoning, exported as OpenTelemetry GenAI
+  over OTLP.
 
-## Deployment Topologies
+### Cloud-agnostic
 
-SURYA runs on permissive open-source foundations (Kubernetes, eBPF/CNI network policies, OpenTelemetry, OCI containers, and open-weight local model runners) with zero proprietary dependencies:
+- Docker Compose for a single node, a hardened Helm chart (restricted pod security,
+  default-deny network policies) for any Kubernetes, and an **air-gap bundle** with a verifier.
+- Any model, cloud or local. Permissive open-source dependencies only (Apache-2.0, MIT, BSD,
+  ISC, PostgreSQL), enforced by a license gate in CI.
 
-1. **Air-Gapped Data Centers:** Offline bundle installation (`surya-oss-primitives.tar.gz`) using local vLLM / Ollama / llama.cpp endpoints and internal container registries.
-2. **On-Premises & Sovereign Private Clouds:** Single-binary or Helm deployment across bare-metal Linux hosts, OpenStack, or on-prem Kubernetes distributions.
-3. **Multi-Cloud Kubernetes:** Unified control plane spanning EKS, AKS, GKE, and OpenShift with identical policy constitutions and cross-cluster audit trails.
-
----
-
-## Quickstart
-
-### Prerequisites
-
-* Kubernetes `v1.28+` (or Linux kernel `5.15+` with eBPF support for standalone host mode)
-* `helm v3.14+` and `kubectl`
-* Local or private OpenAI-compatible inference endpoint (e.g., vLLM, Ollama, TGI)
-
-### 1. Install the `surya` CLI
-
-```bash
-curl -fsSL [https://get.surya.dev/install.sh](https://get.surya.dev/install.sh) | sh
-surya version
-```
-
-### 2. Initialize the Control Plane
-
-For standard connected clusters:
-
-```bash
-surya init \
-  --runtime kubernetes \
-  --namespace surya-system \
-  --inference-endpoint [http://vllm-internal.ai-infra.svc:8000/v1](http://vllm-internal.ai-infra.svc:8000/v1)
-```
-
-For completely offline, air-gapped environments:
-
-```bash
-surya init \
-  --mode airgapped \
-  --runtime kubernetes \
-  --bundle ./surya-oss-primitives.tar.gz \
-  --registry registry.internal.corp:5000
-```
-
-### 3. Define an Immutable Policy Constitution
-
-Create `constitutions/prod-itil-guardrails.yaml`:
-
-```yaml
-apiVersion: surya.io/v1alpha1
-kind: Constitution
-metadata:
-  name: prod-itil-guardrails
-  immutable: true
-spec:
-  delegation:
-    requireCryptographicIntersection: true
-    maxDelegationDepth: 2
-  credentials:
-    mode: ephemeral-jit
-    maxTTL: 60s
-  network:
-    defaultAction: deny
-    microsegmentation: task-scoped-ip-port
-  quarantine:
-    dualLLMTelemetrySanitization: enabled
-  safety:
-    autoRollbackWindow: 60s
-    requireHumanApprovalFor:
-      - "change.risk == 'high'"
-      - "target.tier == 'tier-0'"
-```
-
-Verify and sign the constitution before deployment:
-
-```bash
-surya policy verify ./constitutions/prod-itil-guardrails.yaml
-```
-
-### 4. Deploy an Autonomous Agent
-
-```bash
-surya agent deploy incident-responder \
-  --scope "cluster:eu-prod,namespace:payments-core" \
-  --microsegment "10.240.12.0/24:443,5432" \
-  --credential-ttl 60s \
-  --constitution prod-itil-guardrails
-```
-
-### 5. Monitor Execution & Emergency Controls
-
-```bash
-# Stream live plan-vs-execution diffs and quarantine verdicts
-surya swarm watch --agent incident-responder --plan-diff
-
-# Trigger an immediate 60-second state rollback for a specific change
-surya rollback --change-id CHG-90412
-
-# Engage the sub-100ms multi-layer kill switch across all active agents
-surya halt --all --reason "emergency-freeze"
-```
+<p>
+  <img src="docs/images/mission-control.png" width="49%" alt="Mission Control" />
+  <img src="docs/images/approval-inbox.png" width="49%" alt="Approval inbox" />
+</p>
 
 ---
 
-## Request Execution Lifecycle
+## How it is verified
 
-Every autonomous workflow in SURYA passes through six deterministic gates:
+Every pull request runs `make verify-all`:
 
-1. **Telemetry Quarantine:** Incoming alerts, logs, and ticket payloads are stripped of active instructions by an isolated quarantine model before entering agent context.
-2. **Plan Synthesis & Cache Check:** The planner agent queries the 3-tier state-aware cache and emits a structured execution DAG.
-3. **Constitution & Scope Verification:** The policy gateway intersects human and agent cryptographic scopes and validates the DAG against the signed `Constitution`.
-4. **Ephemeral Sandbox Provisioning:** SURYA spins up a task-scoped `IP:Port` micro-segment and mints 60-second JIT credentials scoped strictly to the approved target.
-5. **Audited Execution & Diffing:** Tool calls execute inside the sandbox while streaming live plan-vs-execution telemetry to immutable audit logs.
-6. **Health Verification or Rollback:** Post-change health checks validate SLO stability; any anomaly triggers an automated rollback within 60 seconds.
+- **Tests:** unit tests at 85%+ coverage and 100% policy coverage, integration tests, and
+  row-level-security proofs on a real PostgreSQL 18.
+- **Security scans:** SAST, DAST against the running gateways, secret scanning, vulnerability
+  and license gates, and SBOMs (CycloneDX + SPDX).
+- **Resilience:** chaos tests (NATS, PostgreSQL, Temporal and identity-provider outages must fail
+  safe), a prompt-injection red-team corpus, and a kill-switch latency benchmark.
+- **Images:** CI also scans SURYA's own images and proves the shipped PostgreSQL negotiates
+  post-quantum TLS.
+
+Security patches move fast: a daily scan, Dependabot on every ecosystem, auto-merge for green
+patch updates, and signed releases ([patching runbook](docs/runbooks/patching.md)).
 
 ---
 
-## Contributing
+## Quick start
 
-Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md) before submitting pull requests. All security vulnerabilities should be reported privately via [SECURITY.md](SECURITY.md).
+**Developers** (Go 1.27, PostgreSQL server binaries; no Docker needed):
+
+```sh
+make tools        # pinned, SHA-256-verified toolchain into .bin/
+make verify-all   # the full gate CI runs
+```
+
+**Single node** (Docker Compose): the full steps are in
+[docs/runbooks/install.md](docs/runbooks/install.md). In outline:
+
+1. Configure your OIDC provider (two audiences and a public PKCE client for the console).
+2. Issue internal TLS certificates: `deploy/compose/make-pki.sh`.
+3. Generate secrets and keys: `openssl rand`, and `surya keys generate` for the halt key.
+4. Start PostgreSQL, NATS and Temporal, then run `surya db migrate`.
+5. Create a tenant: `surya db create-tenant --name acme --env dev=dev --env prod=prod`.
+6. Start `surya-gw` and `surya-agentgw`, then open the console at
+   `https://<host>:8444/console/`.
+
+**Kubernetes:** `helm install surya deploy/helm/surya -f site-values.yaml` (see the install
+runbook). **Air-gapped:** `make airgap-bundle OUT=<dir>`, then
+`deploy/airgap/verify.sh <dir>` ([airgap runbook](docs/runbooks/airgap.md)).
+
+---
+
+## Status
+
+SURYA is **pre-production**. All seven milestones (M0–M6) are complete and verified in CI,
+but it has not yet run against real model providers and third-party MCP servers at scale.
+That testing is under way and the results will be published here. Please try it, break it,
+and open issues.
+
+Roadmap items waiting on outside standards:
+- [#11](https://github.com/NagaRameshKB/surya/issues/11): post-quantum login tokens and A2A
+  card signatures (waiting on the post-quantum JOSE standard).
+- [#12](https://github.com/NagaRameshKB/surya/issues/12): post-quantum NATS NKeys and cosign.
+
+---
+
+## Documentation
+
+| | |
+|---|---|
+| Architecture and threat model | [docs/milestones/M0-design.md](docs/milestones/M0-design.md), [docs/architecture/oss-stack.md](docs/architecture/oss-stack.md) |
+| Milestone designs and verification reports | [docs/milestones/](docs/milestones/) |
+| Post-milestone designs (post-quantum, patching, PostgreSQL 18) | [docs/design/](docs/design/) |
+| Production runbooks | [docs/runbooks/](docs/runbooks/README.md) |
+| Compliance control map (ISO 27001, SOC 2, GDPR, DPDP) | [docs/compliance/control-map.md](docs/compliance/control-map.md) |
+| Contracts (Protobuf, JSON Schema) | [contracts/](contracts/) |
+| Repository map for contributors and agents | [CLAUDE.md](CLAUDE.md) |
+| How it was built: the prompt playbook | [docs/prompts.md](docs/prompts.md) |
+
+SURYA was designed and built with Claude Code, milestone by milestone, behind human approval
+gates. [docs/prompts.md](docs/prompts.md) has the prompts and the method.
+
+## Security
+
+Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 ## License
 
-SURYA is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution details.
+[Apache License 2.0](LICENSE). See [NOTICE](NOTICE).

@@ -1,7 +1,27 @@
 # SURYA — agent working rules (CLAUDE.md; AGENTS.md is a symlink to this file)
 
+SURYA = **Secure Unified Runtime for Your Agents**: a self-hosted, cloud-agnostic, air-gap capable
+governance runtime between AI agents and everything they touch (LLMs, MCP tools, A2A peers).
 Keep this file < 200 lines. It holds only: map, boundaries, invariants, schema locations, commands.
 Full design: `docs/milestones/M<N>-design.md`. Stack + licenses: `docs/architecture/oss-stack.md`.
+
+## Every session (no context rot)
+- Start: read this file and `docs/STATUS.md` (done / in flight / next). Plan before coding.
+- One task per session; read only the modules you touch (contracts, then code, then tests).
+- Deeper context on demand, never pasted here: `docs/milestones/` (M0–M6 designs + CoVe reports),
+  `docs/design/` (post-M6 decision records), `docs/runbooks/`, `docs/prompts.md` (build method).
+- End: update `docs/STATUS.md`. A mistake made twice becomes a rule in this file.
+
+## Non-negotiables beyond the invariants below
+- Deny by default, fail closed; never weaken an invariant, a test or a gate to get green.
+- Quality gates: >= 85% Go coverage, 100% Rego coverage, `make verify-all` green; CI also runs
+  `sec-images` and `check-pg-pq`. Flakes need a root cause, not a retry.
+- Post-quantum: TLS 1.3 only; `post_quantum_tls` may only be tightened per link
+  (`database_post_quantum_tls: required`, PostgreSQL 18 + `ssl_groups`). New signing keys are
+  hybrid Ed25519+ML-DSA-65 (`surya keys generate`). PQ JWT and A2A cards wait on issue #11.
+- Patching: SURYA's own images block CI on fixable HIGH/CRITICAL; third-party image CVEs are
+  tracked by the daily scan and fixed through Dependabot bumps (`docs/design/fast-patching.md`).
+- Redaction must never alter identifiers (UUIDs, hex digests); audit payloads are hashed as stored.
 
 ## Milestone gate (Rule 22)
 - All milestones complete: M0–M5 approved 2026-12-12, M6 (the last) approved 2026-12-13.
@@ -145,6 +165,7 @@ Operator DB setup: `surya db migrate` and `surya db create-tenant` (SURYA_ADMIN_
 - Read only the modules you touch; contracts first, then code, then tests.
 - Use sub-agents for wide exploration, scans and long test runs; summarise, don't paste logs.
 - Never write secrets or `.env` files (hook-enforced). Never use `--no-verify` or force-push.
+- Branch + PR only, never push to main. On conflicts merge main into the branch; never rebase.
 - DB code: always go through `tenancy.WithTx`; never set scope GUCs yourself; new tenant tables
   need `ENABLE`+`FORCE` RLS with `USING` and `WITH CHECK` (catalog test enforces it).
 - Pin new tools in `scripts/tools.lock` with SHA-256; pin GitHub Actions by full commit SHA.
