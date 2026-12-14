@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/testsuite"
 
@@ -43,6 +45,15 @@ type temporalBridge struct {
 func (b *temporalBridge) ExecuteWorkflow(_ context.Context, _ client.StartWorkflowOptions, _ any, args ...any) (client.WorkflowRun, error) {
 	b.started = append(b.started, args[0].(*suryav1.AgentRunInput))
 	return nil, nil
+}
+
+func (b *temporalBridge) DescribeWorkflowExecution(_ context.Context, id, _ string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
+	for _, in := range b.started {
+		if in.GetRunId() == id {
+			return orchestrator.Described(in), nil
+		}
+	}
+	return nil, errors.New("workflow not found")
 }
 
 func (b *temporalBridge) CancelWorkflow(_ context.Context, id, _ string) error {

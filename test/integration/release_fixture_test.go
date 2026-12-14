@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"sync"
 	"testing"
 
+	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/testsuite"
 
@@ -53,6 +55,10 @@ func (b *evalBridge) ExecuteWorkflow(_ context.Context, _ client.StartWorkflowOp
 }
 
 func (b *evalBridge) CancelWorkflow(context.Context, string, string) error { return nil }
+
+func (b *evalBridge) DescribeWorkflowExecution(context.Context, string, string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
+	return nil, errors.New("workflow not found")
+}
 
 func (b *evalBridge) SignalWorkflow(context.Context, string, string, string, any) error { return nil }
 

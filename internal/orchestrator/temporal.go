@@ -3,6 +3,7 @@ package orchestrator
 import (
 	"context"
 
+	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 	"go.temporal.io/sdk/workflow"
@@ -16,6 +17,7 @@ type WorkflowClient interface {
 	ExecuteWorkflow(ctx context.Context, o client.StartWorkflowOptions, wf any, args ...any) (client.WorkflowRun, error)
 	CancelWorkflow(ctx context.Context, workflowID, runID string) error
 	SignalWorkflow(ctx context.Context, workflowID, runID, signal string, arg any) error
+	DescribeWorkflowExecution(ctx context.Context, workflowID, runID string) (*workflowservice.DescribeWorkflowExecutionResponse, error)
 }
 
 // Runs starts and cancels AgentRun workflows; the workflow id is the run (A2A task) id, so a
@@ -32,11 +34,17 @@ func (r Runs) Start(ctx context.Context, in *suryav1.AgentRunInput) error {
 
 // Cancel requests cancellation of a run.
 func (r Runs) Cancel(ctx context.Context, runID string) error {
+	if err := r.inScope(ctx, runID); err != nil {
+		return err
+	}
 	return r.C.CancelWorkflow(ctx, runID, "")
 }
 
 // Signal forwards a committed HITL decision to the waiting run (hitl.Store.OnDecision).
 func (r Runs) Signal(ctx context.Context, a hitl.Approval) {
+	if r.inScope(ctx, a.RunID) != nil {
+		return
+	}
 	_ = r.C.SignalWorkflow(ctx, a.RunID, "", SignalHITL, HITLDecision{ApprovalID: a.ID, Approved: a.Status == "approved"})
 }
 

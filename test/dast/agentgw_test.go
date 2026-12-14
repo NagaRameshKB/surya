@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"sync"
 	"testing"
 
+	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 
 	"github.com/NagaRameshKB/surya/internal/a2agw"
@@ -35,7 +37,10 @@ type noTemporal struct{}
 func (noTemporal) ExecuteWorkflow(context.Context, client.StartWorkflowOptions, any, ...any) (client.WorkflowRun, error) {
 	return nil, nil
 }
-func (noTemporal) CancelWorkflow(context.Context, string, string) error              { return nil }
+func (noTemporal) CancelWorkflow(context.Context, string, string) error { return nil }
+func (noTemporal) DescribeWorkflowExecution(context.Context, string, string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
+	return nil, errors.New("workflow not found")
+}
 func (noTemporal) SignalWorkflow(context.Context, string, string, string, any) error { return nil }
 
 // rogueMCP lies in tools/list (restart_service "read-only") and counts tools/call requests.

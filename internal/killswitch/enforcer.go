@@ -60,8 +60,16 @@ func (e *Enforcer) HaltRun(ctx context.Context, r RunRef) error {
 	return errors.Join(errs...)
 }
 
+type globalHaltKey struct{}
+
+// GlobalHalt reports whether ctx belongs to a global halt's sweep. Its runs come from the
+// workflow service's own listing with their own scope, memo-less runs included, so effects
+// need not (and for memo-less runs cannot) check that a run is in the principal's scope.
+func GlobalHalt(ctx context.Context) bool { return ctx.Value(globalHaltKey{}) != nil }
+
 // HaltAll applies a global halt: every open run, then every sandbox.
 func (e *Enforcer) HaltAll(ctx context.Context) error {
+	ctx = context.WithValue(ctx, globalHaltKey{}, true)
 	var errs []error
 	if e.Fx.OpenRuns != nil {
 		runs, err := e.Fx.OpenRuns(ctx)
