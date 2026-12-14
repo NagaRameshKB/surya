@@ -24,14 +24,19 @@ type rule struct {
 	check func(match string) bool // optional validator; nil means always redact
 }
 
-// Order matters: secrets and structured identifiers run before the generic digit patterns
-// (digitRules below).
+// Order matters: secrets and emails run on the whole string, before identifiers are set
+// aside; the structured identifiers (idRules) and generic digit patterns (digitRules) after.
 var rules = []rule{
 	{re: regexp.MustCompile(`(?i)\bbearer\s+[a-z0-9._~+/=-]{16,}`), repl: "Bearer " + RedSecret},
 	{re: regexp.MustCompile(`\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}\b`), repl: RedSecret},
 	{re: regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`), repl: RedSecret},
 	{re: regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b`), repl: RedSecret},
 	{re: regexp.MustCompile(`(?i)\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b`), repl: RedEmail},
+}
+
+// idRules run after identifiers are set aside: an uppercase UUID or digest is otherwise taken
+// for an IBAN or a PAN.
+var idRules = []rule{
 	{re: regexp.MustCompile(`\b[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b`), repl: RedIBAN},
 	{re: regexp.MustCompile(`\b[A-Z]{5}[0-9]{4}[A-Z]\b`), repl: RedPAN},
 }
@@ -52,7 +57,7 @@ var digitRules = []rule{
 func Redact(s string) string {
 	s = apply(rules, s)
 	s, restore := protect(s)
-	return restore(apply(digitRules, s))
+	return restore(apply(digitRules, apply(idRules, s)))
 }
 
 func apply(rs []rule, s string) string {

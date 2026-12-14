@@ -111,9 +111,9 @@ func TestRedactKeepsIdentifiers(t *testing.T) {
 	if got := Redact("key sk-0123456789abcdef0123456789abcdef0123"); strings.Contains(got, "0123456789abcdef") {
 		t.Errorf("hex secret leaked: %q", got)
 	}
-	// Input that already holds NUL is not protected: the rules see all of it.
-	if got := Redact("\x00 call 98765 43210 \x00"); !strings.Contains(got, RedPhone) {
-		t.Errorf("phone kept beside NUL: %q", got)
+	// NUL in the input can neither hide PII nor forge a placeholder.
+	if got := Redact("\x00 call 98765 43210 \x00ida\x00"); !strings.Contains(got, RedPhone) || strings.ContainsRune(got, 0) {
+		t.Errorf("NUL input: %q", got)
 	}
 	// Many ids in one string are all restored in place.
 	var b strings.Builder

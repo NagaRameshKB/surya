@@ -13,12 +13,10 @@ var identifier = regexp.MustCompile(
 	`\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b|\b[0-9a-fA-F]*[a-fA-F][0-9a-fA-F]*\b`)
 
 // protect replaces identifiers with placeholders no rule matches and returns a function that
-// restores them. A string that already holds NUL is not protected, so the rules see all of it
-// (the safe direction: more redaction, never less).
+// restores them. NUL delimits the placeholders, so a NUL already in s becomes U+FFFD first: s
+// can then neither forge a placeholder nor switch protection off.
 func protect(s string) (string, func(string) string) {
-	if strings.ContainsRune(s, 0) {
-		return s, func(r string) string { return r }
-	}
+	s = strings.ReplaceAll(s, "\x00", "\uFFFD")
 	var ids []string
 	out := identifier.ReplaceAllStringFunc(s, func(m string) string {
 		if !strings.Contains(m, "-") && len(m) < 32 {
