@@ -29,6 +29,14 @@ if [[ -z "$pub" && -z "$ident" && "$unsigned" != 1 ]]; then
   echo "FAIL no signature check requested: pass --cosign-pub or --cosign-identity (or --unsigned for a bundle you built)"
   exit 1
 fi
+# cosign: from PATH at the offline site, else the repository's pinned copy (release workflow).
+cosign="$(command -v cosign || true)"
+here="$(cd "$(dirname "$0")" && pwd)"
+[[ -z "$cosign" && -x "$here/../../.bin/cosign" ]] && cosign="$here/../../.bin/cosign"
+if [[ -z "$cosign" && ( -n "$pub" || -n "$ident" ) ]]; then
+  echo "FAIL cosign not found: put it on PATH to check the signature"
+  exit 1
+fi
 cd "$dir"
 [[ -f SHA256SUMS && -f MANIFEST ]] || { echo "FAIL not a bundle (SHA256SUMS/MANIFEST missing)"; exit 1; }
 grep -q '^bundle-format: surya-airgap/1$' MANIFEST || { echo "FAIL unknown bundle format"; exit 1; }
@@ -36,10 +44,10 @@ if [[ -n "$ident" ]]; then
   args=(--bundle SHA256SUMS.sigstore.json --certificate-identity-regexp "$ident" --certificate-oidc-issuer "$issuer")
   [[ -n "$root" ]] && args+=(--offline --trusted-root "$root")
   [[ -f SHA256SUMS.sigstore.json ]] || { echo "FAIL no keyless signature (SHA256SUMS.sigstore.json)"; exit 1; }
-  cosign verify-blob "${args[@]}" SHA256SUMS || { echo "FAIL signature"; exit 1; }
+  "$cosign" verify-blob "${args[@]}" SHA256SUMS || { echo "FAIL signature"; exit 1; }
 fi
 if [[ -n "$pub" ]]; then
-  cosign verify-blob --key "$pub" --signature SHA256SUMS.sig SHA256SUMS || { echo "FAIL signature"; exit 1; }
+  "$cosign" verify-blob --key "$pub" --signature SHA256SUMS.sig SHA256SUMS || { echo "FAIL signature"; exit 1; }
 fi
 sha256sum --quiet --strict -c SHA256SUMS || { echo "FAIL checksum mismatch"; exit 1; }
 extra=$(comm -13 <(awk '{print $2}' SHA256SUMS | sed 's|^\./||' | sort) \
