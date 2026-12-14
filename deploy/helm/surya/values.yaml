@@ -47,6 +47,8 @@ gateway:
     # Placeholder keys below are refused at startup (the all-zero key is a small-order point):
     # replace each with your public key from `surya keys generate`.
     killswitch: {public_keys: {"halt:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}}
+    # Publisher key for signed agent prompts; agentgw's workflow worker needs it (temporal).
+    prompt_keys: {"release:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}
     governor: {storm_runs: 30, loop_repeats: 3, run_calls: 20, max_depth: 3, cost_factor: 5, cost_floor_micro_usd: 1000000}
 
 agentgw:

@@ -75,18 +75,18 @@ func TestShippedTrustKeysArePlaceholders(t *testing.T) {
 			}
 		}
 	}
-	if n < 9 {
+	if n < 12 {
 		t.Fatalf("found %d shipped trust keys; the walk missed some", n)
 	}
 }
 
-// trustKeys returns the values of every public_keys / tool_keys map in a YAML document.
+// trustKeys returns the values of every public_keys / tool_keys / prompt_keys map in a YAML document.
 func trustKeys(v any) []string {
 	var out []string
 	switch x := v.(type) {
 	case map[string]any:
 		for k, c := range x {
-			if m, ok := c.(map[string]any); ok && (k == "public_keys" || k == "tool_keys") {
+			if m, ok := c.(map[string]any); ok && (k == "public_keys" || k == "tool_keys" || k == "prompt_keys") {
 				for _, s := range m {
 					if str, ok := s.(string); ok {
 						out = append(out, str)
@@ -102,4 +102,36 @@ func trustKeys(v any) []string {
 		}
 	}
 	return out
+}
+
+// The agent gateway's workflow worker refuses to start without the prompt registry, which
+// comes from prompt_keys in the LLM gateway config it loads (temporal.llm_gateway_config).
+// Every shipped deployment runs the worker, so every shipped gateway config names prompt_keys.
+func TestShippedGatewayConfigsTrustPromptKeys(t *testing.T) {
+	for _, f := range []string{"../../deploy/compose/config/gateway.yaml", "../../deploy/gateway/gateway.example.yaml"} {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var c struct {
+			PromptKeys map[string]string `yaml:"prompt_keys"`
+		}
+		if err := yaml.Unmarshal(raw, &c); err != nil || len(c.PromptKeys) == 0 {
+			t.Errorf("%s: no prompt_keys (%v)", f, err)
+		}
+	}
+	raw, err := os.ReadFile("../../deploy/helm/surya/values.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Gateway struct {
+			Config struct {
+				PromptKeys map[string]string `yaml:"prompt_keys"`
+			}
+		} `yaml:"gateway"`
+	}
+	if err := yaml.Unmarshal(raw, &v); err != nil || len(v.Gateway.Config.PromptKeys) == 0 {
+		t.Errorf("helm values: gateway.config has no prompt_keys (%v)", err)
+	}
 }

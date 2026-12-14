@@ -25,14 +25,16 @@
 
 Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under the id named by
 `signing_key_id`, and the release public key in `tool_keys`. Do the same for every
-`public_keys` entry in `gateway.yaml`. The shipped files carry the all-zero placeholder, which
+`public_keys` entry in `gateway.yaml`, and put the release public key in its `prompt_keys` too
+(the agent gateway's workflow worker loads `gateway.yaml` and needs it to verify agent prompts). The shipped files carry the all-zero placeholder, which
 the gateways refuse to load: it is a small-order point, against which forged signatures verify.
 
 ## Single node (compose)
 
 1. Edit `deploy/compose/config/{gateway,agentgw}.yaml`: issuer, audiences, key ids and public
-   keys, MCP servers, `console.client_id`. Put the TLS pair at `deploy/compose/config/tls/tls.{crt,key}` (mounted
-   read-only as `/etc/surya`).
+   keys, MCP servers, `console.client_id`. Put the TLS pair at `deploy/compose/config/tls/tls.{crt,key}`. Each gateway
+   mounts its config file(s) and `config/tls` read-only under `/etc/surya`, file by file, so
+   the `./pki` certificates can be mounted beside them.
    PostgreSQL is 18 (pgvector image) with data checksums on and hybrid post-quantum key exchange
    only (`database_post_quantum_tls: required` in both configs, `SURYA_POST_QUANTUM_TLS=required`
    for `migrate`), so both DSNs must use TLS as below.

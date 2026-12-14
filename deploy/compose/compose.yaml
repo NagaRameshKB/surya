@@ -150,8 +150,11 @@ services:
     <<: *surya
     image: ${SURYA_REGISTRY:-localhost/surya}/surya-gw:${SURYA_VERSION:-dev}
     command: ["-config", "/etc/surya/gateway.yaml"]
+    # Files, not the whole ./config directory: the CA and client certificates below are
+    # mounted under /etc/surya, and a mount cannot be created inside a read-only directory mount.
     volumes:
-      - ./config:/etc/surya:ro
+      - ./config/gateway.yaml:/etc/surya/gateway.yaml:ro
+      - ./config/tls:/etc/surya/tls:ro
       - ${SURYA_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}:/etc/ssl/certs/ca-certificates.crt:ro
       - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
       - ./pki/surya-gw:/etc/surya/pki/client:ro   # NATS identity CN=surya-gw (watch only)
@@ -166,13 +169,18 @@ services:
     image: ${SURYA_REGISTRY:-localhost/surya}/surya-agentgw:${SURYA_VERSION:-dev}
     command: ["-config", "/etc/surya/agentgw.yaml"]
     volumes:
-      - ./config:/etc/surya:ro
+      - ./config/agentgw.yaml:/etc/surya/agentgw.yaml:ro
+      - ./config/gateway.yaml:/etc/surya/gateway.yaml:ro   # temporal.llm_gateway_config
+      - ./config/tls:/etc/surya/tls:ro
       - ${SURYA_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}:/etc/ssl/certs/ca-certificates.crt:ro
       - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
       - ./pki/surya-agentgw:/etc/surya/pki/client:ro   # NATS (controller) and Temporal identity
     environment:
       SURYA_DB_DSN: ${SURYA_DB_DSN:?export SURYA_DB_DSN}
       SURYA_HALT_SEED: ${SURYA_HALT_SEED:?export SURYA_HALT_SEED}
+      # The workflow worker loads gateway.yaml (temporal.llm_gateway_config) and its keys.
+      SURYA_KEK: ${SURYA_KEK:?export SURYA_KEK}
+      SURYA_CACHE_KEY: ${SURYA_CACHE_KEY:?export SURYA_CACHE_KEY}
     depends_on:
       migrate: {condition: service_completed_successfully}
       nats: {condition: service_started}
