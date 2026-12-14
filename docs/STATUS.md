@@ -5,10 +5,8 @@ within each section. Last updated: 2026-12-14.
 
 ## In flight
 
-- **v0.1.0 release:** fixes for every finding of the 2026-12-14 audit, CHANGELOG and release
-  notes (`docs/releases/v0.1.0.md`). Order: merge, tag `v0.1.0` (the release workflow signs and
-  publishes), then make the GHCR packages public. The audit's draft advisories are closed
-  unpublished (no users before v0.1.0; decided 2026-12-14).
+- **After v0.1.0:** make the GHCR packages `surya`, `surya-gw`, `surya-agentgw` public; close
+  the 13 draft advisories unpublished (decided 2026-12-14: no users before v0.1.0).
 
 ## Next (unscheduled; each needs a design doc and approval first)
 
@@ -46,6 +44,7 @@ within each section. Last updated: 2026-12-14.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-14 | **v0.1.0 released** (first tag): signed multi-arch images, Helm chart with digests, SBOMs, signed air-gap bundle. Release pipeline fixes from its first runs: PostgreSQL 18 + pgvector before the test gate, skopeo copies by `name@digest`, `verify.sh` finds the pinned cosign | #31–#34 |
 | 2026-12-14 | First-install fixes found by a full `docker compose up`: no mount nested under a read-only mount, agentgw gets `SURYA_KEK`/`SURYA_CACHE_KEY`, shipped gateway configs carry `prompt_keys`, Helm `surya-gw` mounts `gateway.yaml` once; rendered-chart and compose tests in `check-deploy`. Release notes in `docs/releases/`, required for a `.0` release | (release branch) |
 | 2026-12-14 | Security fixes, pre-release audit 2026-12-14 Low findings: identifiers survive redaction in any case and beside NUL, approvals inbox needs `hitl.read` and `tools/list` needs `tool.call.read`, tool arguments forwarded exactly as validated, provider adapters without redirects, length-prefixed cache role scope, run cancel/signal scoped to the run's tenant and environment, last promotion approval re-checks the gate, `verify.sh` needs a signature check or `--unsigned`, allowed OIDC clients enforced on every token, `required` database TLS must verify the certificate, input estimate counts the system prompt | (private repo) |
 | 2026-12-14 | Security fixes, pre-release audit 2026-12-14 Moderate findings: environment kind from the stored environment (token claim must match), `force_hitl` bindings enforced on A2A and eval runs, semantic cache bound to prompt/quarantine/max_tokens, reviewers see exact HITL arguments (oversized gated calls refused; migration 0012), A2A delegator without redirects, small-order Ed25519 keys refused (placeholders fail closed), failed backend revocations retried (migration 0013), untrusted-content envelope fully escaped | (private repo) |
