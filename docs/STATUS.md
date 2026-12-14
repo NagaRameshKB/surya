@@ -5,8 +5,7 @@ within each section. Last updated: 2026-12-14.
 
 ## In flight
 
-- **After v0.1.0:** make the GHCR packages `surya`, `surya-gw`, `surya-agentgw` public; close
-  the 13 draft advisories unpublished (decided 2026-12-14: no users before v0.1.0).
+- **After v0.1.0:** make the GHCR packages `surya`, `surya-gw`, `surya-agentgw` public.
 
 ## Next (unscheduled; each needs a design doc and approval first)
 
