@@ -192,3 +192,40 @@ func TestRevokePaths(t *testing.T) {
 		t.Errorf("no principal: %v", err)
 	}
 }
+
+// A revocation whose backend call failed stays revoked but unconfirmed, and a later sweep
+// retries it (audited) until the backend confirms it; a confirmed lease is never retried.
+func TestFailedBackendRevocationIsRetried(t *testing.T) {
+	f := setup(t)
+	now := time.Now()
+	f.broker.SetClock(func() time.Time { return now })
+	l, err := f.broker.Issue(f.testing, req(0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.testingBE.revokeErr = errors.New("backend down")
+	if err := f.broker.Revoke(f.testing, l.ID); !errors.Is(err, secrets.ErrBackend) {
+		t.Fatalf("backend failure hidden: %v", err)
+	}
+	f.testingBE.revokeErr = nil
+	// Within the grace period the in-flight revocation is not raced.
+	if _, err := f.broker.RevokeExpired(f.testing); err != nil || len(f.testingBE.revoked) != 1 {
+		t.Fatalf("retried within grace: %v %v", f.testingBE.revoked, err)
+	}
+	now = now.Add(secrets.RetryGrace)
+	if _, err := f.broker.RevokeExpired(f.testing); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.testingBE.revoked) != 2 || f.testingBE.revoked[1] != l.ID {
+		t.Fatalf("failed revocation not retried: %v", f.testingBE.revoked)
+	}
+	now = now.Add(time.Hour)
+	if _, err := f.broker.RevokeTask(f.testing, "none"); err != nil || len(f.testingBE.revoked) != 2 {
+		t.Fatalf("confirmed revocation retried again: %v %v", f.testingBE.revoked, err)
+	}
+	var retried int
+	if err := f.db.Admin.QueryRow(context.Background(), `SELECT count(*) FROM surya.audit_records
+		WHERE event_type = 'secret.lease.revoke_retried'`).Scan(&retried); err != nil || retried != 1 {
+		t.Fatalf("retry audited %d times: %v", retried, err)
+	}
+}
