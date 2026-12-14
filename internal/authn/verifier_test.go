@@ -132,7 +132,8 @@ func TestVerifyRejects(t *testing.T) {
 	other := newIssuer(t)
 	v := newVerifier(t, is, Config{AllowedClients: []string{"console"}})
 	pub, _ := x509.MarshalPKIXPublicKey(&is.key.PublicKey)
-	mut := func(f func(map[string]any)) map[string]any { c := is.claims(); f(c); return c }
+	// Every case names the allowed client, so it is refused for its own reason only.
+	mut := func(f func(map[string]any)) map[string]any { c := is.claims(); c["azp"] = "console"; f(c); return c }
 	cases := map[string]string{
 		"wrong issuer":     is.sign(t, mut(func(c map[string]any) { c["iss"] = "https://evil.example" })),
 		"foreign key":      other.sign(t, mut(func(c map[string]any) { c["iss"] = is.srv.URL })),
@@ -143,12 +144,12 @@ func TestVerifyRejects(t *testing.T) {
 		"bad env kind":     is.sign(t, mut(func(c map[string]any) { c["surya_env_kind"] = "staging" })),
 		"missing env":      is.sign(t, mut(func(c map[string]any) { delete(c, "surya_env") })),
 		"azp not allowed":  is.sign(t, mut(func(c map[string]any) { c["azp"] = "rogue-client" })),
-		"no client named":  is.sign(t, is.claims()), // allowlist set, no azp or client_id (L9)
+		"no client named":  is.sign(t, mut(func(c map[string]any) { delete(c, "azp") })), // L9
 		"azp not a string": is.sign(t, mut(func(c map[string]any) { c["azp"] = []any{"console"} })),
-		"alg none":         unsigned(t, map[string]any{"alg": "none", "typ": "JWT"}, is.claims(), nil),
-		"hs256 confusion":  unsigned(t, map[string]any{"alg": "HS256", "kid": "k1"}, is.claims(), pub),
+		"alg none":         unsigned(t, map[string]any{"alg": "none", "typ": "JWT"}, mut(func(map[string]any) {}), nil),
+		"hs256 confusion":  unsigned(t, map[string]any{"alg": "HS256", "kid": "k1"}, mut(func(map[string]any) {}), pub),
 		"garbage":          "not.a.jwt",
-		"tampered payload": tamper(is.sign(t, is.claims())),
+		"tampered payload": tamper(is.sign(t, mut(func(map[string]any) {}))),
 	}
 	for name, tok := range cases {
 		if _, err := v.Verify(context.Background(), tok); !errors.Is(err, ErrUnauthenticated) {
