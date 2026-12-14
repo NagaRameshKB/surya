@@ -5,8 +5,6 @@ within each section. Last updated: 2026-12-14.
 
 ## In flight
 
-- **#28, regression gates:** per-package coverage floors, and new components must join the
-  chaos and DAST suites. Open, being built on its own branch.
 - **#24, prompt playbook** (`docs/prompts.md`): parked by choice (2026-12-14); left open,
   not merged. The README and CLAUDE.md links to `docs/prompts.md` stay broken until it lands.
 
@@ -26,6 +24,9 @@ within each section. Last updated: 2026-12-14.
   whole process.
 - **Redaction gap:** unseparated 10-digit phone numbers (`9876543210`) are not redacted; the
   phone rule needs separators.
+- **Test gaps recorded in `test/components.json`:** no out-of-process suite for the governor
+  (anomaly → halt), the sandbox (needs a cluster) or tlspolicy (a TLS < 1.3 peer against a
+  running gateway). Close them; the gate refuses new ones.
 - **PostgreSQL 16 → 18 `pg_upgrade` tooling:** designed in `docs/design/postgres-18-upgrade.md`.
   Build it only when an install with PostgreSQL 16 data needs to move.
 
@@ -39,6 +40,7 @@ within each section. Last updated: 2026-12-14.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-14 | Regression gates: per-package coverage floors, `test/components.json` maps every dependency, binary and module to chaos/DAST/suite tests, ratchets on eval corpora and suites, surya-gw chaos tests, PR template. Design: `docs/design/regression-gates.md` | #28 |
 | 2026-12-14 | Per-agent behaviour baselines feeding the sentinel (add-only, RLS store, migration 0011), `make eval-detection` in CI (42 scenarios: 19/24 attacks caught, 4/18 legitimate runs flagged), routine writes no longer counted as escalation. Design: `docs/design/behaviour-baselines.md` | #27 |
 | 2026-12-14 | CLAUDE.md session ritual and this status file | #26 |
 | 2026-12-13 | Launch-ready README | #25 |

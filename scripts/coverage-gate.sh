@@ -4,8 +4,8 @@
 set -euo pipefail
 profile="$1" min="${2:-85}"
 if [[ ! -s "$profile" ]] || [[ "$(wc -l < "$profile")" -le 1 ]]; then
-  echo "PENDING(M1) coverage: no executable statements yet (M0 has package docs only)"
-  exit 0
+  echo "FAIL coverage: empty profile $profile (did go test run?)"
+  exit 1
 fi
 # Test helpers (internal/testpg, testoidc, testnats, registry/regtest, killswitch/kstest) are not product code.
 filtered="$(mktemp)"

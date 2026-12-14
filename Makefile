@@ -21,7 +21,8 @@ PG := scripts/pg-test.sh
 .PHONY: help tools fmt gen check-gen lint check-limits test-unit test-int test-policy test-rls test-tooling \
         sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean \
         web-deps web-build check-web test-web test-chaos test-redteam check-deploy airgap-bundle \
-        images sec-images sec-images-third-party scan-images check-updates check-pg-pq eval-detection
+        images sec-images sec-images-third-party scan-images check-updates check-pg-pq \
+        check-tests coverage-floors eval-detection
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -57,10 +58,18 @@ lint: tools check-limits check-gen ## gofumpt, vet, staticcheck, buf lint/breaki
 check-limits: ## CLAUDE.md < 200 lines, AGENTS.md symlink, source files < 300 lines
 	@scripts/check-limits.sh
 
-test-unit: ## Go unit tests (real PostgreSQL via scripts/pg-test.sh) + >=85% coverage gate
+test-unit: ## Go unit tests (real PostgreSQL via scripts/pg-test.sh) + >=85% coverage gate + per-package floors
 	@mkdir -p $(BUILD)
 	$(PG) go test -race -count=1 -coverprofile=$(BUILD)/cover.out -covermode=atomic $(CORE_PKGS) ./contracts/... ./cmd/...
 	@scripts/coverage-gate.sh $(BUILD)/cover.out 85
+	@scripts/coverage-packages.sh $(BUILD)/cover.out
+
+coverage-floors: ## Raise per-package coverage floors from the last make test-unit (never lowers one)
+	@scripts/coverage-packages.sh --update $(BUILD)/cover.out
+
+check-tests: ## Regression gates: component -> suite registry, Rego test files, ratchets vs the base branch
+	@scripts/check-components.sh
+	@scripts/check-ratchets.sh
 
 test-int: ## Integration suites (real PostgreSQL, in-process OIDC issuer, OPA)
 	@scripts/suite.sh test-int M1 test/integration $(PG) go test -race -tags=integration -count=1 ./test/integration/...
@@ -174,7 +183,7 @@ scan-images:
 check-updates: ## Report Go toolchain and scripts/tools.lock versions behind upstream (network)
 	scripts/check-updates.sh
 
-verify-all: lint check-web check-deploy test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast test-chaos test-redteam eval-detection bench-killswitch ## Everything CI runs
+verify-all: lint check-tests check-web check-deploy test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast test-chaos test-redteam eval-detection bench-killswitch ## Everything CI runs
 	@echo "verify-all: PASS"
 
 clean: ## Remove build outputs

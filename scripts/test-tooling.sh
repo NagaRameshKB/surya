@@ -55,6 +55,8 @@ jq -e '.hooks.PreToolUse[0].hooks[0].command | test("pre-tool-guard.sh")' .claud
   ok "PreToolUse wired" || ko "PreToolUse wired"
 jq -e '.hooks.PostToolUse[0].hooks[0].command | test("post-tool-format.sh")' .claude/settings.json >/dev/null &&
   ok "PostToolUse wired" || ko "PostToolUse wired"
+jq -e '.hooks.Stop[0].hooks[0].command | test("stop-regression-gate.sh")' .claude/settings.json >/dev/null &&
+  ok "Stop hook (regression gates) wired" || ko "Stop hook wired"
 
 echo "== GitHub Actions supply chain"
 unpinned=$(grep -hE '^\s*-?\s*uses:' .github/workflows/*.yml deploy/github/*.yaml | grep -vE '@[0-9a-f]{40}(\s|$)' || true)
@@ -178,6 +180,10 @@ plan() { (cd "$rp" && EVENT=$1 REF=$2 INPUT_VERSION=${3:-} "$OLDPWD/scripts/rele
 [[ "$(plan push refs/heads/main)" == "release=true version=v1.0.1 "* ]] && ok "Dependabot change -> patch release v1.0.1" || ko "no patch release after Dependabot: $(plan push refs/heads/main)"
 [[ -z "$(plan workflow_dispatch "" v1.0.0)" ]] && ok "manual release refuses an existing tag" || ko "manual release reused a tag"
 [[ "$(plan push refs/tags/v1.x)" == "release=false "* ]] && ok "non-semver tag not released" || ko "non-semver tag released"
+
+echo "== regression gates (docs/design/regression-gates.md)"
+if out=$(scripts/test-regression-gates.sh 2>&1); then ok "regression gates: $(tail -1 <<<"$out")"
+else grep '^FAIL' <<<"$out"; ko "regression gates: $(tail -1 <<<"$out")"; fi
 
 echo "tooling tests: $pass passed, $fail failed"
 (( fail == 0 ))
