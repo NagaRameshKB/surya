@@ -28,6 +28,7 @@ type prepared struct {
 	text      string
 	system    string // verified agent prompt, trusted channel
 	promptSHA string
+	quar      bool // caller treats the output as inert data
 }
 
 func (g *Gateway) prepare(ctx context.Context, c Call) (prepared, error) {
@@ -35,7 +36,7 @@ func (g *Gateway) prepare(ctx context.Context, c Call) (prepared, error) {
 	if err != nil {
 		return prepared{}, err
 	}
-	p := prepared{model: c.Model, msgs: msgs, maxTokens: c.MaxTokens, tainted: c.Tainted || toolTaint}
+	p := prepared{model: c.Model, msgs: msgs, maxTokens: c.MaxTokens, tainted: c.Tainted || toolTaint, quar: c.Quarantined}
 	if c.Agent != "" {
 		if g.Prompts == nil {
 			return prepared{}, fmt.Errorf("%w: agent prompts are not configured", ErrForbidden)
