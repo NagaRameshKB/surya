@@ -258,9 +258,9 @@ func validateArgs(schema, args json.RawMessage) (json.RawMessage, error) {
 	if err := s.Validate(doc); err != nil {
 		return nil, err
 	}
-	var v any
-	_ = json.Unmarshal(args, &v)
-	canon, err := audit.Canonical(v)
+	// Canonicalise the validated document itself (numbers kept as their literals), so the
+	// bytes approved and forwarded are exactly what the schema saw: no float64 rounding.
+	canon, err := audit.Canonical(doc)
 	return json.RawMessage(canon), err
 }
 
