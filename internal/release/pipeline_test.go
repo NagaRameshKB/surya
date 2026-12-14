@@ -148,3 +148,31 @@ func TestPromotionGates(t *testing.T) {
 	_, err = f.svc.Approve(f.as("prod", "ann", "mfa", "release_approver"), "11111111-0000-4000-8000-000000000009")
 	is(t, err, release.ErrNotFound)
 }
+
+// The last approval re-checks the source gate: a digest that is no longer current (or no
+// longer evaluated) in the source never moves, however it stood when it was requested (L7).
+func TestFinalApprovalRechecksTheGate(t *testing.T) {
+	f := newFixture(t)
+	d1 := f.ship(t, 1, "")
+	rm := f.as("qa", "rm", "mfa", "release_manager")
+	if _, err := f.svc.Promote(rm, d1); err != nil {
+		t.Fatal(err)
+	}
+	f.passEval(t, d1, "11111111-0000-4000-8000-000000000006")
+	pr, err := f.svc.Promote(f.as("prod", "rm", "mfa", "release_manager"), d1)
+	if err != nil || pr.Status != "pending" {
+		t.Fatalf("%+v %v", pr, err)
+	}
+	if _, err := f.svc.Approve(f.as("prod", "ann", "mfa", "release_approver"), pr.ID); err != nil {
+		t.Fatal(err)
+	}
+	d2 := f.ship(t, 2, "v2") // qa moves on before the last approval
+	if _, err := f.svc.Promote(rm, d2); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.svc.Approve(f.as("prod", "bob", "mfa", "release_approver"), pr.ID)
+	is(t, err, release.ErrGate)
+	if hist, err := f.svc.History(f.as("prod", "v", "", "viewer")); err != nil || len(hist) != 0 {
+		t.Fatalf("stale digest released: %+v %v", hist, err)
+	}
+}
