@@ -132,7 +132,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 		return Result{}, budgetErr(err)
 	}
 	d, err := g.Router.Route(router.Input{
-		Text: p.text, Turns: len(p.msgs), EstInTokens: estimateTokens(p.text), MaxTokens: int64(p.maxTokens),
+		Text: p.text, Turns: len(p.msgs), EstInTokens: estimateTokens(p.systemPrompt() + p.text), MaxTokens: int64(p.maxTokens),
 		Tainted: p.tainted, Quarantined: c.Quarantined, SLAms: g.SLAms, Headroom: headroom, Pinned: p.model,
 	})
 	if errors.Is(err, router.ErrBudget) {
@@ -164,10 +164,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 func (g *Gateway) call(ctx context.Context, p prepared, d router.Decision, resv budget.Reservation,
 	entry cache.Entry, cacheable bool, emit func(Chunk) error,
 ) (Result, error) {
-	req := Request{System: p.system, Messages: p.msgs, MaxTokens: p.maxTokens}
-	if p.tainted {
-		req.System = strings.TrimSpace(p.system + "\n\n" + untrustedPreamble)
-	}
+	req := Request{System: p.systemPrompt(), Messages: p.msgs, MaxTokens: p.maxTokens}
 	cands := make([]Candidate, 0, len(d.Candidates))
 	for _, m := range d.Candidates {
 		e := g.Models[m.Name]
@@ -236,5 +233,16 @@ func budgetErr(err error) error {
 	return errors.Join(ErrUnavailable, err)
 }
 
-// estimateTokens over-estimates (3 bytes per token) so reservations err on the safe side.
+// systemPrompt is the trusted instruction sent with the call: the verified agent prompt, and
+// the spotlighting preamble when the input is tainted.
+func (p prepared) systemPrompt() string {
+	if p.tainted {
+		return strings.TrimSpace(p.system + "\n\n" + untrustedPreamble)
+	}
+	return p.system
+}
+
+// estimateTokens is the input-token estimate behind routing and the budget reservation. It
+// covers everything sent, the system prompt included, at 3 bytes per token: above the real
+// count for ordinary text, so reservations err on the safe side.
 func estimateTokens(s string) int64 { return int64(len(s)/3 + 1) }
