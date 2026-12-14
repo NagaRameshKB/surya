@@ -121,7 +121,8 @@ database superuser. To move an existing install:
 3. Point `values.yaml` at your PostgreSQL, NATS and Temporal, and at the image digests. The
    values expect PostgreSQL 18+ with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` and
    `database_post_quantum_tls: required`; on an older server set it to `preferred`. Use
-   `tls://` for NATS (`nats.ca_file` for a private CA), `sslmode=verify-full` in the DSNs, and
+   `tls://` for NATS (`nats.ca_file` for a private CA), `sslmode=verify-full` in the DSNs (with
+   `required`, a DSN whose TLS verifies no certificate, such as `sslmode=require`, is refused), and
    `temporal.tls` for the Temporal frontend; `post_quantum_tls` is explained in
    [post-quantum-tls.md](post-quantum-tls.md).
    Give each gateway its own NATS user and never allow anonymous clients. Only the agentgw user

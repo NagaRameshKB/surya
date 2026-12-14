@@ -174,15 +174,23 @@ func TestApplyPG(t *testing.T) {
 	if err := Preferred.ApplyPG(c); err != nil || c.TLSConfig.MinVersion != tls.VersionTLS13 || len(c.Fallbacks) != 1 {
 		t.Errorf("preferred/prefer: %v %+v", err, c.Fallbacks)
 	}
-	// Required drops the plaintext fallback and restricts groups.
-	c = parse("host=db.example user=x sslmode=prefer")
+	// Required accepts only verified TLS to a remote database and restricts groups.
+	c = parse("host=db.example user=x sslmode=verify-full")
 	if err := Required.ApplyPG(c); err != nil || c.TLSConfig == nil || len(c.Fallbacks) != 0 || len(c.TLSConfig.CurvePreferences) != 3 {
-		t.Errorf("required/prefer: %v %+v", err, c.Fallbacks)
+		t.Errorf("required/verify-full: %v %+v", err, c.Fallbacks)
 	}
-	// allow = plaintext first, TLS fallback: Required promotes the TLS attempt.
-	c = parse("host=db.example user=x sslmode=allow")
-	if err := Required.ApplyPG(c); err != nil || c.TLSConfig == nil || c.Host != "db.example" || len(c.Fallbacks) != 0 {
-		t.Errorf("required/allow: %v host=%s tls=%v", err, c.Host, c.TLSConfig != nil)
+	c = parse("host=db.example user=x sslmode=verify-ca")
+	if err := Required.ApplyPG(c); err != nil || c.TLSConfig == nil {
+		t.Errorf("required/verify-ca: %v", err)
+	}
+	// TLS that verifies no certificate is refused like plaintext (L10).
+	for _, mode := range []string{"require", "prefer", "allow"} {
+		if err := Required.ApplyPG(parse("host=db.example user=x sslmode=" + mode)); err == nil {
+			t.Errorf("required accepted unverified sslmode=%s to a remote database", mode)
+		}
+	}
+	if err := Required.ApplyPG(parse("host=127.0.0.1 user=x sslmode=require")); err != nil {
+		t.Errorf("required refused unverified TLS to a local database: %v", err)
 	}
 	if err := Required.ApplyPG(parse("host=db.example user=x sslmode=disable")); err == nil {
 		t.Error("required accepted plaintext to a remote database")
