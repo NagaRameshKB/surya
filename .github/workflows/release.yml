@@ -64,6 +64,12 @@ jobs:
       - name: Gate on the unit, policy and tooling suites at this commit
         if: steps.plan.outputs.release == 'true'
         run: make test-unit test-policy test-tooling
+      - name: Release notes exist (docs/releases/<version>.md for a .0 release)
+        if: steps.plan.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: IMAGES=pending scripts/release-notes.sh > /dev/null
       - name: Build, scan, push, sign and attest the images
         if: steps.plan.outputs.release == 'true'
         id: images

@@ -5,6 +5,10 @@ within each section. Last updated: 2026-12-14.
 
 ## In flight
 
+- **v0.1.0 release:** fixes for all 13 audit advisories, CHANGELOG and release notes
+  (`docs/releases/v0.1.0.md`) are on the release branch. Order: merge, tag `v0.1.0` (the
+  release workflow signs and publishes), then publish the advisories as patched in v0.1.0.
+  After the first release, make the GHCR packages public.
 - **#24, prompt playbook** (`docs/prompts.md`): parked by choice (2026-12-14); left open,
   not merged. The README and CLAUDE.md links to `docs/prompts.md` stay broken until it lands.
 
@@ -44,6 +48,7 @@ within each section. Last updated: 2026-12-14.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-14 | First-install fixes found by a full `docker compose up`: no mount nested under a read-only mount, agentgw gets `SURYA_KEK`/`SURYA_CACHE_KEY`, shipped gateway configs carry `prompt_keys`, Helm `surya-gw` mounts `gateway.yaml` once; rendered-chart and compose tests in `check-deploy`. Release notes in `docs/releases/`, required for a `.0` release | (release branch) |
 | 2026-12-14 | Security fixes, audit 2026-12-14 Low findings: identifiers survive redaction in any case and beside NUL, approvals inbox needs `hitl.read` and `tools/list` needs `tool.call.read`, tool arguments forwarded exactly as validated, provider adapters without redirects, length-prefixed cache role scope, run cancel/signal scoped to the run's tenant and environment, last promotion approval re-checks the gate, `verify.sh` needs a signature check or `--unsigned`, allowed OIDC clients enforced on every token, `required` database TLS must verify the certificate, input estimate counts the system prompt | (private repo) |
 | 2026-12-14 | Security fixes, audit 2026-12-14 Moderate findings: environment kind from the stored environment (token claim must match), `force_hitl` bindings enforced on A2A and eval runs, semantic cache bound to prompt/quarantine/max_tokens, reviewers see exact HITL arguments (oversized gated calls refused; migration 0012), A2A delegator without redirects, small-order Ed25519 keys refused (placeholders fail closed), failed backend revocations retried (migration 0013), untrusted-content envelope fully escaped | (private repo) |
 | 2026-12-14 | Security fixes, audit 2026-12-14 High findings: kill-switch replay on restarted processes, cross-tenant LLM circuit breaker, secret backends bound to tenants/environments (`allow`), Compose NATS/Temporal client authentication (certificate-mapped NATS permissions, Temporal mutual TLS, own DB role) and isolated model servers | (private repo) |
