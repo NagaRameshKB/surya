@@ -24,7 +24,7 @@ func (w Workflows) AgentRun(ctx workflow.Context, in *suryav1.AgentRunInput) (*s
 	s := Scope{
 		RunID: in.GetRunId(), Agent: in.GetAgent(), TenantID: in.GetTenantId(),
 		EnvironmentID: in.GetEnvironmentId(), EnvKind: in.GetEnvKind(), RequestedBy: in.GetRequestedBy(),
-		External: in.GetExternal(), Chain: chainOf(in.GetDelegation()),
+		External: in.GetExternal(), Chain: chainOf(in.GetDelegation()), DryRun: in.GetDryRun(),
 	}
 	res := &suryav1.AgentRunResult{RunId: s.RunID}
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{

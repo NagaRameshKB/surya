@@ -38,6 +38,7 @@ internal/envmgr      org-defined environments (Rule 26 profile, budget, MCP allo
 internal/release     GitHub webhook + Actions OIDC ingest, signed bundles, promotion, rollback;
                      bundle/ (canonical bundle), github/ (HMAC + OIDC checks), eval/ (EvalRun gate)
 internal/sandbox     reaper + kube.go (cluster deletion of sandbox pods / network policies)
+internal/sentinel    full-flow intent detectors; baseline/ (per-agent behaviour store), deteval/ (detection eval)
 internal/tlspolicy   post_quantum_tls: TLS 1.3 on every link, hybrid ML-KEM; probe for `surya tls check`
 deploy/github/       example keyless release workflow (Actions pinned by SHA)
 supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
@@ -61,7 +62,7 @@ docs/                architecture/, milestones/, design/ (post-M6), compliance/,
 | mcpgw / a2agw | MCP 2026-07-28 / A2A v1.0 termination | forward tool output as instructions |
 | sandbox | ephemeral gVisor/Kata, default-deny egress | outlive task or kill |
 | killswitch | run + global halt, < 100 ms via NATS | depend on Postgres in hot path |
-| governor / sentinel | anomaly + full-flow intent | be tenant-controllable |
+| governor / sentinel | anomaly + full-flow intent; per-agent baselines (add-only) | be tenant-controllable; let a baseline lower a score |
 | release / envmgr | GitHub sync, signed bundles, promotion | rebuild between environments |
 | telemetry | OTel GenAI traces, runtime CoT, PII redaction | export unredacted PII |
 | tlspolicy | TLS 1.3 + hybrid ML-KEM on every link, `required` mode | allow TLS < 1.3; accept an unknown mode |
@@ -100,6 +101,8 @@ no cycles; domain packs are data and are never imported by Go code.
   agentgw config `console`, `otel`, `secret_backends`; profiles `default`/`strict` in authz Rego
 - DB: `migrations/*.sql` · RLS scope GUCs: `surya.tenant_id`, `surya.environment_id`, set only by
   `tenancy.WithTx` (transaction-local) · Audit hash preimage: `docs/milestones/M1-design.md`
+- Behaviour baselines + detection eval: `docs/design/behaviour-baselines.md`; table `agent_baselines`;
+  agentgw config `sentinel.baseline`; corpus `internal/sentinel/deteval/corpus.json`
 - TLS policy (issue 8) and token algorithms (issue 11): `docs/design/post-quantum-tls.md`
 - Policies: `policy/rego/surya/{authz,supplychain/license}` · License data:
   `policy/data/surya/license/data.json`
@@ -125,6 +128,7 @@ make test-web      # console unit tests, tsc, Chromium e2e vs a real agentgw (ta
 make check-web     # web/dist matches a fresh build of web/src (web-deps, web-build first)
 make test-chaos    # NATS/PostgreSQL/Temporal/IdP outages fail closed (tag chaos)
 make test-redteam  # red-team corpus through real AgentRun workflows (tag redteam)
+make eval-detection # sentinel catch rate / false positives, detectors vs + baselines (floors enforced)
 make check-deploy  # helm lint/template + kubeconform, compose config, shipped configs load
 make airgap-bundle OUT=<dir>  # offline bundle; deploy/airgap/verify.sh <dir> checks it
 make sec-images    # build first-party images + trivy all images (Docker; CI and release only)

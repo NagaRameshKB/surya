@@ -28,6 +28,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/release/eval"
 	"github.com/NagaRameshKB/surya/internal/secrets"
 	"github.com/NagaRameshKB/surya/internal/sentinel"
+	"github.com/NagaRameshKB/surya/internal/sentinel/baseline"
 	"github.com/NagaRameshKB/surya/internal/telemetry"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
@@ -140,6 +141,10 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 			if s := cfg.Sentinel; s != nil {
 				a.Sentinel = sentinel.Sentinel{FlagAt: s.FlagAt, QuarantineAt: s.QuarantineAt}
 				a.Judge = s.Judge
+				if bl := s.Baseline; bl != nil && bl.Enabled {
+					a.Sentinel.MinRuns, a.Sentinel.MinSupport = bl.MinRuns, bl.MinSupport
+					a.Baselines = baseline.Store{DB: d.DB}
+				}
 			}
 			d.Worker(a)
 		}
