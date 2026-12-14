@@ -154,7 +154,7 @@ check-deploy: tools ## Helm lint + render + kubeconform (strict), compose config
 	kubeconform -strict -summary -kubernetes-version 1.31.0 $(BUILD)/helm-rendered.yaml
 	POSTGRES_PASSWORD=x TEMPORAL_DB_PASSWORD=x SURYA_ADMIN_DSN=x SURYA_DB_DSN=x SURYA_HALT_SEED=x SURYA_KEK=x SURYA_CACHE_KEY=x \
 	  docker compose -f deploy/compose/compose.yaml config -q
-	go test -count=1 -run 'TestDeployConfigsLoad|TestHelmValuesConfigsLoad' ./internal/agentgw/
+	go test -count=1 -run 'TestDeployConfigsLoad|TestHelmValuesConfigsLoad|TestShippedTrustKeysArePlaceholders' ./internal/agentgw/
 	@echo "check-deploy: ok"
 
 airgap-bundle: tools ## Offline install bundle into OUT=<dir> (see docs/runbooks/airgap.md)
