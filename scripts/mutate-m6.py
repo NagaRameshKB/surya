@@ -55,6 +55,8 @@ muts = [
   "[[ -z \"$extra\" ]] || { echo", "[[ -n \"$extra\" || -z \"$extra\" ]] || { echo", TOOLING),
  ("D2 air-gap verify accepts incomplete bundles", "deploy/airgap/verify.sh",
   "if [[ \"$missing\" != \"none\" && \"$allow\" != 1 ]]; then", "if false; then", TOOLING),
+ ("D2b air-gap verify accepts unsigned bundles", "deploy/airgap/verify.sh",
+  "if [[ -z \"$pub\" && -z \"$ident\" && \"$unsigned\" != 1 ]]; then", "if false; then", TOOLING),
  ("D3 compose image by tag only", "deploy/compose/compose.yaml",
   "nats:2.12.4-alpine@sha256:31c6ed3b2da61645aaa3ad9217b5a52b34b6ebd555ecb71259cd7723c59ae1ea",
   "nats:2.12.4-alpine", TOOLING),

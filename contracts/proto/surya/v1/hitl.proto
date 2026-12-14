@@ -26,7 +26,10 @@ message Approval {
   string decided_acr = 8;
   string reason = 9;
   string run_id = 10; // agent run waiting on the decision (M6)
-  string args_preview_json = 11; // redacted arguments for the reviewer; display only (M6)
+  // Arguments for display only (M6): exact for a principal allowed hitl.decide in the
+  // environment, a redacted preview for anyone else (args_redacted). The digest binds.
+  string args_preview_json = 11;
+  bool args_redacted = 12;
 }
 
 // ApprovalDecision is what a reviewer submits.

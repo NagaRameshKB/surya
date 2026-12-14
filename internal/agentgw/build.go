@@ -80,6 +80,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	}
 	profiles := &envmgr.Profiles{DB: d.DB}
 	az.Profiles = profiles.Profile // Rule 26 policy profiles (M6)
+	az.Kinds = profiles.Kind       // env_kind from stored state, never the token alone
 	keys, err := signing.ParseKeyring(cfg.ToolKeys)
 	if err != nil {
 		return nil, err
@@ -115,7 +116,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.Handle("POST /mcp/{server}", d.Authn(b.MCP))
 	b.HITL.Routes(mux, d.Authn)
-	(&envmgr.Manager{DB: d.DB, Authz: az}).Routes(mux, d.Authn)
+	(&envmgr.Manager{DB: d.DB, Authz: az, BackendAllowed: grantsOf(cfg).check}).Routes(mux, d.Authn)
 	b.Console = &console.Service{DB: d.DB, Authz: az, Issuer: cfg.OIDC.Issuer}
 	if c := cfg.Console; c != nil {
 		b.Console.Static, b.Console.ClientID, b.Console.MaxStreams = d.ConsoleUI, c.ClientID, c.MaxStreamsPerUser
@@ -181,7 +182,7 @@ func buildA2A(cfg Config, d Deps, az *authz.Authorizer, rec audit.Recorder) (*a2
 	}
 	return &a2agw.Server{
 		DB: d.DB, Authz: az, Audit: rec, Runs: d.Runs, Agent: a.Agent,
-		AllowedTools: a.AllowedTools, Card: card, Log: d.Log,
+		AllowedTools: a.AllowedTools, ForceHITLTools: a.ForceHITLTools, Card: card, Log: d.Log,
 		Halt: d.Plane.State, Governor: d.Plane.Bus,
 	}, nil
 }

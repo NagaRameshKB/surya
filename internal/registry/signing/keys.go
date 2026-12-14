@@ -91,7 +91,8 @@ func split(s string) (Alg, []byte, error) {
 }
 
 // ParsePublicKey decodes "base64(32)" or "ed25519:base64(32)" (Ed25519), or
-// "ed25519+mldsa65:base64(Ed25519 ‖ ML-DSA-65)". Anything else fails closed.
+// "ed25519+mldsa65:base64(Ed25519 ‖ ML-DSA-65)". Anything else fails closed, and so does
+// an Ed25519 part that is a small-order point or not canonically encoded (errWeakKey).
 func ParsePublicKey(s string) (PublicKey, error) {
 	alg, raw, err := split(s)
 	if err != nil {
@@ -99,8 +100,14 @@ func ParsePublicKey(s string) (PublicKey, error) {
 	}
 	switch {
 	case alg == Ed25519 && len(raw) == ed25519.PublicKeySize:
+		if err := checkEd25519Point(raw); err != nil {
+			return PublicKey{}, err
+		}
 		return PublicKey{ed: ed25519.PublicKey(raw)}, nil
 	case alg == HybridMLDSA65 && len(raw) == HybridPublicKeySize:
+		if err := checkEd25519Point(raw[:ed25519.PublicKeySize]); err != nil {
+			return PublicKey{}, err
+		}
 		ml, err := mldsa.NewPublicKey(mldsa.MLDSA65(), raw[ed25519.PublicKeySize:])
 		if err != nil {
 			return PublicKey{}, errKey

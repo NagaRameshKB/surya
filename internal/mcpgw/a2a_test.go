@@ -30,6 +30,7 @@ type peer struct {
 	text   string
 	polls  int
 	tokens int
+	moved  string // when set, the card endpoint redirects here
 }
 
 func (p *peer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -45,6 +46,8 @@ func (p *peer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		p.tokens++
 		fmt.Fprint(w, `{"access_token":"peer-token","token_type":"Bearer","issued_token_type":"urn:ietf:params:oauth:token-type:access_token"}`)
+	case r.URL.Path == "/peer/.well-known/agent-card.json" && p.moved != "":
+		http.Redirect(w, r, p.moved, http.StatusFound)
 	case r.URL.Path == "/peer/.well-known/agent-card.json":
 		_, _ = w.Write(p.card)
 	case r.Header.Get("Authorization") != "Bearer peer-token" || r.Header.Get("A2A-Version") != "1.0":
@@ -174,5 +177,29 @@ func TestA2ADelegationRefusals(t *testing.T) {
 	f.gw.Delegation = nil
 	if o := f.send(op, "a2a", "tools/call", "partner", approved(), nil); o.code() == 0 {
 		t.Fatal("unconfigured delegation accepted")
+	}
+}
+
+// The delegator never follows a redirect, whatever client it was given: a peer (or its card
+// host) must not be able to point the gateway at an internal address (A2A delegator advisory).
+func TestA2ADelegationNeverFollowsRedirects(t *testing.T) {
+	f := newFx(t)
+	p, url, priv := f.addPeer(t)
+	var hits int
+	internal := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		_, _ = w.Write(card(t, url, priv)) // would even verify
+	}))
+	t.Cleanup(internal.Close)
+	p.moved = internal.URL + "/metadata"
+	op := f.ctx("dev", "alice", "pwd", "operator")
+	o := f.send(op, "a2a", "tools/call", "partner", map[string]any{"arguments": map[string]any{"message": "x"}}, nil)
+	id := o.Error.Data["approvalId"].(string)
+	if _, err := f.appr.Decide(f.ctx("dev", "bob", "pwd", "hitl_reviewer"), id, true, "ok"); err != nil {
+		t.Fatal(err)
+	}
+	call := map[string]any{"arguments": map[string]any{"message": "x"}, "_meta.dev.surya/approvalId": id}
+	if o := f.send(op, "a2a", "tools/call", "partner", call, nil); o.code() == 0 || hits != 0 || p.tokens != 0 {
+		t.Fatalf("redirect followed: code=%d hits=%d tokens=%d", o.code(), hits, p.tokens)
 	}
 }

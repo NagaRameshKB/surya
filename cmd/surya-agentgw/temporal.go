@@ -13,7 +13,16 @@ import (
 // Plaintext to a host that is not loopback is refused when post_quantum_tls is required.
 func temporalTLS(mode tlspolicy.Mode, hostPort string, cfg *agentgw.ClientTLS) (*tls.Config, error) {
 	if cfg != nil {
-		return mode.Client(cfg.CAFile, cfg.ServerName)
+		c, err := mode.Client(cfg.CAFile, cfg.ServerName)
+		if err != nil || cfg.CertFile == "" {
+			return c, err
+		}
+		cert, err := tls.LoadX509KeyPair(cfg.CertFile, cfg.KeyFile)
+		if err != nil {
+			return nil, fmt.Errorf("temporal client certificate: %w", err)
+		}
+		c.Certificates = []tls.Certificate{cert}
+		return c, nil
 	}
 	host, _, err := net.SplitHostPort(hostPort)
 	if err != nil {

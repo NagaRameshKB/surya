@@ -25,12 +25,6 @@ tar -C "$rel" -cf - "surya-airgap-$v" | split -b 1900M -d - "$rel/surya-airgap-$
 rm -rf "${rel:?}/surya-airgap-$v"
 (cd "$rel" && sha256sum surya-*.tgz surya-airgap-*.tar.part-* sbom/*.json > "release-$v.SHA256SUMS")
 
-{
-  echo "Images (sign: keyless, this workflow; SBOM attested):"
-  for r in "${imgs[@]}"; do echo "- \`$r\`"; done
-  echo
-  echo "Air-gap: \`cat surya-airgap-$v.tar.part-* | tar -x\`, then \`deploy/airgap/verify.sh surya-airgap-$v --cosign-identity '^https://github.com/$REPO/.github/workflows/release.yml@refs/'\`."
-  echo "Install or upgrade: docs/runbooks/upgrade.md. Patching policy: docs/runbooks/patching.md."
-} > "$rel/notes.md"
+VERSION="$v" REPO="$REPO" IMAGES="$IMAGES" scripts/release-notes.sh > "$rel/notes.md"
 gh release create "$v" --repo "$REPO" --target "$SHA" --title "SURYA $v" --notes-file "$rel/notes.md" \
   --generate-notes "$rel"/surya-*.tgz "$rel"/surya-airgap-"$v".tar.part-* "$rel"/sbom/*.json "$rel/release-$v.SHA256SUMS"

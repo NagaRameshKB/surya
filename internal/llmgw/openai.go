@@ -96,7 +96,7 @@ func (c *OpenAICompat) post(ctx context.Context, path string, v any) (*http.Resp
 	if c.APIKey != "" {
 		hr.Header.Set("Authorization", "Bearer "+c.APIKey)
 	}
-	resp, err := c.HTTP.Do(hr)
+	resp, err := noRedirect(c.HTTP).Do(hr)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

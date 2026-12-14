@@ -82,7 +82,13 @@ models:
 # Kill switch and supervisory governor (M4). The gateway refuses every call until it reaches
 # NATS and sees a signed RESUMED state plus controller heartbeats (fail closed).
 nats: {url: "tls://nats.surya.svc:4222", creds_file: /etc/surya/nats/gateway.creds}
+# Placeholder keys below are refused at startup (the all-zero key is a small-order point):
+# replace each with your public key from `surya keys generate`.
 killswitch:
   public_keys:
     "halt:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+# Publisher key for signed agent system prompts (the release key, as in agentgw tool_keys).
+# The agent gateway's workflow worker loads this file and refuses to start without it.
+prompt_keys:
+  "release:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 governor: {storm_runs: 30, loop_repeats: 3, run_calls: 20, max_depth: 3, cost_factor: 5, cost_floor_micro_usd: 1000000}

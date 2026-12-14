@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
 )
 
 // ErrCard is returned for any peer card that does not verify.
@@ -107,7 +109,7 @@ func (t Trust) verifyOne(card map[string]any, s Signature) bool {
 		return false
 	}
 	pub, ok := t.Keys[h.Kid]
-	if !ok {
+	if !ok || signing.CheckEd25519(pub) != nil { // a small-order key verifies forgeries
 		return false
 	}
 	sig, err := b64.DecodeString(s.Signature)

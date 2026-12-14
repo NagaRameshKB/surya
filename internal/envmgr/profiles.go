@@ -18,6 +18,8 @@ const ProfileTTL = 10 * time.Second
 
 // Settings are the per-environment runtime settings other modules enforce (Rule 26).
 type Settings struct {
+	Name          string // environment name (unique per tenant)
+	Kind          string // dev, testing, custom or prod (immutable)
 	Profile       string
 	SecretBackend string
 	PerRunBudget  int64 // micro-USD; 0 = no per-run cap
@@ -49,6 +51,15 @@ func (p *Profiles) Profile(ctx context.Context, tenantID, envID string) (string,
 	return s.Profile, err
 }
 
+// Kind is an authz.KindLookup: the environment's stored kind.
+func (p *Profiles) Kind(ctx context.Context, tenantID, envID string) (string, error) {
+	s, err := p.Settings(ctx, tenantID, envID)
+	if errors.Is(err, ErrNotFound) {
+		return "", fmt.Errorf("%w: %w", authz.ErrUnknownEnvironment, err)
+	}
+	return s.Kind, err
+}
+
 // Settings returns environment envID's settings; tenantID must be the caller's tenant.
 func (p *Profiles) Settings(ctx context.Context, tenantID, envID string) (Settings, error) {
 	pr, err := tenancy.From(ctx)
@@ -67,8 +78,8 @@ func (p *Profiles) Settings(ctx context.Context, tenantID, envID string) (Settin
 	p.mu.Unlock()
 	var s Settings
 	err = tenancy.WithTx(ctx, p.DB, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT policy_profile, secret_backend, per_run_budget_micro_usd
-			FROM surya.environments WHERE id::text = $1`, envID).Scan(&s.Profile, &s.SecretBackend, &s.PerRunBudget)
+		return tx.QueryRow(ctx, `SELECT name, kind, policy_profile, secret_backend, per_run_budget_micro_usd
+			FROM surya.environments WHERE id::text = $1`, envID).Scan(&s.Name, &s.Kind, &s.Profile, &s.SecretBackend, &s.PerRunBudget)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Settings{}, ErrNotFound

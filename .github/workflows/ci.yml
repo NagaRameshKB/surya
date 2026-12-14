@@ -82,6 +82,15 @@ jobs:
         run: make eval-detection
       - name: kill-switch latency (p99 < 100 ms)
         run: make bench-killswitch
+      # The earlier suites fill the runner's disk (Go build/test caches, preinstalled SDKs this
+      # job never uses); image builds then fail with "no space left on device". Plain shell, so
+      # no third-party action is pulled in.
+      - name: free disk space for image builds
+        run: |
+          df -h /
+          go clean -cache -testcache
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
       - name: container images build and scan (no fixable HIGH/CRITICAL, incl. third-party)
         run: make sec-images
       - name: shipped PostgreSQL negotiates hybrid post-quantum TLS

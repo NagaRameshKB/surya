@@ -1,6 +1,6 @@
 {{- $root := . -}}
 {{- range $c := list (dict "name" "surya-gw" "key" "gateway" "file" "gateway.yaml" "creds" $.Values.nats.gatewayCredsSecret "env" (list "SURYA_DB_DSN:db-dsn" "SURYA_KEK:kek" "SURYA_CACHE_KEY:cache-key"))
-                     (dict "name" "surya-agentgw" "key" "agentgw" "file" "agentgw.yaml" "creds" $.Values.nats.agentgwCredsSecret "env" (list "SURYA_DB_DSN:db-dsn" "SURYA_HALT_SEED:halt-seed")) }}
+                     (dict "name" "surya-agentgw" "key" "agentgw" "file" "agentgw.yaml" "creds" $.Values.nats.agentgwCredsSecret "env" (list "SURYA_DB_DSN:db-dsn" "SURYA_HALT_SEED:halt-seed" "SURYA_KEK:kek" "SURYA_CACHE_KEY:cache-key")) }}
 {{- $v := index $root.Values $c.key }}
 ---
 apiVersion: apps/v1
@@ -44,7 +44,10 @@ spec:
             failureThreshold: 6
           resources: {{- toYaml $v.resources | nindent 12 }}
           volumeMounts:
+            {{- if ne $c.file "gateway.yaml" }}
+            # agentgw's workflow worker loads the LLM gateway config (temporal.llm_gateway_config).
             - {name: config, mountPath: /etc/surya/gateway.yaml, subPath: gateway.yaml, readOnly: true}
+            {{- end }}
             - {name: config, mountPath: /etc/surya/{{ $c.file }}, subPath: {{ $c.file }}, readOnly: true}
             - {name: tls, mountPath: /etc/surya/tls, readOnly: true}
             - {name: nats, mountPath: /etc/surya/nats, readOnly: true}

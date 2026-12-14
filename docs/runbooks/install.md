@@ -16,6 +16,7 @@
 | Variable | What | How |
 |---|---|---|
 | `POSTGRES_PASSWORD` | superuser password (compose only) | `openssl rand -base64 32` |
+| `TEMPORAL_DB_PASSWORD` | Temporal's own database role `surya_temporal` (compose only; never the superuser) | `openssl rand -base64 32` |
 | `SURYA_ADMIN_DSN` | DSN of the database owner/superuser, migrations only | built from the above |
 | `SURYA_DB_DSN` | DSN as `surya_app` (no RLS bypass) | password set in step 2 |
 | `SURYA_KEK` | 32-byte cache key-encryption key, base64 | `openssl rand -base64 32` |
@@ -23,18 +24,25 @@
 | `SURYA_HALT_SEED` | halt-signing seed (`surya keys generate`, hybrid post-quantum by default) | see [key-rotation.md](key-rotation.md#halt-key) |
 
 Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under the id named by
-`signing_key_id`, and the release public key in `tool_keys`.
+`signing_key_id`, and the release public key in `tool_keys`. Do the same for every
+`public_keys` entry in `gateway.yaml`, and put the release public key in its `prompt_keys` too
+(the agent gateway's workflow worker loads `gateway.yaml` and needs it to verify agent prompts). The shipped files carry the all-zero placeholder, which
+the gateways refuse to load: it is a small-order point, against which forged signatures verify.
 
 ## Single node (compose)
 
 1. Edit `deploy/compose/config/{gateway,agentgw}.yaml`: issuer, audiences, key ids and public
-   keys, MCP servers, `console.client_id`. Put the TLS pair at `deploy/compose/config/tls/tls.{crt,key}` (mounted
-   read-only as `/etc/surya`).
+   keys, MCP servers, `console.client_id`. Put the TLS pair at `deploy/compose/config/tls/tls.{crt,key}`. Each gateway
+   mounts its config file(s) and `config/tls` read-only under `/etc/surya`, file by file, so
+   the `./pki` certificates can be mounted beside them.
    PostgreSQL is 18 (pgvector image) with data checksums on and hybrid post-quantum key exchange
    only (`database_post_quantum_tls: required` in both configs, `SURYA_POST_QUANTUM_TLS=required`
    for `migrate`), so both DSNs must use TLS as below.
-   Issue the internal TLS certificates for NATS and PostgreSQL (TLS 1.3 only), then move the
-   CA key offline ([post-quantum-tls.md](post-quantum-tls.md)):
+   Issue the internal certificates (TLS 1.3 only), then move the CA key offline
+   ([post-quantum-tls.md](post-quantum-tls.md)). Besides server certificates for NATS,
+   PostgreSQL and Temporal, this issues one client certificate per gateway: NATS accepts only
+   those (`CN=surya-agentgw` may write kill-switch state, `CN=surya-gw` may only watch it, see
+   `config/nats.conf`), and Temporal requires a client certificate from the same CA:
    ```sh
    cd deploy/compose && sudo ./make-pki.sh && cd -   # writes deploy/compose/pki (git-ignored)
    ```
@@ -43,8 +51,8 @@ Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under 
    `SURYA_ADMIN_DSN`.
 2. Start the data plane and migrate:
    ```sh
-   export POSTGRES_PASSWORD=... SURYA_ADMIN_DSN=... SURYA_DB_DSN=... SURYA_KEK=... \
-          SURYA_CACHE_KEY=... SURYA_HALT_SEED=...
+   export POSTGRES_PASSWORD=... TEMPORAL_DB_PASSWORD=... SURYA_ADMIN_DSN=... SURYA_DB_DSN=... \
+          SURYA_KEK=... SURYA_CACHE_KEY=... SURYA_HALT_SEED=...
    docker compose -f deploy/compose/compose.yaml up -d postgres nats temporal
    docker compose -f deploy/compose/compose.yaml run --rm migrate   # runs `surya db migrate`
    ```
@@ -74,6 +82,37 @@ Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under 
    `GET /v1/halts/status` reports not halted. Run the [kill-switch drill](killswitch-drill.md).
 7. Check every TLS peer with `surya tls check` ([post-quantum-tls.md](post-quantum-tls.md)).
 
+### Upgrading a compose install from before service authentication
+
+Earlier compose files ran NATS and Temporal without client authentication and Temporal as the
+database superuser. To move an existing install:
+
+1. Issue the new certificates into a fresh directory and swap it in (`make-pki.sh` refuses to
+   overwrite a CA): `sudo ./make-pki.sh pki.new && mv pki pki.old && mv pki.new pki`.
+2. The init script only runs on an empty volume, so create Temporal's role yourself and hand
+   it the Temporal databases, as the DBA (`\password surya_temporal` sets the password):
+   ```sql
+   CREATE ROLE surya_temporal LOGIN CREATEDB NOSUPERUSER NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+   ALTER DATABASE temporal OWNER TO surya_temporal;
+   ALTER DATABASE temporal_visibility OWNER TO surya_temporal;
+   ```
+   Then, connected to each of those two databases (`\c temporal`, `\c temporal_visibility`),
+   hand over the schema Temporal created as the superuser (`REASSIGN OWNED` cannot move objects
+   of the bootstrap superuser):
+   ```sql
+   ALTER SCHEMA public OWNER TO surya_temporal;
+   DO $$DECLARE r record; BEGIN
+     FOR r IN SELECT format('ALTER TABLE public.%I OWNER TO surya_temporal', tablename) AS q
+              FROM pg_tables WHERE schemaname = 'public' LOOP EXECUTE r.q; END LOOP;
+     FOR r IN SELECT format('ALTER SEQUENCE public.%I OWNER TO surya_temporal', sequencename) AS q
+              FROM pg_sequences WHERE schemaname = 'public' LOOP EXECUTE r.q; END LOOP;
+     FOR r IN SELECT format('ALTER VIEW public.%I OWNER TO surya_temporal', viewname) AS q
+              FROM pg_views WHERE schemaname = 'public' LOOP EXECUTE r.q; END LOOP;
+   END$$;
+   ```
+3. Export `TEMPORAL_DB_PASSWORD`, update `config/` from this release (the `nats` blocks and
+   `temporal.tls` name the client certificate), and `docker compose up -d`.
+
 ## Kubernetes (Helm)
 
 1. Namespace with Pod Security `restricted`:
@@ -84,9 +123,15 @@ Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under 
 3. Point `values.yaml` at your PostgreSQL, NATS and Temporal, and at the image digests. The
    values expect PostgreSQL 18+ with `ssl_groups = 'X25519MLKEM768:X25519:prime256v1'` and
    `database_post_quantum_tls: required`; on an older server set it to `preferred`. Use
-   `tls://` for NATS (`nats.ca_file` for a private CA), `sslmode=verify-full` in the DSNs, and
+   `tls://` for NATS (`nats.ca_file` for a private CA), `sslmode=verify-full` in the DSNs (with
+   `required`, a DSN whose TLS verifies no certificate, such as `sslmode=require`, is refused), and
    `temporal.tls` for the Temporal frontend; `post_quantum_tls` is explained in
    [post-quantum-tls.md](post-quantum-tls.md).
+   Give each gateway its own NATS user and never allow anonymous clients. Only the agentgw user
+   may publish to `$KV.surya_halt_*` and `surya.halt.heartbeat`; the surya-gw user may only
+   watch the `surya_halt_runs`/`surya_halt_global` buckets and publish `surya.telemetry.>`.
+   `deploy/compose/config/nats.conf` lists the exact subjects for both. Require mutual TLS (or
+   an authorizer) on the Temporal frontend, and give Temporal its own non-superuser database role.
 4. `helm install surya deploy/helm/surya -n surya -f site-values.yaml`. The pre-install hook runs
    `surya db migrate`; set role passwords and create the tenant as in compose steps 2–3
    (`kubectl run` the `surya` image with `SURYA_ADMIN_DSN` from `surya-admin`).

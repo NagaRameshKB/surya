@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/NagaRameshKB/surya/contracts"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
@@ -16,6 +17,9 @@ import (
 type ClientTLS struct {
 	CAFile     string `json:"ca_file"`
 	ServerName string `json:"server_name"`
+	// CertFile/KeyFile: client certificate for servers that require one (mutual TLS).
+	CertFile string `json:"cert_file"`
+	KeyFile  string `json:"key_file"`
 }
 
 // Config is the decoded agentgwconfig.v1 document.
@@ -58,6 +62,7 @@ type Config struct {
 		ClientID         string            `json:"client_id"`
 		SubjectTokenFile string            `json:"subject_token_file"`
 		Audiences        map[string]string `json:"audiences"`
+		Allow            []BackendGrant    `json:"allow"`
 	} `json:"secret_backends"`
 	CallTimeoutSeconds int `json:"call_timeout_seconds"`
 	HITLTTLSeconds     int `json:"hitl_ttl_seconds"`
@@ -99,9 +104,11 @@ type Config struct {
 	A2A *struct {
 		Agent        string   `json:"agent"`
 		AllowedTools []string `json:"allowed_tools"`
-		CardKID      string   `json:"card_kid"`
-		CardKeyEnv   string   `json:"card_key_env"`
-		Card         struct {
+		// ForceHITLTools: bindings with force_hitl; each must also be in AllowedTools.
+		ForceHITLTools []string `json:"force_hitl_tools"`
+		CardKID        string   `json:"card_kid"`
+		CardKeyEnv     string   `json:"card_key_env"`
+		Card           struct {
 			Name         string `json:"name"`
 			Description  string `json:"description"`
 			Version      string `json:"version"`
@@ -151,6 +158,13 @@ func Parse(raw []byte) (Config, error) {
 			return Config{}, fmt.Errorf("agentgw: duplicate secret backend %q", b.Name)
 		}
 		names[b.Name] = true
+	}
+	if c.A2A != nil {
+		for _, t := range c.A2A.ForceHITLTools {
+			if !slices.Contains(c.A2A.AllowedTools, t) {
+				return Config{}, fmt.Errorf("agentgw: a2a force_hitl_tools %q is not in allowed_tools", t)
+			}
+		}
 	}
 	return c, nil
 }

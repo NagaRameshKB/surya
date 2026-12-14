@@ -172,3 +172,35 @@ func TestTokenExchange(t *testing.T) {
 		t.Error("unreachable endpoint must fail")
 	}
 }
+
+// A failed revocation call keeps the token, so the broker's retry revokes it later instead of
+// finding nothing to do.
+func TestTokenExchangeRevokeRetryKeepsToken(t *testing.T) {
+	ctx := context.Background()
+	g := secrets.Grant{LeaseID: "l1", Target: "orders", Tool: "demo/read", ExpiresAt: time.Now().Add(60 * time.Second)}
+	down := &atomic.Bool{}
+	var revoked []string
+	tokens, _ := tokenServer(t, 60, http.StatusOK)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		if down.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		revoked = append(revoked, r.Form.Get("token"))
+	}))
+	t.Cleanup(srv.Close)
+	te := exchanger(tokens, false)
+	te.RevokeURL = srv.URL
+	if _, err := te.Issue(ctx, g); err != nil {
+		t.Fatal(err)
+	}
+	down.Store(true)
+	if err := te.Revoke(ctx, g); err == nil {
+		t.Fatal("failed revocation reported as done")
+	}
+	down.Store(false)
+	if err := te.Revoke(ctx, g); err != nil || len(revoked) != 1 || revoked[0] != "at-1" {
+		t.Fatalf("retry did not revoke the token: %v %v", revoked, err)
+	}
+}

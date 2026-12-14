@@ -94,12 +94,16 @@ func (f *Failover) Do(ctx context.Context, cands []Candidate, req Request, emit 
 			br.Success()
 			return resp, out, nil
 		}
+		// Only upstream-health errors (5xx, 408/429, transport, malformed output) count as
+		// failures. A request the provider rejects (4xx) is the caller's fault: counting it
+		// would let any tenant open the model's circuit for every tenant.
+		if IsRetryable(err) && !errors.Is(err, ErrHalted) && ctx.Err() == nil {
+			br.Failure()
+		} else {
+			br.Release()
+		}
 		if errors.Is(err, ErrHalted) || ctx.Err() != nil {
 			return resp, out, err
-		}
-		var pe *ProviderError
-		if errors.As(err, &pe) {
-			br.Failure()
 		}
 		if started {
 			return resp, out, errors.Join(ErrStreamBroken, err)

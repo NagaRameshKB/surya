@@ -13,6 +13,8 @@ oidc:
   algorithms: [RS256, ES256, EdDSA]   # asymmetric only; HS* and none are never accepted
 database_dsn_env: SURYA_DB_DSN
 # Trusted tool-manifest publishers (key id -> base64 Ed25519 public key).
+# Placeholder keys below are refused at startup (the all-zero key is a small-order point):
+# replace each with your public key from `surya keys generate`.
 tool_keys:
   "release:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 mcp_servers:
@@ -26,6 +28,10 @@ secret_backends:
     token_endpoint: https://idp.example.internal/realms/surya/protocol/openid-connect/token
     subject_token_file: /var/run/secrets/tokens/surya-agentgw
     audiences: {"https://mcp.demo-ops.internal/mcp": demo-ops}
+    # Required: the tenants (id from `surya db create-tenant`) and environment names that may
+    # use this backend ("*" = all of that tenant's environments). Never shared otherwise.
+    allow:
+      - {tenant: 00000000-0000-4000-8000-000000000000, environments: [dev, testing]}
 # Web console (M6): a public OIDC client (authorization code + PKCE) served at /console/.
 console: {client_id: surya-console, max_streams_per_user: 4}
 # Decision traces are always stored in PostgreSQL; uncomment to also export OTel GenAI spans.
@@ -33,6 +39,8 @@ console: {client_id: surya-console, max_streams_per_user: 4}
 # Kill switch controller and supervisory governor (M4). This process holds the halt-signing
 # key (seed in SURYA_HALT_KEY); data-plane processes only hold the public keys.
 nats: {url: "tls://nats.surya.svc:4222", creds_file: /etc/surya/nats/agentgw.creds}
+# Placeholder keys below are refused at startup (the all-zero key is a small-order point):
+# replace each with your public key from `surya keys generate`.
 killswitch:
   public_keys:
     "halt:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
@@ -71,6 +79,8 @@ release:
 a2a:
   agent: triage
   allowed_tools: [demo-ops/read_metrics, demo-ops/restart_service]
+  # Bindings with force_hitl in the pack: every call to them waits for a human.
+  force_hitl_tools: [demo-ops/restart_service]
   card_kid: "surya:card:2026-12"
   card_key_env: SURYA_A2A_CARD_KEY
   card:

@@ -64,7 +64,13 @@ func (c *Controller) writeGlobal(ctx context.Context, pl *suryav1.HaltPayload) e
 		case !errors.Is(err, jetstream.ErrKeyNotFound):
 			return errors.Join(ErrUnavailable, err)
 		}
-		pl.Seq = max(seq, rev) + 1
+		last, err := c.lastStreamSeq(ctx)
+		if err != nil {
+			return errors.Join(ErrUnavailable, err)
+		}
+		// seq must be >= the revision this value lands at, or watchers treat it as a replay
+		// (State.ApplyGlobal). The landing revision is the stream's next sequence.
+		pl.Seq = max(seq, rev, last) + 1
 		pl.IssuedAtUnixMs = c.cfg.Now().UnixMilli()
 		val, err := c.sign(SignKind, pl)
 		if err != nil {
@@ -83,6 +89,19 @@ func (c *Controller) writeGlobal(ctx context.Context, pl *suryav1.HaltPayload) e
 		}
 	}
 	return fmt.Errorf("%w: global state is changing concurrently", ErrUnavailable)
+}
+
+// lastStreamSeq is the last sequence of the global bucket's stream: deletes, purges and other
+// keys advance it, so the key's own revision alone can lag behind it.
+func (c *Controller) lastStreamSeq(ctx context.Context) (uint64, error) {
+	st, err := c.global.Status(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if s, ok := st.(interface{ StreamInfo() *jetstream.StreamInfo }); ok && s.StreamInfo() != nil {
+		return s.StreamInfo().State.LastSeq, nil
+	}
+	return 0, nil
 }
 
 // RequestLift opens a lift request; a second operator must confirm it within 10 minutes.

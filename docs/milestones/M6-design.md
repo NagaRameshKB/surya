@@ -31,7 +31,7 @@ Tenant and environment come from the token; switching environment means a new to
 |---|---|---|
 | Mission Control | `GET /v1/runs`, `GET /v1/runs/{id}` (plan DAG, current step, proposed calls, cost, cache hits, sentinel score, governor verdicts), `GET /v1/runs/{id}/events` (SSE), `GET /v1/metrics/summary`, `GET /v1/halts/status` | halt run, global halt, request/confirm lift |
 | Trace inspector | `GET /v1/runs/{id}` returns the run with its traces (reasoning_summary, considered_options, selected_action, confidence, policy_checks; already redacted); the SSE stream sends new ones | — |
-| HITL inbox | `GET /v1/approvals`, `GET /v1/approvals/{id}` (redacted proposed arguments, argument digest, run context) | approve / reject |
+| HITL inbox | `GET /v1/approvals`, `GET /v1/approvals/{id}` (exact proposed arguments for a principal allowed `hitl.decide`, a redacted preview for anyone else; argument digest, run context; a gated call over 8 KiB of arguments is refused) | approve / reject |
 | Governance Studio | `GET /v1/registry/agents`, `GET /v1/registry/tools` (signed, authoritative risk; the logical server name, never the upstream URL), environment list | `POST /v1/studio/validate` validates a draft pack and returns a summary; the browser offers the edited files for download as the Git change; `PUT /v1/environments/{name}` for budgets |
 | Release Manager | bindings, history per env, promotions, evaluations | promote, approve, rollback, start eval |
 
@@ -75,7 +75,10 @@ the trace is part of the audit trail for that run.
   the lookup, so a broken environment row can never block a halt.
 - **Secret backend**: agentgw's `secret_backends` names the backends; an MCP server with
   `credential: environment` gets its lease from the backend bound to the caller's
-  environment, and a request for any other backend is refused.
+  environment, and a request for any other backend is refused. Each backend lists the tenants
+  (and environment names, or `*`) it is granted to under `allow`; an environment that names a
+  backend not granted to it is refused when it is saved and when a lease is requested, so a
+  backend is never shared across tenants by accident.
 - **Per-run budget**: the budget ledger reserves against both the monthly remainder and the
   run's `per_run_limit_micro_usd`, keyed by run id (`llm_reservations.run_id`); exceeding it
   fails the call (`budget.ErrRunCap`).

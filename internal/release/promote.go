@@ -167,6 +167,15 @@ func (s *Service) Approve(ctx context.Context, id string) (Promotion, error) {
 		if pr.Approvals++; pr.Approvals < pr.Required {
 			return nil
 		}
+		// The gate held when the promotion was requested; the source may have moved on since
+		// (a new release or a rollback there). Check it again before the digest moves.
+		src, err := envmgr.GetTx(ctx, tx, pr.Source)
+		if err != nil {
+			return err
+		}
+		if _, err := s.sourceGate(ctx, src, pr.Digest, env.EvalRequired); err != nil {
+			return err
+		}
 		return s.execute(ctx, tx, env, &pr)
 	})
 	if err == nil && expired {

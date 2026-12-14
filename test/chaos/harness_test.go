@@ -23,6 +23,7 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 
 	"github.com/NagaRameshKB/surya/internal/agentgw"
@@ -108,6 +109,10 @@ func (t *temporal) ExecuteWorkflow(context.Context, client.StartWorkflowOptions,
 		return nil, errTemporal
 	}
 	return nil, nil
+}
+
+func (t *temporal) DescribeWorkflowExecution(context.Context, string, string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
+	return nil, errTemporal // no run is ever started here; Temporal down or not, nothing matches
 }
 
 func (t *temporal) CancelWorkflow(context.Context, string, string) error {

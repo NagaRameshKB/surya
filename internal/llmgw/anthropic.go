@@ -105,7 +105,7 @@ func (a *Anthropic) post(ctx context.Context, body anthRequest) (*http.Response,
 	hr.Header.Set("Content-Type", "application/json")
 	hr.Header.Set("x-api-key", a.APIKey)
 	hr.Header.Set("anthropic-version", AnthropicVersion)
-	resp, err := a.HTTP.Do(hr)
+	resp, err := noRedirect(a.HTTP).Do(hr)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

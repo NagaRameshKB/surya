@@ -21,10 +21,22 @@ func (g *Gateway) cacheEntry(ctx context.Context, pr tenancy.Principal, p prepar
 		g.log().Warn("cache partition unavailable", "err", err.Error())
 		return cache.Entry{}, false
 	}
-	history, _ := json.Marshal(p.msgs[:len(p.msgs)-1])
+	// A semantic hit matches on the context digest, so it binds everything the exact key
+	// binds except the wording of the last turn: the agent prompt, quarantine and max_tokens
+	// included, or an answer made under one agent's prompt could reach another caller.
+	ctxt, err := json.Marshal(struct {
+		Model     string    `json:"model"`
+		MaxTokens int       `json:"max_tokens"`
+		History   []Message `json:"history"`
+		Quar      bool      `json:"quarantined"`
+		Prompt    string    `json:"prompt_sha256"`
+	}{p.model, p.maxTokens, p.msgs[:len(p.msgs)-1], p.quar, p.promptSHA})
+	if err != nil {
+		return cache.Entry{}, false
+	}
 	e := cache.Entry{
 		Partition: part, Key: cache.Derive(part, "entry", p.canonical), ModelAlias: p.model,
-		ContextDigest: cache.Derive(part, "context", append([]byte(p.model+"\x00"), history...)),
+		ContextDigest: cache.Derive(part, "context", ctxt),
 	}
 	if last := p.msgs[len(p.msgs)-1]; g.Embedder != nil && last.Role == RoleUser {
 		if v, err := g.Embedder.Embed(ctx, last.Content); err == nil {

@@ -47,10 +47,12 @@ type Server struct {
 	Runs         Runner
 	Agent        string
 	AllowedTools []string
-	Card         []byte // the signed Agent Card, served as is
-	Log          *slog.Logger
-	Halt         Halter   // kill switch (M4): no new runs while the platform is halted
-	Governor     Governor // trigger storms, delegation depth and cycles (M4)
+	// ForceHITLTools are the bindings with force_hitl: every call to them needs a human.
+	ForceHITLTools []string
+	Card           []byte // the signed Agent Card, served as is
+	Log            *slog.Logger
+	Halt           Halter   // kill switch (M4): no new runs while the platform is halted
+	Governor       Governor // trigger storms, delegation depth and cycles (M4)
 }
 
 // Halter is satisfied by *killswitch.State.
@@ -213,6 +215,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	in := &suryav1.AgentRunInput{
 		RunId: t.ID, Agent: s.Agent, Goal: goal, External: true, TenantId: p.TenantID,
 		EnvironmentId: p.EnvironmentID, EnvKind: p.EnvKind, RequestedBy: p.Subject, AllowedTools: s.AllowedTools,
+		ForceHitlTools: s.ForceHITLTools,
 	}
 	for _, a := range chain {
 		in.Delegation = append(in.Delegation, &suryav1.DelegationLink{Agent: a, TenantId: p.TenantID})

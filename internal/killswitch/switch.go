@@ -118,7 +118,7 @@ func (sw *Switch) watchOnce(ctx context.Context) error {
 			if e == nil {
 				globalReady = true
 			} else if e.Key() == KeyGlobal {
-				sw.ApplyGlobal(e.Value(), e.Operation() != jetstream.KeyValuePut)
+				sw.ApplyGlobal(e.Value(), e.Revision(), e.Operation() != jetstream.KeyValuePut)
 			}
 		}
 		if runsReady && globalReady {

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"regexp"
 	"slices"
-	"strings"
 
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
@@ -29,12 +28,17 @@ var (
 // ErrScope is returned when a partition cannot be derived safely.
 var ErrScope = errors.New("cache: invalid partition scope")
 
-// RoleScope is the canonical role set: sorted, de-duplicated, comma-joined. Two principals
-// share cache entries only if they hold exactly the same roles.
+// RoleScope is the canonical role set: sorted, de-duplicated, each role length-prefixed.
+// Two principals share cache entries only if they hold exactly the same roles; a role name
+// that contains a comma cannot pose as two roles.
 func RoleScope(roles []string) string {
 	r := slices.Clone(roles)
 	slices.Sort(r)
-	return strings.Join(slices.Compact(r), ",")
+	var b []byte
+	for _, role := range slices.Compact(r) {
+		b = lp(b, role)
+	}
+	return string(b)
 }
 
 // lp appends a 4-byte big-endian length prefix and the field, so no two field tuples can

@@ -43,12 +43,20 @@ var ErrDenied = errors.New("authz: denied")
 // It runs in the caller's tenancy scope, so another tenant's environment is not found.
 type ProfileLookup func(ctx context.Context, tenantID, envID string) (string, error)
 
+// KindLookup returns the stored kind (dev, testing, custom, prod) of environment envID of
+// tenantID; like ProfileLookup it runs in the caller's tenancy scope.
+type KindLookup func(ctx context.Context, tenantID, envID string) (string, error)
+
 // Authorizer holds the prepared policy query; it is safe for concurrent use.
 type Authorizer struct {
 	q rego.PreparedEvalQuery
 	// Profiles resolves the target environment's policy profile; a lookup error denies.
 	// Without it every environment is evaluated under the "default" profile.
 	Profiles ProfileLookup
+	// Kinds resolves environment kinds from stored state. When set, the
+	// resource's env_kind always comes from the database, and a token whose kind claim
+	// disagrees with its own environment's stored kind is denied. A lookup error denies.
+	Kinds KindLookup
 }
 
 // emergency actions never wait on the profile lookup (a database): a halt must work while
@@ -83,6 +91,12 @@ func (a *Authorizer) Decide(ctx context.Context, action string, res Resource) (D
 	if roles == nil {
 		roles = []string{}
 	}
+	if a.Kinds != nil && !emergency[action] {
+		var d *Decision
+		if res, d, err = a.storedKinds(ctx, p, res); d != nil {
+			return *d, err
+		}
+	}
 	input := map[string]any{
 		"principal": map[string]any{
 			"subject": p.Subject, "tenant_id": p.TenantID, "environment_id": p.EnvironmentID,
@@ -110,6 +124,37 @@ func (a *Authorizer) Decide(ctx context.Context, action string, res Resource) (D
 		return Decision{Reasons: []string{"policy error"}}, fmt.Errorf("authz: eval: %w", err)
 	}
 	return parse(rs)
+}
+
+// storedKinds checks the principal's kind claim against its environment's stored kind and
+// replaces res.EnvKind with the target environment's stored kind. A non-nil Decision ends
+// Decide (a deny, with an error for lookup failures).
+func (a *Authorizer) storedKinds(ctx context.Context, p tenancy.Principal, res Resource) (Resource, *Decision, error) {
+	lookup := func(env string) (string, *Decision, error) {
+		k, err := a.Kinds(ctx, p.TenantID, env)
+		if errors.Is(err, ErrUnknownEnvironment) {
+			return "", &Decision{Reasons: []string{"environment not found in tenant"}}, nil
+		}
+		if err != nil {
+			return "", &Decision{Reasons: []string{"environment kind unavailable"}}, fmt.Errorf("authz: kind: %w", err)
+		}
+		return k, nil, nil
+	}
+	own, d, err := lookup(p.EnvironmentID)
+	if d != nil {
+		return res, d, err
+	}
+	if own != p.EnvKind {
+		return res, &Decision{Reasons: []string{"token environment kind does not match the environment"}}, nil
+	}
+	target := own
+	if res.EnvironmentID != "" && res.EnvironmentID != p.EnvironmentID {
+		if target, d, err = lookup(res.EnvironmentID); d != nil {
+			return res, d, err
+		}
+	}
+	res.EnvKind = target
+	return res, nil, nil
 }
 
 func parse(rs rego.ResultSet) (Decision, error) {

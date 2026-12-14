@@ -60,6 +60,7 @@ export type Approval = {
   created_at: string;
   expires_at: string;
   args: Record<string, unknown>;
+  args_redacted?: boolean; // true unless the caller may decide approvals here
 };
 
 export type Tool = {

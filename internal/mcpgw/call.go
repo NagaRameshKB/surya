@@ -108,12 +108,19 @@ func delegationChain(pr tenancy.Principal, p params) []string {
 	return append(chain, agent)
 }
 
+// maxReviewArgs is the largest argument object a reviewer is shown (hitl.MaxPreview). A gated
+// call with larger arguments is refused: nobody can approve what they cannot see.
+const maxReviewArgs = 8192
+
 // gate consumes a matching approval or opens a new one (invariant 5).
 func (g *Gateway) gate(ctx context.Context, t tools.Tool, digest string, canon []byte, requester, approvalID, runID string) *rpcError {
 	if approvalID != "" {
 		if err := g.Approvals.Consume(ctx, approvalID, t.Name, digest, requester); err == nil {
 			return nil
 		}
+	}
+	if len(canon) > maxReviewArgs {
+		return rpcErr(codeInvalidParams, "arguments too large for human review", nil)
 	}
 	id, err := g.Approvals.Request(ctx, t.Server, t.Name, digest, requester, runID, canon)
 	if err != nil {
@@ -251,9 +258,9 @@ func validateArgs(schema, args json.RawMessage) (json.RawMessage, error) {
 	if err := s.Validate(doc); err != nil {
 		return nil, err
 	}
-	var v any
-	_ = json.Unmarshal(args, &v)
-	canon, err := audit.Canonical(v)
+	// Canonicalise the validated document itself (numbers kept as their literals), so the
+	// bytes approved and forwarded are exactly what the schema saw: no float64 rounding.
+	canon, err := audit.Canonical(doc)
 	return json.RawMessage(canon), err
 }
 

@@ -25,6 +25,9 @@ type Authorizer interface {
 type Manager struct {
 	DB    tenancy.Beginner
 	Authz Authorizer
+	// BackendAllowed, when set, refuses a secret_backend the platform has not granted to the
+	// caller's tenant and the environment's name. Leases check the same grant.
+	BackendAllowed func(tenantID, envName, backend string) error
 }
 
 const cols = `e.id::text, e.name, e.kind, e.requires_approval_for_write, e.policy_profile, e.secret_backend,
@@ -116,6 +119,9 @@ func (m *Manager) Apply(ctx context.Context, raw []byte) (Env, bool, error) {
 		if err := m.authorize(ctx, "environment.manage", &e); err != nil {
 			return err
 		}
+		if err := m.backendAllowed(ctx, e); err != nil {
+			return err
+		}
 		ev := "environment.updated"
 		if created {
 			ev = "environment.created"
@@ -133,6 +139,20 @@ func (m *Manager) Apply(ctx context.Context, raw []byte) (Env, bool, error) {
 		return e, created, err
 	}
 	return e, created, (&budget.Ledger{DB: m.DB}).SetLimit(ectx, e.MonthlyBudget)
+}
+
+func (m *Manager) backendAllowed(ctx context.Context, e Env) error {
+	if m.BackendAllowed == nil {
+		return nil
+	}
+	p, err := tenancy.From(ctx)
+	if err != nil {
+		return err
+	}
+	if err := m.BackendAllowed(p.TenantID, e.Name, e.SecretBackend); err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	return nil
 }
 
 func payload(e Env) map[string]any {

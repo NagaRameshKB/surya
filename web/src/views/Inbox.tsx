@@ -3,8 +3,9 @@ import { api, type Approval, type Run, type Trace } from "../api.ts";
 import { Badge, ErrorBox, Section, short, useLoad, when } from "../components.tsx";
 import { navigate } from "../router.ts";
 
-// Inbox lists pending human approvals; a reviewer sees the exact (redacted) arguments, the
-// digest that binds the decision, and the run's plan and latest reasoning before deciding.
+// Inbox lists pending human approvals; a reviewer sees the exact arguments (anyone else a
+// redacted preview), the digest that binds the decision, and the run's plan and latest
+// reasoning before deciding.
 // Policy enforces the rest server-side: no self-approval, MFA where required, one use.
 export function Inbox() {
   const list = useLoad(() => api<{ approvals: Approval[] }>("/v1/approvals"), [], 4000);
@@ -108,6 +109,11 @@ function Decision({ a, onDone }: { a: Approval; onDone: (a: Approval) => void })
             ))}
           </tbody>
         </table>
+        {a.args_redacted ? (
+          <p className="hint" data-testid="args-redacted">
+            Values are redacted: only a reviewer who may decide here sees the exact arguments.
+          </p>
+        ) : null}
         <p className="hint">Values are redacted for display; the decision binds to the digest of the exact arguments.</p>
         {ctx.data ? (
           <>

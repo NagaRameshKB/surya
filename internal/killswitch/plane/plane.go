@@ -29,6 +29,10 @@ type Config struct {
 		URL       string `json:"url"`
 		CredsFile string `json:"creds_file"`
 		CAFile    string `json:"ca_file"`
+		// CertFile/KeyFile: a client certificate for servers that authenticate clients by
+		// certificate (deploy/compose: verify_and_map, per-service publish permissions).
+		CertFile string `json:"cert_file"`
+		KeyFile  string `json:"key_file"`
 	} `json:"nats"`
 	Killswitch struct {
 		PublicKeys    map[string]string `json:"public_keys"`

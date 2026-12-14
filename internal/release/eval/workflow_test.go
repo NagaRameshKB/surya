@@ -172,3 +172,24 @@ func TestStart(t *testing.T) {
 		t.Fatal("no principal")
 	}
 }
+
+// Eval runs carry the pack's force_hitl bindings into every child run.
+func TestEvalRunCarriesForceHITLBindings(t *testing.T) {
+	f := &fakeReleases{pack: referencePack(t), digest: digest, kind: "testing"}
+	var forced [][]string
+	child := func(ctx workflow.Context, in *suryav1.AgentRunInput) (*suryav1.AgentRunResult, error) {
+		forced = append(forced, in.GetForceHitlTools())
+		return agentRun(ctx, in)
+	}
+	if _, err := runEval(t, f, child); err != nil {
+		t.Fatal(err)
+	}
+	if len(forced) == 0 {
+		t.Fatal("no child runs")
+	}
+	for _, got := range forced {
+		if len(got) != 1 || got[0] != "demo-ops/restart_service" {
+			t.Fatalf("child run lost the force_hitl binding: %v", got)
+		}
+	}
+}

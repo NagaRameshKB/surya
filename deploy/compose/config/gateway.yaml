@@ -34,8 +34,19 @@ models:
     input_micro_usd_per_mtok: 0
     output_micro_usd_per_mtok: 0
     context_window_tokens: 512
-nats: {url: "tls://nats:4222", ca_file: /etc/surya/pki/ca.crt}
+nats:
+  url: "tls://nats:4222"
+  ca_file: /etc/surya/pki/ca.crt
+  # Client certificate from ./pki: NATS maps it to this service's permissions (nats.conf).
+  cert_file: /etc/surya/pki/client/tls.crt
+  key_file: /etc/surya/pki/client/tls.key
+# Placeholder keys below are refused at startup (the all-zero key is a small-order point):
+# replace each with your public key from `surya keys generate`.
 killswitch:
   public_keys:
     "halt:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+# Publisher key for signed agent system prompts (the release key, as in agentgw tool_keys).
+# The agent gateway's workflow worker loads this file and refuses to start without it.
+prompt_keys:
+  "release:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 governor: {storm_runs: 30, loop_repeats: 3, run_calls: 20, max_depth: 3, cost_factor: 5, cost_floor_micro_usd: 1000000}

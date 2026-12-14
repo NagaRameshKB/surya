@@ -128,3 +128,13 @@ func TestVectorLiteral(t *testing.T) {
 }
 
 func nan() float64 { z := 0.0; return z / z }
+
+// A role name with a comma cannot pose as two roles in the cache partition (L5).
+func TestRoleScopeHasNoCommaCollision(t *testing.T) {
+	if RoleScope([]string{"developer,operator"}) == RoleScope([]string{"developer", "operator"}) {
+		t.Fatal("role scopes collide")
+	}
+	if RoleScope([]string{"b", "a", "a"}) != RoleScope([]string{"a", "b"}) {
+		t.Fatal("role scope is not canonical")
+	}
+}

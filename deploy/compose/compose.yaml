@@ -2,11 +2,16 @@
 # clusters use deploy/helm/surya. See docs/runbooks/install.md.
 #
 # Nothing secret lives in this file or next to it: the operator exports SURYA_DB_DSN,
-# SURYA_ADMIN_DSN, SURYA_KEK, SURYA_CACHE_KEY, SURYA_HALT_SEED and POSTGRES_PASSWORD from a
-# secrets manager in the shell that runs `docker compose up` (never an .env file).
+# SURYA_ADMIN_DSN, SURYA_KEK, SURYA_CACHE_KEY, SURYA_HALT_SEED, POSTGRES_PASSWORD and
+# TEMPORAL_DB_PASSWORD from a secrets manager in the shell that runs `docker compose up`
+# (never an .env file).
 # Data services sit on an internal network with no route out; only the two gateways publish.
-# NATS and PostgreSQL speak TLS 1.3 with certificates from ./pki (deploy/compose/make-pki.sh;
-# docs/runbooks/install.md, "Internal TLS"). Gateways receive only the CA certificate.
+# Local model servers sit on their own internal network ("models"), so a compromised model
+# server cannot reach NATS, Temporal or PostgreSQL.
+# NATS, PostgreSQL and Temporal speak TLS 1.3 with certificates from ./pki
+# (deploy/compose/make-pki.sh; docs/runbooks/install.md, "Internal TLS"). NATS and Temporal
+# also require a client certificate: each gateway gets its own, and NATS limits what each one
+# may publish (config/nats.conf).
 name: surya
 
 x-surya: &surya
@@ -15,11 +20,7 @@ x-surya: &surya
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
   restart: unless-stopped
-  networks: [data, edge]
-  volumes:
-    - ./config:/etc/surya:ro
-    - ${SURYA_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}:/etc/ssl/certs/ca-certificates.crt:ro
-    - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
+  networks: [data, edge, models]
   depends_on:
     migrate: {condition: service_completed_successfully}
     nats: {condition: service_started}
@@ -31,6 +32,7 @@ services:
       POSTGRES_USER: surya_admin
       POSTGRES_DB: surya
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?export POSTGRES_PASSWORD}
+      TEMPORAL_DB_PASSWORD: ${TEMPORAL_DB_PASSWORD:?export TEMPORAL_DB_PASSWORD}   # initdb/ only
       POSTGRES_INITDB_ARGS: --data-checksums   # PostgreSQL 18's default, stated explicitly
     # TLS 1.3 only, hybrid post-quantum key exchange first (ssl_groups needs PostgreSQL 18+;
     # docs/design/postgres-18-upgrade.md). The key must be owned by uid 999, mode 0600.
@@ -50,6 +52,7 @@ services:
       # PostgreSQL 18 images keep PGDATA under /var/lib/postgresql/18/docker.
       - pgdata18:/var/lib/postgresql
       - ./pki/postgres:/etc/surya/pki/postgres:ro
+      - ./initdb:/docker-entrypoint-initdb.d:ro
     networks: [data]
     security_opt: ["no-new-privileges:true"]
     healthcheck:
@@ -60,10 +63,13 @@ services:
 
   nats:
     image: nats:2.15.3-alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
-    # TLS only (nats-server negotiates X25519MLKEM768 first); clients use tls://nats:4222.
-    command: ["-js", "-sd", "/data", "--http_port", "8222", "--tls", "--tlscert", "/etc/surya/pki/nats/tls.crt", "--tlskey", "/etc/surya/pki/nats/tls.key"]
+    # TLS only (nats-server negotiates X25519MLKEM768 first); clients use tls://nats:4222 and
+    # must present a certificate mapped to a user in nats.conf (per-service permissions).
+    command: ["-c", "/etc/surya/nats/nats.conf"]
     volumes:
       - natsdata:/data
+      - ./config/nats.conf:/etc/surya/nats/nats.conf:ro
+      - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
       - ./pki/nats:/etc/surya/pki/nats:ro
     networks: [data]
     read_only: true
@@ -76,9 +82,38 @@ services:
       DB: postgres12
       DB_PORT: "5432"
       POSTGRES_SEEDS: postgres
-      POSTGRES_USER: surya_admin
-      POSTGRES_PWD: ${POSTGRES_PASSWORD:?export POSTGRES_PASSWORD}
+      # Its own role (initdb/10-temporal-role.sh): never the database superuser.
+      POSTGRES_USER: surya_temporal   # not "temporal": the setup script skips creating a database named like its user
+      POSTGRES_PWD: ${TEMPORAL_DB_PASSWORD:?export TEMPORAL_DB_PASSWORD}
+      # Database link: TLS 1.3, server certificate verified (schema setup and the server).
+      POSTGRES_TLS_ENABLED: "true"
+      POSTGRES_TLS_CA_FILE: /etc/surya/pki/ca.crt
+      POSTGRES_TLS_SERVER_NAME: postgres
+      SQL_TLS_ENABLED: "true"
+      SQL_CA: /etc/surya/pki/ca.crt
+      SQL_HOST_VERIFICATION: "true"
+      SQL_HOST_NAME: postgres
+      # Frontend and internode: mutual TLS; only holders of a ./pki client certificate connect.
+      TEMPORAL_TLS_SERVER_CA_CERT: /etc/surya/pki/ca.crt
+      TEMPORAL_TLS_SERVER_CERT: /etc/surya/pki/temporal/tls.crt
+      TEMPORAL_TLS_SERVER_KEY: /etc/surya/pki/temporal/tls.key
+      TEMPORAL_TLS_FRONTEND_CERT: /etc/surya/pki/temporal/tls.crt
+      TEMPORAL_TLS_FRONTEND_KEY: /etc/surya/pki/temporal/tls.key
+      TEMPORAL_TLS_CLIENT1_CA_CERT: /etc/surya/pki/ca.crt
+      TEMPORAL_TLS_CLIENT2_CA_CERT: /etc/surya/pki/ca.crt
+      TEMPORAL_TLS_REQUIRE_CLIENT_AUTH: "true"
+      TEMPORAL_TLS_INTERNODE_SERVER_NAME: temporal
+      TEMPORAL_TLS_FRONTEND_SERVER_NAME: temporal
+      # The setup script's CLI (namespace creation) connects with the same certificate.
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_TLS_CA: /etc/surya/pki/ca.crt
+      TEMPORAL_TLS_CERT: /etc/surya/pki/temporal/tls.crt
+      TEMPORAL_TLS_KEY: /etc/surya/pki/temporal/tls.key
+      TEMPORAL_TLS_SERVER_NAME: temporal
       DEFAULT_NAMESPACE: surya
+    volumes:
+      - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
+      - ./pki/temporal:/etc/surya/pki/temporal:ro
     depends_on:
       postgres: {condition: service_healthy}
     networks: [data]
@@ -90,7 +125,7 @@ services:
     image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
     volumes: [models:/root/.ollama]
     networks:
-      data: {aliases: [ollama.models.svc]}
+      models: {aliases: [ollama.models.svc]}
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
@@ -115,6 +150,14 @@ services:
     <<: *surya
     image: ${SURYA_REGISTRY:-localhost/surya}/surya-gw:${SURYA_VERSION:-dev}
     command: ["-config", "/etc/surya/gateway.yaml"]
+    # Files, not the whole ./config directory: the CA and client certificates below are
+    # mounted under /etc/surya, and a mount cannot be created inside a read-only directory mount.
+    volumes:
+      - ./config/gateway.yaml:/etc/surya/gateway.yaml:ro
+      - ./config/tls:/etc/surya/tls:ro
+      - ${SURYA_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}:/etc/ssl/certs/ca-certificates.crt:ro
+      - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
+      - ./pki/surya-gw:/etc/surya/pki/client:ro   # NATS identity CN=surya-gw (watch only)
     environment:
       SURYA_DB_DSN: ${SURYA_DB_DSN:?export SURYA_DB_DSN}
       SURYA_KEK: ${SURYA_KEK:?export SURYA_KEK}
@@ -125,9 +168,19 @@ services:
     <<: *surya
     image: ${SURYA_REGISTRY:-localhost/surya}/surya-agentgw:${SURYA_VERSION:-dev}
     command: ["-config", "/etc/surya/agentgw.yaml"]
+    volumes:
+      - ./config/agentgw.yaml:/etc/surya/agentgw.yaml:ro
+      - ./config/gateway.yaml:/etc/surya/gateway.yaml:ro   # temporal.llm_gateway_config
+      - ./config/tls:/etc/surya/tls:ro
+      - ${SURYA_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}:/etc/ssl/certs/ca-certificates.crt:ro
+      - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
+      - ./pki/surya-agentgw:/etc/surya/pki/client:ro   # NATS (controller) and Temporal identity
     environment:
       SURYA_DB_DSN: ${SURYA_DB_DSN:?export SURYA_DB_DSN}
       SURYA_HALT_SEED: ${SURYA_HALT_SEED:?export SURYA_HALT_SEED}
+      # The workflow worker loads gateway.yaml (temporal.llm_gateway_config) and its keys.
+      SURYA_KEK: ${SURYA_KEK:?export SURYA_KEK}
+      SURYA_CACHE_KEY: ${SURYA_CACHE_KEY:?export SURYA_CACHE_KEY}
     depends_on:
       migrate: {condition: service_completed_successfully}
       nats: {condition: service_started}
@@ -136,6 +189,7 @@ services:
 
 networks:
   data: {internal: true}
+  models: {internal: true}   # model servers only reach the gateways
   edge: {}
 
 volumes:

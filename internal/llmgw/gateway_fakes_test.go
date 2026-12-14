@@ -83,25 +83,41 @@ func (f *fakeBudget) Settle(_ context.Context, r budget.Reservation, actual int6
 }
 
 type fakeCache struct {
-	m      map[cache.Digest][]byte
-	getErr error
-	puts   int
+	m        map[cache.Digest][]byte
+	sem      map[string][]byte // semantic matches, only when semantic is set
+	getErr   error
+	semantic bool
+	puts     int
 }
 
 func (f *fakeCache) Get(_ context.Context, e cache.Entry) ([]byte, cache.Hit, error) {
 	if f.getErr != nil {
 		return nil, cache.Hit{}, f.getErr
 	}
-	v, ok := f.m[e.Key]
-	if !ok {
-		return nil, cache.Hit{}, cache.ErrMiss
+	if v, ok := f.m[e.Key]; ok {
+		return v, cache.Hit{}, nil
 	}
-	return v, cache.Hit{}, nil
+	// Like the real store, a semantic match filters only on partition, model and context;
+	// the fake embedder makes every last turn look the same.
+	if v, ok := f.sem[semKey(e)]; ok && f.semantic && e.Embedding != nil {
+		return v, cache.Hit{Semantic: true, Similarity: 1}, nil
+	}
+	return nil, cache.Hit{}, cache.ErrMiss
+}
+
+func semKey(e cache.Entry) string {
+	return string(e.Partition[:]) + e.ModelAlias + string(e.ContextDigest[:])
 }
 
 func (f *fakeCache) Put(_ context.Context, e cache.Entry, v []byte) error {
 	f.puts++
 	f.m[e.Key] = v
+	if e.Embedding != nil {
+		if f.sem == nil {
+			f.sem = map[string][]byte{}
+		}
+		f.sem[semKey(e)] = v
+	}
 	return nil
 }
 

@@ -84,6 +84,13 @@ test_reviewer_can_approve_others if {
 	authz.decision.allow with input as r
 }
 
+test_approvals_inbox_needs_hitl_read if {
+	authz.decision.allow with input as req(["hitl_reviewer"], "prod", "pwd", "hitl.read")
+	authz.decision.allow with input as req(["operator"], "dev", "pwd", "hitl.read")
+	not authz.decision.allow with input as req(["viewer"], "dev", "mfa", "hitl.read")
+	not authz.decision.allow with input as req(["developer"], "dev", "mfa", "hitl.read")
+}
+
 test_destructive_write_requires_hitl if {
 	r := with_res(req(["operator"], "dev", "pwd", "tool.call.write"), "destructive", true)
 	authz.decision.requires_hitl with input as r

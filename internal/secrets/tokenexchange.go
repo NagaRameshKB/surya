@@ -101,14 +101,15 @@ func (te *TokenExchange) Issue(ctx context.Context, g Grant) (Credential, error)
 func (te *TokenExchange) Revoke(ctx context.Context, g Grant) error {
 	te.mu.Lock()
 	tok, ok := te.issued[g.LeaseID]
+	te.mu.Unlock()
+	if ok && te.RevokeURL != "" {
+		if code := te.revoke(ctx, tok); code != http.StatusOK {
+			return fmt.Errorf("revocation endpoint returned %d", code) // kept for a retry
+		}
+	}
+	te.mu.Lock()
 	delete(te.issued, g.LeaseID)
 	te.mu.Unlock()
-	if !ok || te.RevokeURL == "" {
-		return nil
-	}
-	if code := te.revoke(ctx, tok); code != http.StatusOK {
-		return fmt.Errorf("revocation endpoint returned %d", code)
-	}
 	return nil
 }
 

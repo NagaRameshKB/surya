@@ -25,6 +25,7 @@ var (
 	ErrDecided     = errors.New("hitl: approval already decided")
 	ErrExpired     = errors.New("hitl: approval expired")
 	ErrForbidden   = errors.New("hitl: decision not permitted")
+	ErrTooLarge    = errors.New("hitl: arguments too large to review")
 )
 
 // DefaultTTL is how long a pending approval stays open.
@@ -49,8 +50,12 @@ type Approval struct {
 	Reason      string    `json:"reason,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	ExpiresAt   time.Time `json:"expires_at"`
-	// Args are the redacted arguments for the reviewer (display only; the digest binds).
+	// Args are the arguments as the caller may see them: exact for a principal allowed
+	// hitl.decide, redacted for anyone else (display only; the digest binds).
 	Args json.RawMessage `json:"args"`
+	// ArgsRedacted says Args is the redacted preview, not the exact arguments.
+	ArgsRedacted bool `json:"args_redacted"`
+	full         string
 }
 
 // Store persists approvals under RLS.
@@ -74,12 +79,16 @@ func (s *Store) now() time.Time {
 // Request opens a pending approval for a gated call. runID, when set, names the agent run
 // that waits for the decision; args are the canonical arguments, kept redacted for display.
 func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy, runID string, args []byte) (string, error) {
+	full, err := reviewArgs(args)
+	if err != nil {
+		return "", err
+	}
 	ttl := s.TTL
 	if ttl <= 0 {
 		ttl = DefaultTTL
 	}
 	var id string
-	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+	err = tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
 		p, _ := tenancy.From(ctx)
 		if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
 			return err
@@ -91,23 +100,23 @@ func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy,
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO surya.hitl_approvals (tenant_id, environment_id, id, server, tool,
-			args_sha256, requested_by, run_id, expires_at, args_preview)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, $10)`,
-			p.TenantID, p.EnvironmentID, id, server, tool, argsSHA, requestedBy, runID, s.now().Add(ttl), Preview(args))
+			args_sha256, requested_by, run_id, expires_at, args_preview, args)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, $10, $11)`,
+			p.TenantID, p.EnvironmentID, id, server, tool, argsSHA, requestedBy, runID, s.now().Add(ttl), Preview(args), full)
 		return err
 	})
 	return id, err
 }
 
 const cols = `id::text, server, tool, args_sha256, requested_by, coalesce(run_id, ''), status, coalesce(decided_by, ''),
-	coalesce(decided_acr, ''), coalesce(reason, ''), created_at, expires_at, args_preview FROM surya.hitl_approvals`
+	coalesce(decided_acr, ''), coalesce(reason, ''), created_at, expires_at, args_preview, coalesce(args, '') FROM surya.hitl_approvals`
 
 func scan(row pgx.Row) (Approval, error) {
 	var a Approval
 	var args string
 	err := row.Scan(&a.ID, &a.Server, &a.Tool, &a.ArgsSHA256, &a.RequestedBy, &a.RunID, &a.Status, &a.DecidedBy,
-		&a.DecidedACR, &a.Reason, &a.CreatedAt, &a.ExpiresAt, &args)
-	a.Args = json.RawMessage(args)
+		&a.DecidedACR, &a.Reason, &a.CreatedAt, &a.ExpiresAt, &args, &a.full)
+	a.Args, a.ArgsRedacted = json.RawMessage(args), true
 	if errors.Is(err, pgx.ErrNoRows) {
 		return a, ErrNotFound
 	}
@@ -117,17 +126,28 @@ func scan(row pgx.Row) (Approval, error) {
 // Get returns one approval in the caller's environment. Malformed ids are not found.
 func (s *Store) Get(ctx context.Context, id string) (Approval, error) {
 	var a Approval
+	if err := s.canRead(ctx); err != nil {
+		return a, err
+	}
 	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
 		var err error
 		a, err = scan(tx.QueryRow(ctx, `SELECT `+cols+` WHERE id::text = $1`, id))
 		return err
 	})
-	return a, err
+	if err != nil {
+		return a, err
+	}
+	one := []Approval{a}
+	s.reveal(ctx, one)
+	return one[0], nil
 }
 
 // Pending lists open, unexpired approvals, oldest first.
 func (s *Store) Pending(ctx context.Context) ([]Approval, error) {
 	out := []Approval{}
+	if err := s.canRead(ctx); err != nil {
+		return out, err
+	}
 	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT `+cols+` WHERE status = 'pending' AND expires_at > $1
 			ORDER BY created_at, id LIMIT 200`, s.now())
@@ -144,6 +164,9 @@ func (s *Store) Pending(ctx context.Context) ([]Approval, error) {
 		}
 		return rows.Err()
 	})
+	if err == nil {
+		s.reveal(ctx, out)
+	}
 	return out, err
 }
 

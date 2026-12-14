@@ -50,9 +50,15 @@ func (s *State) ApplyRun(key string, raw []byte, deleted bool) {
 	s.mu.Unlock()
 }
 
-// ApplyGlobal records the global state value. Only a verified, current RESUMED value with
-// two distinct confirmers (or the configured bootstrap) lets work run.
-func (s *State) ApplyGlobal(raw []byte, deleted bool) {
+// ApplyGlobal records the global state value seen at KV revision rev. Only a verified,
+// current RESUMED value with two distinct confirmers (or the configured bootstrap) lets work
+// run.
+//
+// The controller writes every value with seq >= the revision it lands at (writeGlobal), so a
+// value whose seq is below its revision is an old signed value written again: a replay. That
+// check needs no memory of earlier values, so it also holds in a freshly started process,
+// whose in-memory globalSeq is still 0.
+func (s *State) ApplyGlobal(raw []byte, rev uint64, deleted bool) {
 	ok := false
 	var seq uint64
 	if p, err := s.Verify(raw); err == nil && !deleted && p.GetScope() == suryav1.HaltScope_HALT_SCOPE_GLOBAL {
@@ -61,7 +67,7 @@ func (s *State) ApplyGlobal(raw []byte, deleted bool) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if seq != 0 && seq < s.globalSeq {
+	if seq < rev || (seq != 0 && seq < s.globalSeq) {
 		ok = false // replay of an older value
 	}
 	if seq > s.globalSeq {

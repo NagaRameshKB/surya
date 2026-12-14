@@ -32,6 +32,16 @@ func TestNATSTLSOptions(t *testing.T) {
 		{cfg("bogus", "tls://a:4222", ""), -1},
 		{cfg("", "nats://%zz", ""), -1},
 	}
+	withCert := cfg("preferred", "nats://nats:4222", "/ca.pem")
+	withCert.NATS.CertFile, withCert.NATS.KeyFile = "/c.pem", "/k.pem"
+	certOnly := withCert
+	certOnly.NATS.KeyFile = ""
+	noCA := cfg("preferred", "nats://nats:4222", "")
+	noCA.NATS.CertFile, noCA.NATS.KeyFile = "/c.pem", "/k.pem"
+	cases = append(cases, []struct {
+		c    Config
+		opts int
+	}{{withCert, 3}, {certOnly, -1}, {noCA, 2}}...) // a client certificate forces TLS
 	for _, tc := range cases {
 		opts, err := natsTLS(tc.c)
 		if (err != nil) != (tc.opts < 0) || (err == nil && len(opts) != tc.opts) {

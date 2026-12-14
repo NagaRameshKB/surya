@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
+	"errors"
 	"net"
 	"net/http"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 
 	"github.com/NagaRameshKB/surya/internal/agentgw"
@@ -35,6 +37,9 @@ const aud = "surya-agentgw"
 type noTemporal struct{ client.Client }
 
 func (noTemporal) SignalWorkflow(context.Context, string, string, string, any) error { return nil }
+func (noTemporal) DescribeWorkflowExecution(context.Context, string, string) (*workflowservice.DescribeWorkflowExecutionResponse, error) {
+	return nil, errors.New("workflow not found")
+}
 
 func TestConsoleInBrowser(t *testing.T) {
 	ctx := context.Background()

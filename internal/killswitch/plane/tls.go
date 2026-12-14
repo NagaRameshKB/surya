@@ -19,7 +19,10 @@ func natsTLS(c Config) ([]nats.Option, error) {
 	if err != nil {
 		return nil, fmt.Errorf("plane: %w", err)
 	}
-	secure := c.NATS.CAFile != ""
+	if (c.NATS.CertFile == "") != (c.NATS.KeyFile == "") {
+		return nil, fmt.Errorf("plane: nats cert_file and key_file go together")
+	}
+	secure := c.NATS.CAFile != "" || c.NATS.CertFile != ""
 	for _, raw := range strings.Split(c.NATS.URL, ",") {
 		u, err := url.Parse(strings.TrimSpace(raw))
 		if err != nil {
@@ -38,6 +41,9 @@ func natsTLS(c Config) ([]nats.Option, error) {
 	opts := []nats.Option{nats.Secure(mode.Apply(nil))}
 	if c.NATS.CAFile != "" {
 		opts = append(opts, nats.RootCAs(c.NATS.CAFile))
+	}
+	if c.NATS.CertFile != "" {
+		opts = append(opts, nats.ClientCert(c.NATS.CertFile, c.NATS.KeyFile))
 	}
 	return opts, nil
 }

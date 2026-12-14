@@ -65,7 +65,7 @@ func newA2A(t *testing.T) *a2aFx {
 	runs := &fakeRuns{}
 	srv := &Server{
 		DB: db.App, Authz: az, Audit: audit.Recorder{DB: db.App}, Runs: runs, Agent: "triage",
-		AllowedTools: []string{"demo-ops/read_metrics"}, Card: card, Halt: &fakeHalt{}, Governor: newGov(),
+		AllowedTools: []string{"demo-ops/read_metrics"}, ForceHITLTools: []string{"demo-ops/read_metrics"}, Card: card, Halt: &fakeHalt{}, Governor: newGov(),
 	}
 	return &a2aFx{t: t, db: db, srv: srv, runs: runs, tid: tid, envs: envs, pub: pub}
 }
@@ -123,6 +123,9 @@ func TestSendGetCancel(t *testing.T) {
 	in := f.runs.started[0]
 	if !in.External || in.RunId != id || in.RequestedBy != "peer-a" || in.Agent != "triage" || in.EnvKind != "dev" {
 		t.Fatalf("run input %v", in)
+	}
+	if len(in.ForceHitlTools) != 1 || in.ForceHitlTools[0] != "demo-ops/read_metrics" {
+		t.Fatalf("force_hitl bindings dropped from the run: %v", in.ForceHitlTools)
 	}
 	if code, got := f.do(peer, "GET", "/tasks/"+id, "", "1.0"); code != 200 || got["id"] != id {
 		t.Fatalf("get %d %v", code, got)

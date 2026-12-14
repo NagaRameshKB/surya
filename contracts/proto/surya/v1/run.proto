@@ -28,6 +28,9 @@ message AgentRunInput {
   repeated string allowed_tools = 9; // the agent's pack bindings, resolved by the starter
   repeated DelegationLink delegation = 10; // verified chain of delegating agents, outermost first
   bool dry_run = 11; // evaluation (M5): gated tools are proposed, never called
+  // Bindings with force_hitl, resolved by the starter like allowed_tools: every call to one of
+  // these tools pauses for a human even when the registry rates it read-only.
+  repeated string force_hitl_tools = 12;
 }
 
 // DelegationLink is one hop of an A2A delegation chain.
