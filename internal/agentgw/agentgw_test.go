@@ -124,6 +124,9 @@ func TestBuild(t *testing.T) {
 		evals == nil || b.Release == nil || b.MCP.Delegation == nil {
 		t.Fatal("worker not wired")
 	}
+	if registered.Baselines == nil || registered.Sentinel.MinRuns != 20 || registered.Sentinel.MinSupport != 3 {
+		t.Fatalf("behaviour baselines not wired from the example config: %+v", registered.Sentinel)
+	}
 	for path, want := range map[string]int{
 		"/healthz": 200, "/.well-known/agent-card.json": 200, "/v1/halts/status": 200,
 		"/v1/environments": 503, "/v1/releases": 503, "/v1/releases/evaluations": 503,

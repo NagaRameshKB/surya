@@ -68,6 +68,8 @@ type Scope struct {
 	PromptSHA string   `json:"prompt_sha256,omitempty"`
 	ForceHITL bool     `json:"force_hitl,omitempty"`
 	Chain     []string `json:"chain,omitempty"`
+	// DryRun marks an evaluation run (M5): its flow never teaches the behaviour baseline.
+	DryRun bool `json:"dry_run,omitempty"`
 }
 
 func (s Scope) ctx(ctx context.Context) context.Context {

@@ -100,7 +100,16 @@
       "properties": {
         "flag_at": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
         "quarantine_at": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
-        "judge": {"description": "Also score runs with the model judge (agent surya-sentinel).", "type": "boolean"}
+        "judge": {"description": "Also score runs with the model judge (agent surya-sentinel).", "type": "boolean"},
+        "baseline": {
+          "description": "Per-agent behaviour baselines (docs/design/behaviour-baselines.md). They only add signal to the sentinel; a cold or missing baseline changes nothing.",
+          "type": "object", "additionalProperties": false, "required": ["enabled"],
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "min_runs": {"description": "Clean runs learned before drift is scored (default 20).", "type": "integer", "minimum": 5, "maximum": 100000},
+            "min_support": {"description": "Clean runs before a behaviour counts as normal (default 3).", "type": "integer", "minimum": 2, "maximum": 1000}
+          }
+        }
       }
     },
     "governor": {

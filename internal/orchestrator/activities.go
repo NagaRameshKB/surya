@@ -30,6 +30,9 @@ type Activities struct {
 	Halts    Suspender
 	Sentinel sentinel.Sentinel
 	Judge    bool // also ask the model judge (agent "surya-sentinel")
+	// Baselines adds per-agent behaviour drift to the sentinel (nil: off). It only adds
+	// signal; a missing, cold or failing baseline leaves the fixed detectors in charge.
+	Baselines Baselines
 
 	Traces Tracer // M6: decision traces (Rule 17); agentgw wires a telemetry.Recorder
 }
