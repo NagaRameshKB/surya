@@ -19,9 +19,11 @@ within each section. Last updated: 2026-12-14.
   4. The halt-audit retry spool is in memory; a pod restart before the database recovers loses
      the record (the halt itself stands).
   5. No load or soak test beyond the kill-switch benchmark.
-- **TLS gaps in Compose:** the agentgw → Temporal and Temporal → PostgreSQL links, and local
-  model servers over `http://`. Close these, then move `post_quantum_tls` to `required` for the
-  whole process.
+- **TLS gaps in Compose:** local model servers over `http://` (agentgw → Temporal and
+  Temporal → PostgreSQL are TLS 1.3 now). Close it, then move `post_quantum_tls` to `required`
+  for the whole process.
+- **Security audit 2026-12-14, remaining findings:** the Moderate and Low draft advisories wait
+  for a go-ahead (Moderates in one PR, the rest in another).
 - **Redaction gap:** unseparated 10-digit phone numbers (`9876543210`) are not redacted; the
   phone rule needs separators.
 - **Test gaps recorded in `test/components.json`:** no out-of-process suite for the governor
@@ -40,6 +42,7 @@ within each section. Last updated: 2026-12-14.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-14 | Security fixes, audit 2026-12-14 High findings: kill-switch replay on restarted processes, cross-tenant LLM circuit breaker, secret backends bound to tenants/environments (`allow`), Compose NATS/Temporal client authentication (certificate-mapped NATS permissions, Temporal mutual TLS, own DB role) and isolated model servers | (private repo) |
 | 2026-12-14 | Architecture, component and request-flow diagrams drawn from the code (`docs/architecture/diagrams/`: PNG, SVG, Mermaid, Python source); README "How it works" section | #30 |
 | 2026-12-14 | Regression gates: per-package coverage floors, `test/components.json` maps every dependency, binary and module to chaos/DAST/suite tests, ratchets on eval corpora and suites, surya-gw chaos tests, PR template. Design: `docs/design/regression-gates.md` | #28 |
 | 2026-12-14 | Per-agent behaviour baselines feeding the sentinel (add-only, RLS store, migration 0011), `make eval-detection` in CI (42 scenarios: 19/24 attacks caught, 4/18 legitimate runs flagged), routine writes no longer counted as escalation. Design: `docs/design/behaviour-baselines.md` | #27 |
