@@ -49,8 +49,11 @@
       "properties": {
         "url": {"type": "string", "pattern": "^(nats|tls)://[^\\s]+$"},
         "creds_file": {"type": "string", "minLength": 1},
-        "ca_file": {"description": "Trust root for tls:// servers (default: system roots); setting it forces TLS.", "type": "string", "minLength": 1}
-      }
+        "ca_file": {"description": "Trust root for tls:// servers (default: system roots); setting it forces TLS.", "type": "string", "minLength": 1},
+        "cert_file": {"description": "Client certificate (PEM) for servers that authenticate clients by certificate; needs key_file. Setting it forces TLS.", "type": "string", "minLength": 1},
+        "key_file": {"description": "Private key (PEM) of cert_file.", "type": "string", "minLength": 1}
+      },
+      "dependentRequired": {"cert_file": ["key_file"], "key_file": ["cert_file"]}
     },
     "killswitch": {
       "description": "Halt-signing public keys (key id -> base64 Ed25519, or ed25519+mldsa65:base64 hybrid; docs/design/hybrid-signatures.md). Data-plane processes never hold the private key.",

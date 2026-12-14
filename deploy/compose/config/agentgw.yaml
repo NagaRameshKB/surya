@@ -16,7 +16,12 @@ tool_keys:
 mcp_servers:
   - {name: demo-ops, credential: none}
 console: {client_id: surya-console, max_streams_per_user: 4}
-nats: {url: "tls://nats:4222", ca_file: /etc/surya/pki/ca.crt}
+nats:
+  url: "tls://nats:4222"
+  ca_file: /etc/surya/pki/ca.crt
+  # Client certificate from ./pki: NATS maps it to this service's permissions (nats.conf).
+  cert_file: /etc/surya/pki/client/tls.crt
+  key_file: /etc/surya/pki/client/tls.key
 killswitch:
   public_keys:
     "halt:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
@@ -33,3 +38,9 @@ temporal:
   namespace: surya
   llm_gateway_config: /etc/surya/gateway.yaml
   hitl_timeout_seconds: 86400
+  # Temporal requires mutual TLS (compose.yaml); this is agentgw's ./pki client certificate.
+  tls:
+    ca_file: /etc/surya/pki/ca.crt
+    server_name: temporal
+    cert_file: /etc/surya/pki/client/tls.crt
+    key_file: /etc/surya/pki/client/tls.key

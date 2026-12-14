@@ -13,7 +13,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-svc="$(POSTGRES_PASSWORD=x SURYA_ADMIN_DSN=x SURYA_DB_DSN=x SURYA_HALT_SEED=x SURYA_KEK=x SURYA_CACHE_KEY=x \
+svc="$(POSTGRES_PASSWORD=x TEMPORAL_DB_PASSWORD=x SURYA_ADMIN_DSN=x SURYA_DB_DSN=x SURYA_HALT_SEED=x SURYA_KEK=x SURYA_CACHE_KEY=x \
   docker compose -f "$root/deploy/compose/compose.yaml" config --format json | jq -c '.services.postgres')"
 image="$(jq -r '.image' <<<"$svc")"
 mapfile -t cmd < <(jq -r '.command[]' <<<"$svc")

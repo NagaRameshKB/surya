@@ -34,7 +34,12 @@ models:
     input_micro_usd_per_mtok: 0
     output_micro_usd_per_mtok: 0
     context_window_tokens: 512
-nats: {url: "tls://nats:4222", ca_file: /etc/surya/pki/ca.crt}
+nats:
+  url: "tls://nats:4222"
+  ca_file: /etc/surya/pki/ca.crt
+  # Client certificate from ./pki: NATS maps it to this service's permissions (nats.conf).
+  cert_file: /etc/surya/pki/client/tls.crt
+  key_file: /etc/surya/pki/client/tls.key
 killswitch:
   public_keys:
     "halt:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="

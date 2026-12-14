@@ -16,6 +16,9 @@ import (
 type ClientTLS struct {
 	CAFile     string `json:"ca_file"`
 	ServerName string `json:"server_name"`
+	// CertFile/KeyFile: client certificate for servers that require one (mutual TLS).
+	CertFile string `json:"cert_file"`
+	KeyFile  string `json:"key_file"`
 }
 
 // Config is the decoded agentgwconfig.v1 document.
