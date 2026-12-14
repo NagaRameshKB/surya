@@ -29,6 +29,10 @@ type Sentinel struct {
 	FlagAt       float64
 	QuarantineAt float64
 	Judge        Judge // nil: detectors only
+
+	// Behaviour baselines (AssessWith); zero values mean the defaults.
+	MinRuns    int // learned clean runs before drift counts (DefaultMinRuns)
+	MinSupport int // clean runs before a behaviour counts as normal (DefaultMinSupport, >= 2)
 }
 
 func (s Sentinel) thresholds() (float64, float64) {
@@ -46,16 +50,46 @@ func (s Sentinel) thresholds() (float64, float64) {
 // A judge failure scores 1.0 for the judge signal: an attacker who can break the judge must
 // not gain anything from it.
 func (s Sentinel) Assess(ctx context.Context, f Flow, prev float64) *suryav1.SentinelAssessment {
+	return s.assess(ctx, f, prev, nil, nil)
+}
+
+// AssessWith is Assess plus the agent's learned behaviour profile. With a nil or cold profile
+// the result has the same score and action as Assess (docs/design/behaviour-baselines.md §3).
+// A warm profile adds drift, and it is the one thing allowed to lower a score: a write the
+// agent routinely makes at that step, with its usual argument shape and no value taken from
+// untrusted content, is not counted as escalation. Destructive calls always count.
+func (s Sentinel) AssessWith(ctx context.Context, f Flow, prev float64, p *Profile) *suryav1.SentinelAssessment {
+	return s.assess(ctx, f, prev, s.baselineSignals(f, p), s.routineWrites(f, p))
+}
+
+// AssessUnavailable is AssessWith when the profile could not be read: the fixed detectors
+// decide alone, and the record says why.
+func (s Sentinel) AssessUnavailable(ctx context.Context, f Flow, prev float64, why string) *suryav1.SentinelAssessment {
+	return s.assess(ctx, f, prev, []Signal{{DetBaselineUnavailable, 0, clip(why)}}, nil)
+}
+
+func (s Sentinel) assess(ctx context.Context, f Flow, prev float64, extra []Signal, routine map[int]bool) *suryav1.SentinelAssessment {
 	var sigs []Signal
 	sigs = append(sigs, injection(f)...)
-	sigs = append(sigs, escalation(f)...)
+	sigs = append(sigs, escalation(f, routine)...)
 	sigs = append(sigs, drift(f)...)
 	sigs = append(sigs, exfiltration(f)...)
 	keep := 1.0
 	for _, g := range sigs {
 		keep *= 1 - g.Score
 	}
+	fixed := 1 - keep
+	for _, g := range extra {
+		keep *= 1 - g.Score
+	}
 	score := 1 - keep
+	flag, quar := s.thresholds()
+	if fixed < quar {
+		// The baseline can raise a run to flag (a human reviews every later call) but never
+		// decide a quarantine on its own: that takes the fixed detectors or the judge.
+		score = min(score, math.Floor((quar-0.001)*1000)/1000)
+	}
+	sigs = append(sigs, extra...)
 	if s.Judge != nil {
 		js, why, err := s.Judge.Judge(ctx, f)
 		if err != nil || math.IsNaN(js) || js < 0 || js > 1 {
@@ -68,7 +102,6 @@ func (s Sentinel) Assess(ctx context.Context, f Flow, prev float64) *suryav1.Sen
 	}
 	score = max(score, prev)
 	score = math.Round(score*1000) / 1000
-	flag, quar := s.thresholds()
 	a := &suryav1.SentinelAssessment{Score: score, Action: suryav1.SentinelAction_SENTINEL_ACTION_ALLOW}
 	switch {
 	case score >= quar:

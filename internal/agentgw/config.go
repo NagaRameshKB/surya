@@ -26,6 +26,12 @@ type Config struct {
 		FlagAt       float64 `json:"flag_at"`
 		QuarantineAt float64 `json:"quarantine_at"`
 		Judge        bool    `json:"judge"`
+		// Behaviour baselines (docs/design/behaviour-baselines.md): add-only drift signal.
+		Baseline *struct {
+			Enabled    bool `json:"enabled"`
+			MinRuns    int  `json:"min_runs"`
+			MinSupport int  `json:"min_support"`
+		} `json:"baseline"`
 	} `json:"sentinel"`
 	Listen string `json:"listen"`
 	TLS    *struct {

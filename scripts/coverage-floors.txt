@@ -37,6 +37,8 @@ github.com/NagaRameshKB/surya/internal/release/github 98
 github.com/NagaRameshKB/surya/internal/sandbox 92 3
 github.com/NagaRameshKB/surya/internal/secrets 90
 github.com/NagaRameshKB/surya/internal/sentinel 95
+github.com/NagaRameshKB/surya/internal/sentinel/baseline 85
+github.com/NagaRameshKB/surya/internal/sentinel/deteval 97
 github.com/NagaRameshKB/surya/internal/telemetry 93
 github.com/NagaRameshKB/surya/internal/tenancy 97
 github.com/NagaRameshKB/surya/internal/tlspolicy 96

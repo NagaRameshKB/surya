@@ -55,7 +55,7 @@ func (a *Activities) Guard(ctx context.Context, in GuardInput) (GuardOutcome, er
 	if a.Judge {
 		s.Judge = llmJudge{a: a, s: in.Scope}
 	}
-	as := s.Assess(sctx, in.Flow, in.Prev)
+	as, base := a.assess(sctx, s, in)
 	out := GuardOutcome{Score: as.GetScore(), Action: ActAllow}
 	switch as.GetAction() {
 	case suryav1.SentinelAction_SENTINEL_ACTION_FLAG:
@@ -71,7 +71,10 @@ func (a *Activities) Guard(ctx context.Context, in GuardInput) (GuardOutcome, er
 			return out, err
 		}
 	}
-	return out, a.recordGuard(sctx, in, out, true)
+	if base != nil && in.Stage == "draft" && out.Action != ActQuarantine && !in.Scope.DryRun && s.Learnable(as) {
+		base = append(base, a.learn(sctx, in))
+	}
+	return out, a.recordGuard(sctx, in, out, true, base...)
 }
 
 func (a *Activities) auditGuard(ctx context.Context, in GuardInput, out GuardOutcome) error {

@@ -71,7 +71,7 @@ agentgw:
       bootstrap: false
       replicas: 3
     governor: {storm_runs: 30, loop_repeats: 3, run_calls: 20, max_depth: 3}
-    sentinel: {flag_at: 0.5, quarantine_at: 0.8, judge: false}
+    sentinel: {flag_at: 0.5, quarantine_at: 0.8, judge: false, baseline: {enabled: true, min_runs: 20, min_support: 3}}
     call_timeout_seconds: 30
     hitl_ttl_seconds: 86400
     temporal: {host_port: "temporal-frontend.surya.svc:7233", namespace: surya, llm_gateway_config: /etc/surya/gateway.yaml, hitl_timeout_seconds: 86400}

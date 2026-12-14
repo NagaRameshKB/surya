@@ -112,17 +112,17 @@ func (a *Activities) recordPlan(ctx context.Context, s Scope, out PlanOutput, wh
 }
 
 // recordGuard traces a Tier-B guard verdict and moves the run's current step.
-func (a *Activities) recordGuard(ctx context.Context, in GuardInput, out GuardOutcome, pinOK bool) error {
+func (a *Activities) recordGuard(ctx context.Context, in GuardInput, out GuardOutcome, pinOK bool, extra ...telemetry.Check) error {
 	score := out.Score
 	if err := a.updateRun(ctx, in.Scope, runUpdate{Step: in.Stage, Score: &score}); err != nil {
 		return err
 	}
 	return a.trace(ctx, in.Scope, telemetry.Decision{
 		Kind: telemetry.KindGuard, Summary: "Tier-B guard at " + in.Stage, Options: []string{ActAllow, ActFlag, ActQuarantine},
-		Action: out.Action, Confidence: 1 - out.Score, Checks: []telemetry.Check{
+		Action: out.Action, Confidence: 1 - out.Score, Checks: append([]telemetry.Check{
 			{Name: "prompt_signature", Passed: pinOK, Detail: "run-pinned system prompt"},
 			{Name: "intent_sentinel", Passed: out.Action == ActAllow, Detail: fmt.Sprintf("score %.2f %s", out.Score, strings.Join(out.Signals, " "))},
-		},
+		}, extra...),
 	})
 }
 

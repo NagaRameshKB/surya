@@ -78,12 +78,21 @@ jobs:
         run: make test-chaos
       - name: red-team corpus through real runs
         run: make test-redteam
+      - name: sentinel detection evaluation (catch rate, false positives)
+        run: make eval-detection
       - name: kill-switch latency (p99 < 100 ms)
         run: make bench-killswitch
       - name: container images build and scan (no fixable HIGH/CRITICAL, incl. third-party)
         run: make sec-images
       - name: shipped PostgreSQL negotiates hybrid post-quantum TLS
         run: make check-pg-pq
+      - name: upload detection report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: detection-report
+          path: build/detection-report.md
+          retention-days: 30
       - name: upload SBOMs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
