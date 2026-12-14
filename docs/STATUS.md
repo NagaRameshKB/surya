@@ -22,8 +22,11 @@ within each section. Last updated: 2026-12-14.
 - **TLS gaps in Compose:** local model servers over `http://` (agentgw → Temporal and
   Temporal → PostgreSQL are TLS 1.3 now). Close it, then move `post_quantum_tls` to `required`
   for the whole process.
-- **Security audit 2026-12-14, remaining findings:** the Moderate and Low draft advisories wait
-  for a go-ahead (Moderates in one PR, the rest in another).
+- **Security audit 2026-12-14, remaining findings:** the Low draft advisories (one PR).
+- **Secret lease reaper is not wired:** `secrets.Broker.RevokeExpired` has no caller, so expired
+  leases are only revoked by a kill-switch halt or an explicit revoke (credentials still expire
+  at their backend). Running it needs a cross-tenant sweep of environments with due leases,
+  which the app role cannot list under RLS: a design decision (found 2026-12-14).
 - **Redaction gap:** unseparated 10-digit phone numbers (`9876543210`) are not redacted; the
   phone rule needs separators.
 - **Test gaps recorded in `test/components.json`:** no out-of-process suite for the governor
@@ -42,6 +45,7 @@ within each section. Last updated: 2026-12-14.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-14 | Security fixes, audit 2026-12-14 Moderate findings: environment kind from the stored environment (token claim must match), `force_hitl` bindings enforced on A2A and eval runs, semantic cache bound to prompt/quarantine/max_tokens, reviewers see exact HITL arguments (oversized gated calls refused; migration 0012), A2A delegator without redirects, small-order Ed25519 keys refused (placeholders fail closed), failed backend revocations retried (migration 0013), untrusted-content envelope fully escaped | (private repo) |
 | 2026-12-14 | Security fixes, audit 2026-12-14 High findings: kill-switch replay on restarted processes, cross-tenant LLM circuit breaker, secret backends bound to tenants/environments (`allow`), Compose NATS/Temporal client authentication (certificate-mapped NATS permissions, Temporal mutual TLS, own DB role) and isolated model servers | (private repo) |
 | 2026-12-14 | Architecture, component and request-flow diagrams drawn from the code (`docs/architecture/diagrams/`: PNG, SVG, Mermaid, Python source); README "How it works" section | #30 |
 | 2026-12-14 | Regression gates: per-package coverage floors, `test/components.json` maps every dependency, binary and module to chaos/DAST/suite tests, ratchets on eval corpora and suites, surya-gw chaos tests, PR template. Design: `docs/design/regression-gates.md` | #28 |
