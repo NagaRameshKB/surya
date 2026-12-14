@@ -39,11 +39,15 @@ type Delegator struct {
 
 var errDelegation = errors.New("mcpgw: delegation failed")
 
+// client never follows redirects, whatever client it was given: the token endpoint, the
+// card and the peer are the configured or signed URLs, never a place a response points to.
 func (d *Delegator) client() *http.Client {
+	c := http.Client{Timeout: 30 * time.Second}
 	if d.Client != nil {
-		return d.Client
+		c = *d.Client
 	}
-	return &http.Client{Timeout: 30 * time.Second}
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &c
 }
 
 // exchange performs the RFC 8693 token exchange for audience.
