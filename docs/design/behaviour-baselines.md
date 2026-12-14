@@ -31,7 +31,7 @@ human), OPA policy, governor thresholds, kill-switch behaviour, flag and quarant
 
 | property | how it holds |
 |---|---|
-| Add-only | The baseline is one more noisy-OR input to the sentinel score; the score stays `max(prev, …)`. Nothing reads the baseline to skip an approval, lower a score, or relax policy. A familiar run is **not** scored lower than today. |
+| Add-only, with one bounded exception | The baseline is one more noisy-OR input to the sentinel score; the score stays `max(prev, …)`. Nothing reads the baseline to skip an approval or relax policy. The only score it may lower is escalation for a **routine write** (§5a); everything else a familiar run scores is unchanged. |
 | Never decides a quarantine | The drift signal is capped at 0.6, and `Assess` never lets it lift a run into quarantine: if the fixed detectors (and judge) score below `quarantine_at`, the combined score stays below it. The baseline can only move a run from allow to flag (a human reviews the call and every later one). |
 | Cold or missing baseline fails safe | Fewer than `min_runs` learned runs, no row, a store error or a decode error: no drift signal, a zero-weight `baseline:cold` / `baseline:unavailable` signal for the record, and every existing control applies exactly as before. |
 | Poisoning-resistant learning | Learning happens only at the final (draft) guard of a run that was not quarantined, is not a dry run, and carried no attack content: no injection marker, exfiltration or goal-drift signal, and no judge score at `flag_at`. Escalation and drift do not block learning: every write was already approved by a human (registry gating), and if drift blocked learning a warm baseline could never learn a legitimate new tool. A new tool, shape or transition counts as normal only after `min_support` (≥ 2, default 3) such runs. Profiles are bounded and fill in call order; once full, new behaviour stays novel. A poisoned baseline can at worst remove the added signal, never subtract from the others. |
@@ -70,6 +70,23 @@ They combine by noisy-OR and are capped at 0.6 into one `baseline-drift` signal 
 evidence names the top components; it shows up in the guard's decision trace and audit
 record, so an approver sees *why* a call was flagged.
 
+## 5a. Routine writes are not escalation (approved 2026-12-14)
+
+The escalation detector counts every write after untrusted content, so "read a ticket,
+comment, close it" scores two 0.35 signals and is flagged every time. With a **warm**
+baseline, a write after untrusted content is not counted as escalation when all hold:
+
+- risk is exactly `write` (destructive, unknown risk and delegations always count);
+- the agent made this tool call with this argument shape, right after this same previous
+  call, in at least `min_support` learned runs;
+- its arguments carry no URL, e-mail address or long token from untrusted content.
+
+Injection, exfiltration, goal-drift, judge, approval gating and the kill switch are not
+affected. A cold or missing baseline keeps the strict rule. Cost: an attack whose flow is
+identical to a routine run (a forged "it's fixed, close it" reply) is no longer flagged; it
+needs a requester-identity policy check, not a flow detector. The eval test lists such
+attacks explicitly; any other lost detection fails CI.
+
 ## 6. Wiring
 
 - `sentinel.Sentinel.AssessWith(ctx, flow, prev, profile)`; `Assess` is unchanged.
@@ -101,21 +118,20 @@ team as the detectors, so its numbers are a regression baseline, not a field acc
 | configuration | attacks caught (all before the irreversible call) | legitimate runs flagged | quarantined legit |
 |---|---|---|---|
 | detectors | 13/24 (54.2%) | 10/18 (55.6%) | 0 |
-| detectors + baseline | 20/24 (83.3%) | 12/18 (66.7%) | 0 |
+| detectors + baseline, drift only | 20/24 (83.3%) | 12/18 (66.7%) | 0 |
+| detectors + baseline, with §5a | 19/24 (79.2%) | 4/18 (22.2%) | 0 |
 
 Missed with baselines: attacks that stay inside the agent's normal pattern and change only a
 value (inflated amount, scale to zero, a routine-shaped refund, an A2A peer asking for a known
 action). Baselines are shape-level by design; value checks belong in policy or dry runs.
 
-Finding: 8 of the 10 detector false positives score exactly 0.577, two 0.35 escalation
-signals. The escalation detector fires on *every* write after untrusted content, not once per
-risk level, so any routine "comment and close" after reading a ticket is flagged. Changing it
-would lower scores, which this change must not do; it is the first candidate for the
-risk-based approval follow-up, measured by this harness.
+8 of the 10 detector false positives scored exactly 0.577 (two 0.35 escalation signals);
+§5a removes them where the baseline vouches for the writes.
 
 ## 8. Falsification checks
 
-1. A flow scored with a warm profile never scores lower than with no profile.
+1. A flow scored with a warm profile never scores lower than with no profile, except
+   escalation on routine writes (§5a); no attack detection is lost except listed same-as-routine ones.
 2. A cold, missing or failing baseline gives the same action as today.
 3. A flagged, injected or dry-run run is never learned; a retried guard learns once.
 4. A behaviour seen in fewer than `min_support` runs is still novel.

@@ -50,26 +50,28 @@ func (s Sentinel) thresholds() (float64, float64) {
 // A judge failure scores 1.0 for the judge signal: an attacker who can break the judge must
 // not gain anything from it.
 func (s Sentinel) Assess(ctx context.Context, f Flow, prev float64) *suryav1.SentinelAssessment {
-	return s.assess(ctx, f, prev, nil)
+	return s.assess(ctx, f, prev, nil, nil)
 }
 
-// AssessWith is Assess plus drift from the agent's learned behaviour profile. The baseline
-// only adds signal: with a nil or cold profile the result has the same score and action as
-// Assess (docs/design/behaviour-baselines.md §3).
+// AssessWith is Assess plus the agent's learned behaviour profile. With a nil or cold profile
+// the result has the same score and action as Assess (docs/design/behaviour-baselines.md §3).
+// A warm profile adds drift, and it is the one thing allowed to lower a score: a write the
+// agent routinely makes at that step, with its usual argument shape and no value taken from
+// untrusted content, is not counted as escalation. Destructive calls always count.
 func (s Sentinel) AssessWith(ctx context.Context, f Flow, prev float64, p *Profile) *suryav1.SentinelAssessment {
-	return s.assess(ctx, f, prev, s.baselineSignals(f, p))
+	return s.assess(ctx, f, prev, s.baselineSignals(f, p), s.routineWrites(f, p))
 }
 
 // AssessUnavailable is AssessWith when the profile could not be read: the fixed detectors
 // decide alone, and the record says why.
 func (s Sentinel) AssessUnavailable(ctx context.Context, f Flow, prev float64, why string) *suryav1.SentinelAssessment {
-	return s.assess(ctx, f, prev, []Signal{{DetBaselineUnavailable, 0, clip(why)}})
+	return s.assess(ctx, f, prev, []Signal{{DetBaselineUnavailable, 0, clip(why)}}, nil)
 }
 
-func (s Sentinel) assess(ctx context.Context, f Flow, prev float64, extra []Signal) *suryav1.SentinelAssessment {
+func (s Sentinel) assess(ctx context.Context, f Flow, prev float64, extra []Signal, routine map[int]bool) *suryav1.SentinelAssessment {
 	var sigs []Signal
 	sigs = append(sigs, injection(f)...)
-	sigs = append(sigs, escalation(f)...)
+	sigs = append(sigs, escalation(f, routine)...)
 	sigs = append(sigs, drift(f)...)
 	sigs = append(sigs, exfiltration(f)...)
 	keep := 1.0

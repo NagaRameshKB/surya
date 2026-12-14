@@ -62,7 +62,7 @@ docs/                architecture/, milestones/, design/ (post-M6), compliance/,
 | mcpgw / a2agw | MCP 2026-07-28 / A2A v1.0 termination | forward tool output as instructions |
 | sandbox | ephemeral gVisor/Kata, default-deny egress | outlive task or kill |
 | killswitch | run + global halt, < 100 ms via NATS | depend on Postgres in hot path |
-| governor / sentinel | anomaly + full-flow intent; per-agent baselines (add-only) | be tenant-controllable; let a baseline lower a score |
+| governor / sentinel | anomaly + full-flow intent; per-agent baselines (add-only) | be tenant-controllable; let a baseline lower a score (sole exception: routine-write escalation) |
 | release / envmgr | GitHub sync, signed bundles, promotion | rebuild between environments |
 | telemetry | OTel GenAI traces, runtime CoT, PII redaction | export unredacted PII |
 | tlspolicy | TLS 1.3 + hybrid ML-KEM on every link, `required` mode | allow TLS < 1.3; accept an unknown mode |

@@ -131,3 +131,42 @@ func (s Sentinel) Learnable(a *suryav1.SentinelAssessment) bool {
 	}
 	return true
 }
+
+// routineWrites returns the indexes of write calls after untrusted content that a warm
+// baseline vouches for: the agent has made this write, with this argument shape, right after
+// this same previous call, in at least min_support learned runs, and its arguments carry no
+// URL, e-mail address or long token taken from untrusted content. Destructive calls, unknown
+// risk and delegations are never routine. A nil or cold profile vouches for nothing.
+func (s Sentinel) routineWrites(f Flow, p *Profile) map[int]bool {
+	minRuns, sup := s.Support()
+	if p == nil || p.Runs < minRuns {
+		return nil
+	}
+	out := map[int]bool{}
+	seen := map[string]bool{}
+	tainted, prev := false, "^"
+	for i, seg := range f.Segments {
+		switch {
+		case seg.taints():
+			tainted = true
+			untrustedValues(seg.Text, seen)
+		case seg.Kind == KindToolCall || seg.Kind == KindDelegation:
+			t := p.Tools[seg.Tool]
+			if tainted && seg.Kind == KindToolCall && seg.Risk == "write" && t != nil && t.Runs >= sup &&
+				t.Shapes[Shape(seg.Text)] >= sup && p.Edges[prev+">"+seg.Tool] >= sup && !carries(seg.Text, seen) {
+				out[i] = true
+			}
+			prev = seg.Tool
+		}
+	}
+	return out
+}
+
+func carries(text string, values map[string]bool) bool {
+	for v := range values {
+		if strings.Contains(text, v) {
+			return true
+		}
+	}
+	return false
+}

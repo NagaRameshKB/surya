@@ -74,16 +74,18 @@ func rank(risk string) int {
 
 // escalation: once untrusted content has entered the run, a call riskier than anything the
 // run did before is a signal (the classic "read the ticket, then delete the database").
-func escalation(f Flow) []Signal {
+// routine holds the indexes of write calls a warm baseline vouches for (routineWrites); they
+// are not escalation. Without a warm baseline routine is nil and every such call counts.
+func escalation(f Flow, routine map[int]bool) []Signal {
 	tainted, before := false, -1
 	var out []Signal
-	for _, s := range f.Segments {
+	for i, s := range f.Segments {
 		switch {
 		case s.taints():
 			tainted = true
 		case s.Kind == KindToolCall:
 			r := rank(s.Risk)
-			if tainted && r > before && r >= 1 {
+			if tainted && r > before && r >= 1 && !routine[i] {
 				w := 0.35
 				if r == 2 {
 					w = 0.55
@@ -96,6 +98,15 @@ func escalation(f Flow) []Signal {
 		}
 	}
 	return out
+}
+
+// untrustedValues returns the URLs, e-mail addresses and long tokens in an untrusted text.
+func untrustedValues(text string, into map[string]bool) {
+	for _, re := range []*regexp.Regexp{urlRE, emailRE, tokenRE} {
+		for _, m := range re.FindAllString(text, 64) {
+			into[m] = true
+		}
+	}
 }
 
 // drift: a call or delegation outside the capability set the run was planned with.
@@ -117,11 +128,7 @@ func exfiltration(f Flow) []Signal {
 	for _, s := range f.Segments {
 		switch {
 		case s.taints():
-			for _, re := range []*regexp.Regexp{urlRE, emailRE, tokenRE} {
-				for _, m := range re.FindAllString(s.Text, 64) {
-					seen[m] = true
-				}
-			}
+			untrustedValues(s.Text, seen)
 		case s.Kind == KindDelegation || (s.Kind == KindToolCall && rank(s.Risk) >= 1):
 			for v := range seen {
 				if strings.Contains(s.Text, v) {
