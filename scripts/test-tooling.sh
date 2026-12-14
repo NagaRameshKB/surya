@@ -214,6 +214,17 @@ for wf in ci release; do
     ko "$wf.yml runs DB tests without scripts/install-pg18.sh first"
 done
 
+echo "== air-gap bundle: skopeo gets name@digest, never name:tag@digest"
+dr() { deploy/airgap/digest-ref.sh "$1" 2>/dev/null; }
+[[ "$(dr docker.io/pgvector/pgvector:1.0.0-pg18@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)" == "docker.io/pgvector/pgvector@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" ]] && ok "tag dropped, digest kept" || ko "digest-ref: $(dr docker.io/pgvector/pgvector:1.0.0-pg18@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+[[ "$(dr localhost:5000/surya@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)" == "localhost:5000/surya@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" ]] && ok "registry port kept" || ko "digest-ref port: $(dr localhost:5000/surya@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)"
+[[ "$(dr ghcr.io/o/surya-gw@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)" == "ghcr.io/o/surya-gw@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" ]] && ok "untagged ref unchanged" || ko "digest-ref untagged"
+dr docker.io/nats:2.15.3 >/dev/null && ko "unpinned ref accepted" || ok "unpinned ref refused"
+for r in $(deploy/airgap/third-party-images.sh); do
+  [[ "$(dr "$r")" =~ ^[a-z0-9./_-]+(:[0-9]+)?(/[a-z0-9._-]+)*@sha256:[0-9a-f]{64}$ ]] || ko "shipped image $r does not reduce to name@digest"
+done
+grep -q 'digest-ref.sh "$ref"' deploy/airgap/bundle.sh && ok "bundle.sh copies by name@digest" || ko "bundle.sh copies refs with tag and digest"
+
 echo "== release notes: hand-written notes lead, a .0 release needs them"
 rn() { VERSION=$1 REPO=o/r IMAGES="ghcr.io/o/surya@sha256:ab" scripts/release-notes.sh 2>/dev/null; }
 [[ "$(rn v0.1.0 | head -1)" == "# SURYA v0.1.0" ]] && ok "v0.1.0 notes start with docs/releases/v0.1.0.md" || ko "v0.1.0 notes: $(rn v0.1.0 | head -1)"
