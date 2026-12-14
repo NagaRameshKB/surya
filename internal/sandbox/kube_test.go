@@ -129,7 +129,12 @@ func TestRunReaperStops(t *testing.T) {
 	}
 	cancel()
 	<-done
-	if len(a.deleted) == 0 || a.deleted[0] != "Pod/sb-x" {
-		t.Fatalf("reaper deleted %v", a.deleted)
+	// A delete request the reaper abandoned on cancel can still be in the
+	// handler, so read the fake API server's state under its lock.
+	a.mu.Lock()
+	deleted := append([]string(nil), a.deleted...)
+	a.mu.Unlock()
+	if len(deleted) == 0 || deleted[0] != "Pod/sb-x" {
+		t.Fatalf("reaper deleted %v", deleted)
 	}
 }

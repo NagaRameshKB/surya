@@ -5,18 +5,8 @@ within each section. Last updated: 2026-12-14.
 
 ## In flight
 
-- **Regression gates** (`docs/design/regression-gates.md`): per-package coverage floors,
-  `test/components.json` (every dependency, binary and module mapped to chaos/DAST/suite tests),
-  ratchets on eval corpora and suites, surya-gw chaos tests, PR template. Open as a PR.
-- **Behaviour baselines and detection metrics:**
-  - per-agent baselines and a drift score that feeds the sentinel (add-only, fails safe);
-  - baselines stored in PostgreSQL;
-  - a detection evaluation harness with a 42-scenario corpus in CI.
-
-  It is being built on its own branch, with a design doc in that PR. When it merges, move it to
-  Done and add its design doc to `docs/design/`.
-- **#24, prompt playbook** (`docs/prompts.md`): CI green, waiting to merge. The README already
-  links to it.
+- **#24, prompt playbook** (`docs/prompts.md`): parked by choice (2026-12-14); left open,
+  not merged. The README and CLAUDE.md links to `docs/prompts.md` stay broken until it lands.
 
 ## Next (unscheduled; each needs a design doc and approval first)
 
@@ -50,6 +40,9 @@ within each section. Last updated: 2026-12-14.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-14 | Regression gates: per-package coverage floors, `test/components.json` maps every dependency, binary and module to chaos/DAST/suite tests, ratchets on eval corpora and suites, surya-gw chaos tests, PR template. Design: `docs/design/regression-gates.md` | #28 |
+| 2026-12-14 | Per-agent behaviour baselines feeding the sentinel (add-only, RLS store, migration 0011), `make eval-detection` in CI (42 scenarios: 19/24 attacks caught, 4/18 legitimate runs flagged), routine writes no longer counted as escalation. Design: `docs/design/behaviour-baselines.md` | #27 |
+| 2026-12-14 | CLAUDE.md session ritual and this status file | #26 |
 | 2026-12-13 | Launch-ready README | #25 |
 | 2026-12-13 | PostgreSQL 18 by default: hybrid PQ database link required, checksums on, CI on 18, `make check-pg-pq`. PII redaction no longer mangles UUIDs (it was corrupting run ids in audit records) | #23 |
 | 2026-12-13 | PostgreSQL 16 → 18 upgrade design; pgvector 1.0 runbook | #22, #21 |
