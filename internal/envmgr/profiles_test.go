@@ -21,7 +21,7 @@ func TestProfilesLookupScopedCachedAndEnforced(t *testing.T) {
 	p := &envmgr.Profiles{DB: db.App, Now: func() time.Time { return now }}
 	ctx := ctxFor(tid, envs["dev"], "dev", "", "viewer")
 	s, err := p.Settings(ctx, tid, envs["dev"])
-	if err != nil || s != (envmgr.Settings{Profile: "strict", SecretBackend: "vault-dev", PerRunBudget: 250000}) {
+	if err != nil || s != (envmgr.Settings{Name: "dev", Profile: "strict", SecretBackend: "vault-dev", PerRunBudget: 250000}) {
 		t.Fatalf("settings %+v %v", s, err)
 	}
 	if _, err := db.Admin.Exec(bg, `UPDATE surya.environments SET policy_profile = 'default' WHERE id = $1`, envs["dev"]); err != nil {

@@ -26,6 +26,10 @@ secret_backends:
     token_endpoint: https://idp.example.internal/realms/surya/protocol/openid-connect/token
     subject_token_file: /var/run/secrets/tokens/surya-agentgw
     audiences: {"https://mcp.demo-ops.internal/mcp": demo-ops}
+    # Required: the tenants (id from `surya db create-tenant`) and environment names that may
+    # use this backend ("*" = all of that tenant's environments). Never shared otherwise.
+    allow:
+      - {tenant: 00000000-0000-4000-8000-000000000000, environments: [dev, testing]}
 # Web console (M6): a public OIDC client (authorization code + PKCE) served at /console/.
 console: {client_id: surya-console, max_streams_per_user: 4}
 # Decision traces are always stored in PostgreSQL; uncomment to also export OTel GenAI spans.

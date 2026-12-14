@@ -196,3 +196,27 @@ func TestAllowsIsPathBounded(t *testing.T) {
 		t.Error("an empty allowlist allows nothing")
 	}
 }
+
+// TestApplyRefusesUngrantedSecretBackend (GHSA-f9vc): an environment cannot be pointed at a
+// secret backend the platform has not granted to its tenant, and nothing is written or audited.
+func TestApplyRefusesUngrantedSecretBackend(t *testing.T) {
+	m, db, tid, envs := setup(t)
+	m.BackendAllowed = func(tenantID, envName, backend string) error {
+		if backend == "globex-prod" {
+			return errors.New("not granted")
+		}
+		return nil
+	}
+	admin := ctxFor(tid, envs["dev"], "dev", "mfa", "tenant_admin")
+	hijack := strings.Replace(testingDoc, `"environment_kind":"testing",`, `"environment_kind":"testing","secret_backend":"globex-prod",`, 1)
+	if _, _, err := m.Apply(admin, []byte(hijack)); !errors.Is(err, envmgr.ErrInvalid) {
+		t.Fatalf("ungranted backend accepted: %v", err)
+	}
+	var n int
+	if err := db.Admin.QueryRow(context.Background(), `SELECT count(*) FROM surya.environments WHERE name = 'qa'`).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("environment written: %d %v", n, err)
+	}
+	if _, _, err := m.Apply(admin, []byte(testingDoc)); err != nil {
+		t.Fatalf("granted backend refused: %v", err)
+	}
+}

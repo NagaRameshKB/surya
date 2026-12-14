@@ -115,7 +115,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.Handle("POST /mcp/{server}", d.Authn(b.MCP))
 	b.HITL.Routes(mux, d.Authn)
-	(&envmgr.Manager{DB: d.DB, Authz: az}).Routes(mux, d.Authn)
+	(&envmgr.Manager{DB: d.DB, Authz: az, BackendAllowed: grantsOf(cfg).check}).Routes(mux, d.Authn)
 	b.Console = &console.Service{DB: d.DB, Authz: az, Issuer: cfg.OIDC.Issuer}
 	if c := cfg.Console; c != nil {
 		b.Console.Static, b.Console.ClientID, b.Console.MaxStreams = d.ConsoleUI, c.ClientID, c.MaxStreamsPerUser

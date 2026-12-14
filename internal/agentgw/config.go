@@ -58,6 +58,7 @@ type Config struct {
 		ClientID         string            `json:"client_id"`
 		SubjectTokenFile string            `json:"subject_token_file"`
 		Audiences        map[string]string `json:"audiences"`
+		Allow            []BackendGrant    `json:"allow"`
 	} `json:"secret_backends"`
 	CallTimeoutSeconds int `json:"call_timeout_seconds"`
 	HITLTTLSeconds     int `json:"hitl_ttl_seconds"`

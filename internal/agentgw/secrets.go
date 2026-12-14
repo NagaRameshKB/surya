@@ -26,9 +26,17 @@ func bindSecrets(cfg Config, broker *secrets.Broker, profiles *envmgr.Profiles, 
 			},
 		})
 	}
+	grants := grantsOf(cfg)
 	broker.EnvBackend = func(ctx context.Context, tenantID, envID string) (string, error) {
 		s, err := profiles.Settings(ctx, tenantID, envID)
-		return s.SecretBackend, err
+		if err != nil {
+			return "", err
+		}
+		// Shared backends are registered by name only, so the grant is the tenant boundary.
+		if err := grants.check(tenantID, s.Name, s.SecretBackend); err != nil {
+			return "", err
+		}
+		return s.SecretBackend, nil
 	}
 }
 

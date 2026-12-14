@@ -75,7 +75,10 @@ the trace is part of the audit trail for that run.
   the lookup, so a broken environment row can never block a halt.
 - **Secret backend**: agentgw's `secret_backends` names the backends; an MCP server with
   `credential: environment` gets its lease from the backend bound to the caller's
-  environment, and a request for any other backend is refused.
+  environment, and a request for any other backend is refused. Each backend lists the tenants
+  (and environment names, or `*`) it is granted to under `allow`; an environment that names a
+  backend not granted to it is refused when it is saved and when a lease is requested, so a
+  backend is never shared across tenants by accident.
 - **Per-run budget**: the budget ledger reserves against both the monthly remainder and the
   run's `per_run_limit_micro_usd`, keyed by run id (`llm_reservations.run_id`); exceeding it
   fails the call (`budget.ErrRunCap`).

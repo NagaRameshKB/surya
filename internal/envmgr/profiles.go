@@ -18,6 +18,7 @@ const ProfileTTL = 10 * time.Second
 
 // Settings are the per-environment runtime settings other modules enforce (Rule 26).
 type Settings struct {
+	Name          string // environment name (unique per tenant)
 	Profile       string
 	SecretBackend string
 	PerRunBudget  int64 // micro-USD; 0 = no per-run cap
@@ -67,8 +68,8 @@ func (p *Profiles) Settings(ctx context.Context, tenantID, envID string) (Settin
 	p.mu.Unlock()
 	var s Settings
 	err = tenancy.WithTx(ctx, p.DB, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT policy_profile, secret_backend, per_run_budget_micro_usd
-			FROM surya.environments WHERE id::text = $1`, envID).Scan(&s.Profile, &s.SecretBackend, &s.PerRunBudget)
+		return tx.QueryRow(ctx, `SELECT name, policy_profile, secret_backend, per_run_budget_micro_usd
+			FROM surya.environments WHERE id::text = $1`, envID).Scan(&s.Name, &s.Profile, &s.SecretBackend, &s.PerRunBudget)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Settings{}, ErrNotFound
