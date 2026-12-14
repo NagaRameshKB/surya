@@ -66,7 +66,8 @@ if (( images )); then
     [[ -z "$ref" ]] && continue
     [[ "$ref" == *@sha256:* ]] || { echo "image $ref is not pinned by digest" >&2; exit 1; }
     name="$(sed 's|.*/||; s|[:@]|_|g' <<<"${ref%@*}")"
-    skopeo copy --all --preserve-digests "docker://$ref" "oci-archive:$out/images/$name.oci.tar"
+    skopeo copy --all --preserve-digests "docker://$(deploy/airgap/digest-ref.sh "$ref")" \
+      "oci-archive:$out/images/$name.oci.tar"
     echo "$ref" >> "$out/images/index.txt"
   done <<<"$refs"
 else
