@@ -61,6 +61,9 @@ jobs:
         run: |
           make tools
           command -v skopeo || { sudo apt-get update && sudo apt-get install -y --no-install-recommends skopeo; }
+      - name: PostgreSQL 18 server binaries + pgvector (the unit gate starts a throw-away cluster)
+        if: steps.plan.outputs.release == 'true'
+        run: scripts/install-pg18.sh
       - name: Gate on the unit, policy and tooling suites at this commit
         if: steps.plan.outputs.release == 'true'
         run: make test-unit test-policy test-tooling
