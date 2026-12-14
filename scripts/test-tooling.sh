@@ -205,6 +205,15 @@ plan() { (cd "$rp" && EVENT=$1 REF=$2 INPUT_VERSION=${3:-} "$OLDPWD/scripts/rele
 [[ -z "$(plan workflow_dispatch "" v1.0.0)" ]] && ok "manual release refuses an existing tag" || ko "manual release reused a tag"
 [[ "$(plan push refs/tags/v1.x)" == "release=false "* ]] && ok "non-semver tag not released" || ko "non-semver tag released"
 
+echo "== workflows that run DB tests install PostgreSQL 18 + pgvector first"
+for wf in ci release; do
+  f=".github/workflows/$wf.yml"
+  pg=$(grep -n 'scripts/install-pg18.sh' "$f" | head -1 | cut -d: -f1)
+  db=$(grep -nE 'run: .*make (test-unit|verify-all)' "$f" | head -1 | cut -d: -f1)
+  [[ -n "$pg" && -n "$db" && "$pg" -lt "$db" ]] && ok "$wf.yml installs PostgreSQL 18 before its DB tests" ||
+    ko "$wf.yml runs DB tests without scripts/install-pg18.sh first"
+done
+
 echo "== release notes: hand-written notes lead, a .0 release needs them"
 rn() { VERSION=$1 REPO=o/r IMAGES="ghcr.io/o/surya@sha256:ab" scripts/release-notes.sh 2>/dev/null; }
 [[ "$(rn v0.1.0 | head -1)" == "# SURYA v0.1.0" ]] && ok "v0.1.0 notes start with docs/releases/v0.1.0.md" || ko "v0.1.0 notes: $(rn v0.1.0 | head -1)"
