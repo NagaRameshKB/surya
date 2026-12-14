@@ -5,6 +5,9 @@ within each section. Last updated: 2026-12-14.
 
 ## In flight
 
+- **Regression gates** (`docs/design/regression-gates.md`): per-package coverage floors,
+  `test/components.json` (every dependency, binary and module mapped to chaos/DAST/suite tests),
+  ratchets on eval corpora and suites, surya-gw chaos tests, PR template. Open as a PR.
 - **Behaviour baselines and detection metrics:**
   - per-agent baselines and a drift score that feeds the sentinel (add-only, fails safe);
   - baselines stored in PostgreSQL;
@@ -31,6 +34,9 @@ within each section. Last updated: 2026-12-14.
   whole process.
 - **Redaction gap:** unseparated 10-digit phone numbers (`9876543210`) are not redacted; the
   phone rule needs separators.
+- **Test gaps recorded in `test/components.json`:** no out-of-process suite for the governor
+  (anomaly → halt), the sandbox (needs a cluster) or tlspolicy (a TLS < 1.3 peer against a
+  running gateway). Close them; the gate refuses new ones.
 - **PostgreSQL 16 → 18 `pg_upgrade` tooling:** designed in `docs/design/postgres-18-upgrade.md`.
   Build it only when an install with PostgreSQL 16 data needs to move.
 
