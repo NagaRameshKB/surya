@@ -15,7 +15,7 @@ import (
 type Config struct {
 	IssuerURL      string   // must equal the token's iss and the discovery document's issuer
 	Audience       string   // must appear in the token's aud
-	AllowedClients []string // if non-empty, a present azp must be one of these
+	AllowedClients []string // if non-empty, the token's client (azp, else client_id) must be one of these
 	Algorithms     []string // token signature algorithms; empty = AllowedAlgs (see Algs)
 	// Claim names; defaults are used when empty.
 	TenantClaim, EnvClaim, EnvKindClaim, RolesClaim string
@@ -95,9 +95,16 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (tenancy.Principal, e
 	if err := tok.Claims(&claims); err != nil {
 		return tenancy.Principal{}, fmt.Errorf("%w: claims: %v", ErrUnauthenticated, err)
 	}
-	if azp, ok := claims["azp"].(string); ok && len(v.cfg.AllowedClients) > 0 &&
-		!slices.Contains(v.cfg.AllowedClients, azp) {
-		return tenancy.Principal{}, fmt.Errorf("%w: azp %q not allowed", ErrUnauthenticated, azp)
+	// A configured client allowlist is enforced on every token: one that names no client at
+	// all (no azp, and no RFC 9068 client_id) is refused rather than let through.
+	if len(v.cfg.AllowedClients) > 0 {
+		client, ok := claims["azp"].(string)
+		if !ok {
+			client, _ = claims["client_id"].(string)
+		}
+		if client == "" || !slices.Contains(v.cfg.AllowedClients, client) {
+			return tenancy.Principal{}, fmt.Errorf("%w: client %q not allowed", ErrUnauthenticated, client)
+		}
 	}
 	p := tenancy.Principal{
 		Issuer:        tok.Issuer,

@@ -115,6 +115,18 @@ func TestVerifyGoodToken(t *testing.T) {
 	}
 }
 
+func TestAllowedClientsAcceptNamedClients(t *testing.T) {
+	is := newIssuer(t)
+	v := newVerifier(t, is, Config{AllowedClients: []string{"console"}})
+	for _, k := range []string{"azp", "client_id"} {
+		c := is.claims()
+		c[k] = "console"
+		if _, err := v.Verify(context.Background(), is.sign(t, c)); err != nil {
+			t.Errorf("%s console refused: %v", k, err)
+		}
+	}
+}
+
 func TestVerifyRejects(t *testing.T) {
 	is := newIssuer(t)
 	other := newIssuer(t)
@@ -131,6 +143,8 @@ func TestVerifyRejects(t *testing.T) {
 		"bad env kind":     is.sign(t, mut(func(c map[string]any) { c["surya_env_kind"] = "staging" })),
 		"missing env":      is.sign(t, mut(func(c map[string]any) { delete(c, "surya_env") })),
 		"azp not allowed":  is.sign(t, mut(func(c map[string]any) { c["azp"] = "rogue-client" })),
+		"no client named":  is.sign(t, is.claims()), // allowlist set, no azp or client_id (L9)
+		"azp not a string": is.sign(t, mut(func(c map[string]any) { c["azp"] = []any{"console"} })),
 		"alg none":         unsigned(t, map[string]any{"alg": "none", "typ": "JWT"}, is.claims(), nil),
 		"hs256 confusion":  unsigned(t, map[string]any{"alg": "HS256", "kid": "k1"}, is.claims(), pub),
 		"garbage":          "not.a.jwt",
