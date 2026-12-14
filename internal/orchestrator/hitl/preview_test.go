@@ -82,8 +82,8 @@ func TestReviewerSeesExactArguments(t *testing.T) {
 		}
 	}
 	e.st.Authz = nil
-	if a, err := e.st.Get(reviewer, ids["ops@example.com"]); err != nil || !a.ArgsRedacted {
-		t.Fatalf("no policy: %+v %v", a, err)
+	if _, err := e.st.Get(reviewer, ids["ops@example.com"]); !errors.Is(err, hitl.ErrForbidden) {
+		t.Fatalf("no policy: %v", err)
 	}
 }
 
@@ -103,5 +103,27 @@ func TestOversizedGatedCallIsRefused(t *testing.T) {
 	}
 	if a, err := e.st.Get(e.as("dev", "dev", "bob", "pwd", "hitl_reviewer"), id); err != nil || string(a.Args) != "{}" {
 		t.Fatalf("%s %v", a.Args, err)
+	}
+}
+
+// The inbox is for principals granted hitl.read; a viewer or developer sees nothing of it
+// (approvals inbox advisory, L2).
+func TestApprovalsInboxNeedsHITLRead(t *testing.T) {
+	e := newEnv(t)
+	id, err := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice", "", []byte(`{"service":"x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, role := range []string{"viewer", "developer"} {
+		ctx := e.as("dev", "dev", "carol", "mfa", role)
+		if _, err := e.st.Pending(ctx); !errors.Is(err, hitl.ErrForbidden) {
+			t.Errorf("%s listed approvals: %v", role, err)
+		}
+		if _, err := e.st.Get(ctx, id); !errors.Is(err, hitl.ErrForbidden) {
+			t.Errorf("%s read an approval: %v", role, err)
+		}
+	}
+	if _, err := e.st.Pending(context.Background()); !errors.Is(err, hitl.ErrForbidden) {
+		t.Errorf("no principal: %v", err)
 	}
 }

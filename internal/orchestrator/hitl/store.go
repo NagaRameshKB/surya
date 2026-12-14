@@ -126,6 +126,9 @@ func scan(row pgx.Row) (Approval, error) {
 // Get returns one approval in the caller's environment. Malformed ids are not found.
 func (s *Store) Get(ctx context.Context, id string) (Approval, error) {
 	var a Approval
+	if err := s.canRead(ctx); err != nil {
+		return a, err
+	}
 	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
 		var err error
 		a, err = scan(tx.QueryRow(ctx, `SELECT `+cols+` WHERE id::text = $1`, id))
@@ -142,6 +145,9 @@ func (s *Store) Get(ctx context.Context, id string) (Approval, error) {
 // Pending lists open, unexpired approvals, oldest first.
 func (s *Store) Pending(ctx context.Context) ([]Approval, error) {
 	out := []Approval{}
+	if err := s.canRead(ctx); err != nil {
+		return out, err
+	}
 	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT `+cols+` WHERE status = 'pending' AND expires_at > $1
 			ORDER BY created_at, id LIMIT 200`, s.now())

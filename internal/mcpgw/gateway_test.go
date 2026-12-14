@@ -64,4 +64,10 @@ func TestToolsListIsTheRegistryView(t *testing.T) {
 			t.Fatal("unregistered upstream tool exposed")
 		}
 	}
+	// A viewer may not list tools (and so may not make the gateway lease a credential for
+	// the drift check) (L2).
+	calls := f.up.calls
+	if o := f.send(f.ctx("dev", "vic", "mfa", "viewer"), "demo-ops", "tools/list", "", nil, nil); o.code() != -32012 || f.up.calls != calls {
+		t.Fatalf("viewer listed tools: %+v", o.Error)
+	}
 }

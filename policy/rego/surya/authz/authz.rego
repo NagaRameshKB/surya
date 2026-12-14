@@ -17,9 +17,10 @@ permissions := {
 	},
 	"operator": {
 		"agent.read", "run.read", "audit.read", "run.start", "run.halt",
-		"tool.call.read", "tool.call.write", "llm.invoke",
+		"tool.call.read", "tool.call.write", "llm.invoke", "hitl.read",
 	},
-	"hitl_reviewer": {"run.read", "hitl.decide"},
+	# hitl.read: the approvals inbox (pending gated calls and their arguments).
+	"hitl_reviewer": {"run.read", "hitl.read", "hitl.decide"},
 	"auditor": {"audit.read", "audit.verify", "release.read"},
 	# Release pipeline (M5): promotion needs approvals from release approvers other than the
 	# requester; rollback is a single release-manager action.
@@ -30,7 +31,7 @@ permissions := {
 	"release_approver": {"release.read", "release.approve"},
 	"tenant_admin": {
 		"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "run.halt",
-		"tool.call.read", "tool.call.write", "hitl.decide", "environment.manage",
+		"tool.call.read", "tool.call.write", "hitl.read", "hitl.decide", "environment.manage",
 		"secret.lease", "audit.verify", "llm.invoke", "release.read", "release.evaluate",
 		"release.promote", "release.rollback", "release.approve", "github.bind",
 	},

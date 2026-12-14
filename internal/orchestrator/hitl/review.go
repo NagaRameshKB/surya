@@ -47,3 +47,19 @@ func (s *Store) reveal(ctx context.Context, list []Approval) {
 		}
 	}
 }
+
+// canRead allows the approvals inbox only to principals granted hitl.read (reviewers,
+// operators, tenant admins): pending calls and their arguments are not for every viewer.
+func (s *Store) canRead(ctx context.Context) error {
+	p, err := tenancy.From(ctx)
+	if err != nil || s.Authz == nil {
+		return ErrForbidden
+	}
+	d, err := s.Authz.Decide(ctx, "hitl.read", authz.Resource{
+		TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind,
+	})
+	if err != nil || !d.Allow {
+		return ErrForbidden
+	}
+	return nil
+}

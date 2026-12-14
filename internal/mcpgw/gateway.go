@@ -14,6 +14,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/secrets"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
 // MaxBody bounds an incoming JSON-RPC request.
@@ -166,7 +167,22 @@ func discover(server string) map[string]any {
 
 // list returns the registry's view: names, schemas and annotations come from the signed
 // manifests, never from the upstream server. Upstream drift is reconciled first.
+// Listing needs tool.call.read: it shows the governed tools and, through the drift check,
+// leases a credential for the upstream server.
 func (g *Gateway) list(ctx context.Context, server string) (any, *rpcError) {
+	pr, err := tenancy.From(ctx)
+	if err != nil {
+		return nil, rpcErr(codeForbidden, "not permitted", nil)
+	}
+	d, err := g.Authz.Decide(ctx, "tool.call.read", authz.Resource{
+		TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID, EnvKind: pr.EnvKind,
+	})
+	if err != nil {
+		return nil, rpcErr(codeUnavailable, "policy unavailable", nil)
+	}
+	if !d.Allow {
+		return nil, rpcErr(codeForbidden, "not permitted", nil)
+	}
 	g.reconcile(ctx, server)
 	ts, err := g.Registry.List(ctx, server)
 	if err != nil {
