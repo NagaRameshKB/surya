@@ -10,4 +10,11 @@ if find "$dir" -name '*_test.go' -print -quit 2>/dev/null | grep -q .; then
   echo "== $name"
   exec "$@"
 fi
+# Every milestone up to COMPLETED_MILESTONE (M6, the last) is approved: its suites must exist.
+# An empty or deleted suite dir for one of them is a failure, never a quiet PENDING.
+completed="${COMPLETED_MILESTONE:-6}"
+if [[ "$ms" =~ ^M([0-9]+)$ ]] && (( BASH_REMATCH[1] <= completed )); then
+  echo "FAIL $name: suite for completed milestone $ms has no tests in $dir"
+  exit 1
+fi
 echo "PENDING($ms) $name: no suite in $dir yet — not counted as a pass"

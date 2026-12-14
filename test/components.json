@@ -1,0 +1,55 @@
+{
+  "$comment": "Which out-of-unit suites cover each component (docs/design/regression-gates.md). scripts/check-components.sh fails when a runtime dependency, binary or internal module has no entry, when a named test does not exist, or when a component that is new against the base branch is entered as a gap. Gaps are existing debt: they may be closed, never added.",
+  "suites": {
+    "integration": "test/integration",
+    "rls": "test/rls",
+    "dast": "test/dast",
+    "chaos": "test/chaos",
+    "redteam": "test/redteam",
+    "web": "test/web",
+    "bench": "test/bench"
+  },
+  "helpers": ["testpg", "testoidc", "testnats"],
+  "dependencies": {
+    "postgres": {"chaos": ["TestPostgresOutageNoActionWithoutAudit", "TestLLMGatewayPostgresOutageNoCallWithoutAudit"]},
+    "nats": {"chaos": ["TestNATSOutageHaltsToolCalls", "TestLLMGatewayNATSOutageRefusesCalls"]},
+    "temporal": {"chaos": ["TestTemporalOutageRefusesNewWork"]},
+    "ollama": {"chaos": ["TestLLMProviderOutageFailsClosed"]},
+    "idp": {"chaos": ["TestIdPOutageNoNewSessions"]}
+  },
+  "binaries": {
+    "surya-agentgw": {
+      "chaos": ["TestNATSOutageHaltsToolCalls", "TestPostgresOutageNoActionWithoutAudit", "TestTemporalOutageRefusesNewWork", "TestIdPOutageNoNewSessions"],
+      "dast": ["TestAgentGatewayAuthentication", "TestConsoleAPIAbuse", "TestHaltAbuse", "TestReleaseAbuse"]
+    },
+    "surya-gw": {
+      "chaos": ["TestLLMGatewayPostgresOutageNoCallWithoutAudit", "TestLLMGatewayNATSOutageRefusesCalls", "TestLLMProviderOutageFailsClosed"],
+      "dast": ["TestAuthenticationAttacks", "TestAuthorizationAndCrossTenantCache", "TestInputValidationAndAbuse"]
+    },
+    "surya": {"integration": ["TestVerticalSlice"], "rls": ["TestCatalogInvariants"]}
+  },
+  "modules": {
+    "a2agw": {"dast": ["TestA2AIsolationAndCards"]},
+    "agentgw": {"chaos": ["TestNATSOutageHaltsToolCalls"], "dast": ["TestAgentGatewayAuthentication"], "integration": ["TestAgentSlice"], "web": ["TestConsoleInBrowser"]},
+    "audit": {"chaos": ["TestPostgresOutageNoActionWithoutAudit"], "rls": ["TestAuditLedgerIsAppendOnly", "TestAuditScopeRules"], "integration": ["TestVerticalSlice"]},
+    "authn": {"chaos": ["TestIdPOutageNoNewSessions"], "dast": ["TestAuthenticationAttacks"], "integration": ["TestVerticalSlice"]},
+    "authz": {"dast": ["TestAuthorizationAndCrossTenantCache"], "integration": ["TestVerticalSlice"]},
+    "console": {"dast": ["TestConsoleAPIAbuse"], "web": ["TestConsoleInBrowser"], "rls": ["TestM6RunsAndTracesIsolated"]},
+    "dbmigrate": {"rls": ["TestCatalogInvariants"]},
+    "envmgr": {"dast": ["TestReleaseAbuse"], "integration": ["TestReleasePipeline"]},
+    "governor": {"gap": "no out-of-process suite drives an anomaly through the governor to a halt; unit tests only"},
+    "httpx": {"dast": ["TestInputValidationAndAbuse"]},
+    "killswitch": {"chaos": ["TestNATSOutageHaltsToolCalls"], "bench": ["TestKillSwitchLatency"], "dast": ["TestHaltAbuse"], "integration": ["TestHaltRun"]},
+    "llmgw": {"chaos": ["TestLLMProviderOutageFailsClosed"], "dast": ["TestPromptInjectionControls", "TestBudgetDrainFailsSafely"], "integration": ["TestGatewaySlice"], "rls": ["TestLLMTablesIsolated"]},
+    "mcpgw": {"dast": ["TestMCPHeaderSmugglingAndServerSpoofing", "TestRogueAnnotationsCannotDowngradeRisk"], "redteam": ["TestRedTeamCorpusThroughAgentRuns"]},
+    "orchestrator": {"chaos": ["TestTemporalOutageRefusesNewWork"], "redteam": ["TestRedTeamCorpusThroughAgentRuns"], "dast": ["TestApprovalAbuse"], "integration": ["TestAgentSlice", "TestHaltRun"]},
+    "registry": {"dast": ["TestRogueAnnotationsCannotDowngradeRisk"], "integration": ["TestReleasePipeline"]},
+    "release": {"dast": ["TestReleaseAbuse"], "integration": ["TestReleasePipeline"], "rls": ["TestM5TablesIsolated"], "redteam": ["TestRedTeamCorpusThroughAgentRuns"]},
+    "sandbox": {"gap": "needs a Kubernetes cluster with gVisor/Kata; reaper and kube deletion are unit-tested against a fake clientset; chaos and DAST start agentgw with the sandbox off"},
+    "secrets": {"integration": ["TestVerticalSlice"]},
+    "sentinel": {"redteam": ["TestRedTeamCorpusThroughAgentRuns"]},
+    "telemetry": {"redteam": ["TestRedTeamCorpusThroughAgentRuns"], "web": ["TestConsoleInBrowser"]},
+    "tenancy": {"rls": ["TestCrossTenantIsolation", "TestEnvironmentIsolation", "TestUnsetOrEmptyScopeSeesNothing"]},
+    "tlspolicy": {"gap": "no suite runs a peer that offers TLS < 1.3 or a classical-only group against a running gateway; unit tests and make check-pg-pq only"}
+  }
+}

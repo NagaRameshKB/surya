@@ -48,6 +48,8 @@ jobs:
         run: make tools
       - name: lint
         run: make lint
+      - name: regression gates (components in suites, ratchets vs base branch)
+        run: make check-tests
       - name: unit tests + coverage gate
         run: make test-unit
       - name: integration / RLS suites

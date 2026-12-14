@@ -179,5 +179,9 @@ plan() { (cd "$rp" && EVENT=$1 REF=$2 INPUT_VERSION=${3:-} "$OLDPWD/scripts/rele
 [[ -z "$(plan workflow_dispatch "" v1.0.0)" ]] && ok "manual release refuses an existing tag" || ko "manual release reused a tag"
 [[ "$(plan push refs/tags/v1.x)" == "release=false "* ]] && ok "non-semver tag not released" || ko "non-semver tag released"
 
+echo "== regression gates (docs/design/regression-gates.md)"
+if out=$(scripts/test-regression-gates.sh 2>&1); then ok "regression gates: $(tail -1 <<<"$out")"
+else grep '^FAIL' <<<"$out"; ko "regression gates: $(tail -1 <<<"$out")"; fi
+
 echo "tooling tests: $pass passed, $fail failed"
 (( fail == 0 ))

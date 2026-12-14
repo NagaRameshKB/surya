@@ -1,0 +1,42 @@
+# Per-package statement-coverage floors (whole %, rounded down). Only ever raised:
+# make coverage-floors after make test-unit. Lowering one fails scripts/check-ratchets.sh.
+# Optional third column: noise band in points (default 1), set from measured run-to-run variance.
+github.com/NagaRameshKB/surya/cmd/surya 89
+github.com/NagaRameshKB/surya/cmd/surya-agentgw 35
+github.com/NagaRameshKB/surya/cmd/surya-gw 60
+github.com/NagaRameshKB/surya/contracts 86
+github.com/NagaRameshKB/surya/internal/a2agw 93
+github.com/NagaRameshKB/surya/internal/agentgw 80
+github.com/NagaRameshKB/surya/internal/audit 91
+github.com/NagaRameshKB/surya/internal/authn 98
+github.com/NagaRameshKB/surya/internal/authz 100
+github.com/NagaRameshKB/surya/internal/console 88
+github.com/NagaRameshKB/surya/internal/dbmigrate 79
+github.com/NagaRameshKB/surya/internal/envmgr 93
+github.com/NagaRameshKB/surya/internal/governor 93
+github.com/NagaRameshKB/surya/internal/httpx 95
+github.com/NagaRameshKB/surya/internal/killswitch 88
+github.com/NagaRameshKB/surya/internal/killswitch/plane 91
+github.com/NagaRameshKB/surya/internal/llmgw 95
+github.com/NagaRameshKB/surya/internal/llmgw/budget 86
+github.com/NagaRameshKB/surya/internal/llmgw/cache 89
+github.com/NagaRameshKB/surya/internal/llmgw/gwconfig 91
+github.com/NagaRameshKB/surya/internal/llmgw/httpapi 99
+github.com/NagaRameshKB/surya/internal/llmgw/router 98
+github.com/NagaRameshKB/surya/internal/mcpgw 87
+github.com/NagaRameshKB/surya/internal/orchestrator 91
+github.com/NagaRameshKB/surya/internal/orchestrator/hitl 93
+github.com/NagaRameshKB/surya/internal/orchestrator/quarantine 97
+github.com/NagaRameshKB/surya/internal/registry/prompts 92
+github.com/NagaRameshKB/surya/internal/registry/signing 94
+github.com/NagaRameshKB/surya/internal/registry/tools 93
+github.com/NagaRameshKB/surya/internal/release 85
+github.com/NagaRameshKB/surya/internal/release/bundle 90
+github.com/NagaRameshKB/surya/internal/release/eval 83
+github.com/NagaRameshKB/surya/internal/release/github 98
+github.com/NagaRameshKB/surya/internal/sandbox 92 3
+github.com/NagaRameshKB/surya/internal/secrets 90
+github.com/NagaRameshKB/surya/internal/sentinel 95
+github.com/NagaRameshKB/surya/internal/telemetry 93
+github.com/NagaRameshKB/surya/internal/tenancy 97
+github.com/NagaRameshKB/surya/internal/tlspolicy 96

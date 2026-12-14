@@ -22,6 +22,12 @@ Full design: `docs/milestones/M<N>-design.md`. Stack + licenses: `docs/architect
 - Patching: SURYA's own images block CI on fixable HIGH/CRITICAL; third-party image CVEs are
   tracked by the daily scan and fixed through Dependabot bumps (`docs/design/fast-patching.md`).
 - Redaction must never alter identifiers (UUIDs, hex digests); audit payloads are hashed as stored.
+- Every change to behaviour ships with a test that fails without it (`make check-tests` enforces;
+  `docs/design/regression-gates.md`). New packages >= 85% with a committed floor (`make
+  coverage-floors`); floors only rise. A new module, binary, Rego policy or third-party service
+  needs an entry in `test/components.json` naming real suite tests: chaos for every dependency,
+  chaos + DAST for every gateway service. Gaps there are old debt: close them, never add one.
+  Eval corpora and out-of-unit suites only grow.
 
 ## Milestone gate (Rule 22)
 - All milestones complete: M0–M5 approved 2026-12-12, M6 (the last) approved 2026-12-13.
@@ -146,6 +152,7 @@ make test-web      # console unit tests, tsc, Chromium e2e vs a real agentgw (ta
 make check-web     # web/dist matches a fresh build of web/src (web-deps, web-build first)
 make test-chaos    # NATS/PostgreSQL/Temporal/IdP outages fail closed (tag chaos)
 make test-redteam  # red-team corpus through real AgentRun workflows (tag redteam)
+make check-tests   # regression gates: test/components.json, Rego test files, ratchets vs base
 make check-deploy  # helm lint/template + kubeconform, compose config, shipped configs load
 make airgap-bundle OUT=<dir>  # offline bundle; deploy/airgap/verify.sh <dir> checks it
 make sec-images    # build first-party images + trivy all images (Docker; CI and release only)
@@ -153,7 +160,7 @@ make check-pg-pq   # shipped PostgreSQL 18 image negotiates hybrid PQ TLS, check
 make check-updates # Go toolchain / tools.lock behind upstream (daily scan)
 make verify-all    # everything above except sec-images/check-pg-pq/check-updates; CI runs it + sec-images + check-pg-pq
 ```
-A `PENDING(Mx)` line is not a pass; it marks a suite that does not exist yet.
+A `PENDING(Mx)` line is not a pass; for a completed milestone (M0–M6) a missing suite fails.
 DB tests need PostgreSQL server binaries; `scripts/pg-test.sh` starts a throw-away cluster
 (or set `SURYA_TEST_PG_DSN`). Air-gapped vuln scans: `make sec-vuln GOVULNDB=file:///mirror`.
 Operator DB setup: `surya db migrate` and `surya db create-tenant` (SURYA_ADMIN_DSN, never the app role).
