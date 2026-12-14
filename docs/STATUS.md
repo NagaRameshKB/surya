@@ -7,8 +7,8 @@ within each section. Last updated: 2026-12-14.
 
 - **#28, regression gates:** per-package coverage floors, and new components must join the
   chaos and DAST suites. Open, being built on its own branch.
-- **#24, prompt playbook** (`docs/prompts.md`): CI green, waiting to merge. The README already
-  links to it.
+- **#24, prompt playbook** (`docs/prompts.md`): parked by choice (2026-12-14); left open,
+  not merged. The README and CLAUDE.md links to `docs/prompts.md` stay broken until it lands.
 
 ## Next (unscheduled; each needs a design doc and approval first)
 
