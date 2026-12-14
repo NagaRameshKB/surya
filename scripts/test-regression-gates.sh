@@ -4,6 +4,9 @@
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
+# The sandbox gates must judge only the sandbox: in CI, GITHUB_EVENT_PATH would let the real
+# PR description (a stated "Regression-Test:" reason) excuse the deliberately untested changes.
+unset GITHUB_EVENT_PATH
 pass=0 fail=0
 ok() { echo "ok   $1"; pass=$((pass + 1)); }
 ko() { echo "FAIL $1"; fail=$((fail + 1)); }

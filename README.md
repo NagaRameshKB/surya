@@ -16,6 +16,19 @@ budgets and an emergency stop, with a tamper-evident record of every decision.
 
 ---
 
+## How it works
+
+![SURYA architecture: who acts, the governed gateways, control plane, supervision, trusted records and what agents touch](docs/architecture/diagrams/architecture.png)
+
+Every request is signed in and checked by policy first, then goes through one of three
+governed gateways. The control plane runs and pauses agent work, the supervision plane watches
+every run and can stop any of them, and everything is recorded before it happens. See also the
+[component diagram](docs/architecture/diagrams/components.png) and
+[one irreversible tool call, step by step](docs/architecture/diagrams/request-flow.png)
+([all diagrams and their sources](docs/architecture/diagrams/README.md)).
+
+---
+
 ## What's inside
 
 ### Secure
@@ -159,7 +172,7 @@ Roadmap items waiting on outside standards:
 
 | | |
 |---|---|
-| Architecture and threat model | [docs/milestones/M0-design.md](docs/milestones/M0-design.md), [docs/architecture/oss-stack.md](docs/architecture/oss-stack.md) |
+| Architecture and threat model | [Diagrams](docs/architecture/diagrams/README.md), [docs/milestones/M0-design.md](docs/milestones/M0-design.md), [docs/architecture/oss-stack.md](docs/architecture/oss-stack.md) |
 | Milestone designs and verification reports | [docs/milestones/](docs/milestones/) |
 | Post-milestone designs (post-quantum, patching, PostgreSQL 18) | [docs/design/](docs/design/) |
 | Production runbooks | [docs/runbooks/](docs/runbooks/README.md) |

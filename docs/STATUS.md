@@ -40,6 +40,7 @@ within each section. Last updated: 2026-12-14.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-14 | Architecture, component and request-flow diagrams drawn from the code (`docs/architecture/diagrams/`: PNG, SVG, Mermaid, Python source); README "How it works" section | #30 |
 | 2026-12-14 | Regression gates: per-package coverage floors, `test/components.json` maps every dependency, binary and module to chaos/DAST/suite tests, ratchets on eval corpora and suites, surya-gw chaos tests, PR template. Design: `docs/design/regression-gates.md` | #28 |
 | 2026-12-14 | Per-agent behaviour baselines feeding the sentinel (add-only, RLS store, migration 0011), `make eval-detection` in CI (42 scenarios: 19/24 attacks caught, 4/18 legitimate runs flagged), routine writes no longer counted as escalation. Design: `docs/design/behaviour-baselines.md` | #27 |
 | 2026-12-14 | CLAUDE.md session ritual and this status file | #26 |
