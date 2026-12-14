@@ -51,7 +51,7 @@ func (p *Profiles) Profile(ctx context.Context, tenantID, envID string) (string,
 	return s.Profile, err
 }
 
-// Kind is an authz.KindLookup: the environment's stored kind (GHSA-wg54).
+// Kind is an authz.KindLookup: the environment's stored kind.
 func (p *Profiles) Kind(ctx context.Context, tenantID, envID string) (string, error) {
 	s, err := p.Settings(ctx, tenantID, envID)
 	if errors.Is(err, ErrNotFound) {

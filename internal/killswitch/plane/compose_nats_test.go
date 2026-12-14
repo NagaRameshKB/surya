@@ -151,7 +151,7 @@ func connect(url string, p *pki, cert, key string, errs chan<- error) (*nats.Con
 	return nats.Connect(url, opts...)
 }
 
-// TestComposeNATSAuthenticatesAndScopesClients (GHSA-vrc3, GHSA-p8cw): the shipped Compose
+// TestComposeNATSAuthenticatesAndScopesClients: the shipped Compose
 // NATS refuses clients without a mapped certificate, runs the kill switch for both gateways,
 // and refuses halt-state writes and heartbeats from the LLM gateway's identity.
 func TestComposeNATSAuthenticatesAndScopesClients(t *testing.T) {

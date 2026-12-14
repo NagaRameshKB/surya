@@ -53,7 +53,7 @@ type Authorizer struct {
 	// Profiles resolves the target environment's policy profile; a lookup error denies.
 	// Without it every environment is evaluated under the "default" profile.
 	Profiles ProfileLookup
-	// Kinds resolves environment kinds from stored state (GHSA-wg54). When set, the
+	// Kinds resolves environment kinds from stored state. When set, the
 	// resource's env_kind always comes from the database, and a token whose kind claim
 	// disagrees with its own environment's stored kind is denied. A lookup error denies.
 	Kinds KindLookup

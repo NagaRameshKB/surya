@@ -18,10 +18,8 @@ First tagged release. Notes: [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md).
   SBOM attestations, Helm chart with image digests, signed air-gap bundle.
 
 ### Security
-- Fixes for GHSA-p8cw-jr5q-x8vr, GHSA-vrc3-r756-rxhf, GHSA-j4vw-r72v-9gx7, GHSA-f9vc-h58r-j2vc
-  (High); GHSA-wg54-4x9g-8vhw, GHSA-fg46-3qcg-9x8h, GHSA-h7vg-4w75-2rqr, GHSA-2c7j-g46r-w849,
-  GHSA-hwpw-w2q6-wrmf, GHSA-c47w-9x6p-3c27, GHSA-839m-j3g6-wf9q, GHSA-mx28-h22h-xj2r
-  (Moderate); GHSA-q335-3j9g-r87c (Low). Summaries in the release notes.
+- Fixes for every finding of the pre-release security audit (2026-12-14): 4 High, 8 Moderate
+  and 11 Low hardening items. Summaries in the release notes.
 
 ### Changed
 - Secret backends need a tenant/environment allow list; Compose NATS and Temporal require

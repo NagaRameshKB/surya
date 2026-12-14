@@ -26,7 +26,7 @@ type Manager struct {
 	DB    tenancy.Beginner
 	Authz Authorizer
 	// BackendAllowed, when set, refuses a secret_backend the platform has not granted to the
-	// caller's tenant and the environment's name (GHSA-f9vc). Leases check the same grant.
+	// caller's tenant and the environment's name. Leases check the same grant.
 	BackendAllowed func(tenantID, envName, backend string) error
 }
 

@@ -82,7 +82,7 @@ the gateways refuse to load: it is a small-order point, against which forged sig
    `GET /v1/halts/status` reports not halted. Run the [kill-switch drill](killswitch-drill.md).
 7. Check every TLS peer with `surya tls check` ([post-quantum-tls.md](post-quantum-tls.md)).
 
-### Upgrading a compose install from before service authentication (GHSA-vrc3)
+### Upgrading a compose install from before service authentication
 
 Earlier compose files ran NATS and Temporal without client authentication and Temporal as the
 database superuser. To move an existing install:

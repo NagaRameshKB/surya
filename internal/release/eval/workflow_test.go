@@ -173,7 +173,7 @@ func TestStart(t *testing.T) {
 	}
 }
 
-// Eval runs carry the pack's force_hitl bindings into every child run (GHSA-fg46-3qcg-9x8h).
+// Eval runs carry the pack's force_hitl bindings into every child run.
 func TestEvalRunCarriesForceHITLBindings(t *testing.T) {
 	f := &fakeReleases{pack: referencePack(t), digest: digest, kind: "testing"}
 	var forced [][]string

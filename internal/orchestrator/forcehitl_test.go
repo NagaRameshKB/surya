@@ -3,7 +3,7 @@ package orchestrator
 import "testing"
 
 // A binding with force_hitl in the pack must reach the MCP gateway as a forced HITL pause
-// on every call to that tool, and only that tool (GHSA-fg46-3qcg-9x8h).
+// on every call to that tool, and only that tool.
 func TestForceHITLBindingReachesGateway(t *testing.T) {
 	plan := `{"steps":[{"tool":"demo-ops/read_metrics","arguments":{"service":"a"}},` +
 		`{"tool":"demo-ops/restart_service","arguments":{"service":"a"}}]}`

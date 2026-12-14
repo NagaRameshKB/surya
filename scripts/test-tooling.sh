@@ -132,7 +132,7 @@ openssl x509 -in "$pki/postgres/tls.crt" -noout -ext subjectAltName 2>/dev/null 
   && ok "PostgreSQL certificate names the compose host" || ko "PostgreSQL certificate SAN"
 [[ "$(stat -c %a "$pki"/{postgres,nats,temporal,surya-gw,surya-agentgw}/tls.key "$pki/ca.key" | sort -u)" == 600 ]] \
   && ok "PKI private keys are mode 0600" || ko "PKI private key permissions"
-for id in surya-gw surya-agentgw; do # NATS maps these subjects to per-service permissions (GHSA-vrc3)
+for id in surya-gw surya-agentgw; do # NATS maps these subjects to per-service permissions
   openssl x509 -in "$pki/$id/tls.crt" -noout -subject -ext extendedKeyUsage 2>/dev/null | tr -d ' ' \
     | grep -q "subject=CN=$id" && openssl verify -CAfile "$pki/ca.crt" -purpose sslclient "$pki/$id/tls.crt" >/dev/null 2>&1 \
     && ok "make-pki issues a client certificate CN=$id" || ko "client certificate $id"
@@ -143,7 +143,7 @@ openssl verify -CAfile "$pki/ca.crt" -purpose sslserver "$pki/temporal/tls.crt" 
 deploy/compose/make-pki.sh "$pki" >/dev/null 2>&1 && ko "make-pki overwrote an existing CA" || ok "make-pki refuses to overwrite an existing CA"
 grep -q 'ssl_min_protocol_version=TLSv1.3' deploy/compose/compose.yaml && grep -q 'min_version: "1.3"' deploy/compose/config/nats.conf \
   && ok "compose PostgreSQL and NATS require TLS 1.3" || ko "compose data services without TLS"
-echo "== compose service authentication (GHSA-vrc3)"
+echo "== compose service authentication"
 csvc() { POSTGRES_PASSWORD=x TEMPORAL_DB_PASSWORD=x SURYA_ADMIN_DSN=x SURYA_DB_DSN=x SURYA_HALT_SEED=x SURYA_KEK=x \
   SURYA_CACHE_KEY=x docker compose -f deploy/compose/compose.yaml config --format json 2>/dev/null | jq -c ".services[\"$1\"]"; }
 if command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then

@@ -28,7 +28,7 @@ func TestTemporalTLS(t *testing.T) {
 	}
 }
 
-// TestTemporalClientCertificate (GHSA-vrc3): a frontend that requires mutual TLS gets the
+// TestTemporalClientCertificate: a frontend that requires mutual TLS gets the
 // configured client certificate; an unreadable one is a startup error, never plaintext.
 func TestTemporalClientCertificate(t *testing.T) {
 	f := tlstest.Issue(t)

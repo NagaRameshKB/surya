@@ -7,7 +7,7 @@ import (
 )
 
 // BackendGrant lets one tenant's environments use a platform secret backend: by environment
-// name, or "*" for every environment of that tenant (GHSA-f9vc).
+// name, or "*" for every environment of that tenant.
 type BackendGrant struct {
 	Tenant       string   `json:"tenant"`
 	Environments []string `json:"environments"`

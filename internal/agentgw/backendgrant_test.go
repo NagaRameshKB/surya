@@ -26,7 +26,7 @@ func principal(tenant, env string) context.Context {
 	})
 }
 
-// TestSecretBackendNeverCrossesTenants (GHSA-f9vc): a tenant that points its environment at
+// TestSecretBackendNeverCrossesTenants: a tenant that points its environment at
 // a backend the platform granted to another tenant gets no lease from it.
 func TestSecretBackendNeverCrossesTenants(t *testing.T) {
 	db := testpg.New(t)

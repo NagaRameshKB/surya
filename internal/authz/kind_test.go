@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestEnvKindComesFromStoredState (GHSA-wg54): a token that claims "dev" for an environment
+// TestEnvKindComesFromStoredState: a token that claims "dev" for an environment
 // stored as prod is refused, and a resource's kind is always the stored one, so prod rules
 // (MFA, promotion-only deploys, non-prod principals kept off prod) cannot be skipped by
 // passing the token's own kind through.

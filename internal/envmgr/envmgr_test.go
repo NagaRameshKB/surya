@@ -197,7 +197,7 @@ func TestAllowsIsPathBounded(t *testing.T) {
 	}
 }
 
-// TestApplyRefusesUngrantedSecretBackend (GHSA-f9vc): an environment cannot be pointed at a
+// TestApplyRefusesUngrantedSecretBackend: an environment cannot be pointed at a
 // secret backend the platform has not granted to its tenant, and nothing is written or audited.
 func TestApplyRefusesUngrantedSecretBackend(t *testing.T) {
 	m, db, tid, envs := setup(t)
