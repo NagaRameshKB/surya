@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1794" width="1800" height="1794" role="img" aria-labelledby="t d">
+<title id="t">SURYA request flow: an agent makes an irreversible MCP call</title>
+<desc id="d">Sequence of one destructive MCP tool call through SURYA: registry and policy checks, a durable pause for human approval of the exact arguments, audit before action, a short-lived credential, the upstream call, and the quarantined reading of the result.</desc>
+<defs>
+  <radialGradient id="glowA" cx="100%" cy="0%" r="70%"><stop offset="0" stop-color="#FF8C1E" stop-opacity=".16"/><stop offset="1" stop-color="#FF8C1E" stop-opacity="0"/></radialGradient>
+  <radialGradient id="glowB" cx="0%" cy="100%" r="60%"><stop offset="0" stop-color="#FF5A28" stop-opacity=".08"/><stop offset="1" stop-color="#FF5A28" stop-opacity="0"/></radialGradient>
+  <radialGradient id="core" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFF3C4"/><stop offset=".45" stop-color="#FFC23D"/><stop offset="1" stop-color="#FF6A1A"/></radialGradient>
+  <linearGradient id="hl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFD87A"/><stop offset=".45" stop-color="#FFB020"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient>
+  <symbol id="sun" viewBox="0 0 48 48"><g stroke="#FFB020" stroke-width="3" stroke-linecap="round"><line x1="24" y1="3" x2="24" y2="9"/><line x1="24" y1="39" x2="24" y2="45"/><line x1="3" y1="24" x2="9" y2="24"/><line x1="39" y1="24" x2="45" y2="24"/><line x1="9.2" y1="9.2" x2="13.4" y2="13.4"/><line x1="34.6" y1="34.6" x2="38.8" y2="38.8"/><line x1="9.2" y1="38.8" x2="13.4" y2="34.6"/><line x1="34.6" y1="13.4" x2="38.8" y2="9.2"/></g><circle cx="24" cy="24" r="9" fill="url(#core)"/></symbol>
+<marker id="mFF8A3D" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#FF8A3D"/></marker>
+<marker id="mFFB020" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#FFB020"/></marker>
+<marker id="mFFD87A" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#FFD87A"/></marker>
+<marker id="m8FB3FF" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8FB3FF"/></marker>
+</defs>
+<rect width="1800" height="1794" fill="#0A0D14"/>
+<rect width="1800" height="1794" fill="url(#glowA)"/>
+<rect width="1800" height="1794" fill="url(#glowB)"/>
+<use href="#sun" x="60" y="38" width="34" height="34"/>
+<text x="106" y="64" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="800" font-size="24" letter-spacing="7" fill="#FFB020">SURYA</text>
+<text x="250" y="63" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="600" font-size="17" letter-spacing="2.5" fill="#6E7891">REQUEST FLOW</text>
+<text x="60" y="128" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="800" font-size="46" letter-spacing="-1" fill="#F6F1E7">One irreversible tool call, <tspan fill="url(#hl)">step by step</tspan></text>
+<text x="60" y="166" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#A9B1C0">An agent run wants to call crm/delete_customer, a tool the signed registry marks destructive. This is the path in the code.</text>
+<rect x="198.0" y="196" width="244.0" height="84" rx="14" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".65" stroke-width="1.5"/>
+<rect x="198.0" y="196" width="244.0" height="5" rx="2" fill="#FF8A3D"/>
+<text x="320.0" y="228" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#F6F1E7">Agent run</text>
+<text x="320.0" y="249" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF8A3D">orchestrator.AgentRun</text>
+<text x="320.0" y="267" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#6E7891">Temporal workflow</text>
+<rect x="458.0" y="196" width="244.0" height="84" rx="14" fill="#141A27" stroke="#FFB020" stroke-opacity=".65" stroke-width="1.5"/>
+<rect x="458.0" y="196" width="244.0" height="5" rx="2" fill="#FFB020"/>
+<text x="580.0" y="228" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#F6F1E7">MCP gateway</text>
+<text x="580.0" y="249" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FFB020">mcpgw</text>
+<text x="580.0" y="267" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#6E7891">POST /mcp/{server}</text>
+<rect x="718.0" y="196" width="244.0" height="84" rx="14" fill="#141A27" stroke="#FFD87A" stroke-opacity=".65" stroke-width="1.5"/>
+<rect x="718.0" y="196" width="244.0" height="5" rx="2" fill="#FFD87A"/>
+<text x="840.0" y="228" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#F6F1E7">Checks</text>
+<text x="840.0" y="249" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FFD87A">registry · killswitch</text>
+<text x="840.0" y="267" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#6E7891">governor · authz (OPA)</text>
+<rect x="978.0" y="196" width="244.0" height="84" rx="14" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".65" stroke-width="1.5"/>
+<rect x="978.0" y="196" width="244.0" height="5" rx="2" fill="#FF8A3D"/>
+<text x="1100.0" y="228" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#F6F1E7">Human approval</text>
+<text x="1100.0" y="249" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF8A3D">orchestrator/hitl</text>
+<text x="1100.0" y="267" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#6E7891">Approval inbox + reviewer</text>
+<rect x="1238.0" y="196" width="244.0" height="84" rx="14" fill="#141A27" stroke="#3DD6A0" stroke-opacity=".65" stroke-width="1.5"/>
+<rect x="1238.0" y="196" width="244.0" height="5" rx="2" fill="#3DD6A0"/>
+<text x="1360.0" y="228" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#F6F1E7">Audit and secrets</text>
+<text x="1360.0" y="249" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#3DD6A0">audit · secrets</text>
+<text x="1360.0" y="267" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#6E7891">hash chain · leases</text>
+<rect x="1498.0" y="196" width="244.0" height="84" rx="14" fill="#141A27" stroke="#8FB3FF" stroke-opacity=".65" stroke-width="1.5"/>
+<rect x="1498.0" y="196" width="244.0" height="5" rx="2" fill="#8FB3FF"/>
+<text x="1620.0" y="228" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700" fill="#F6F1E7">MCP tool server</text>
+<text x="1620.0" y="249" text-anchor="middle" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#8FB3FF">crm (your system)</text>
+<text x="1620.0" y="267" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#6E7891">upstream</text>
+<rect x="50" y="304" width="1700" height="338" rx="14" fill="#FFD87A" fill-opacity=".035" stroke="#FFD87A" stroke-opacity=".22"/>
+<text x="66" y="478.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#FFD87A" letter-spacing="1.6">CHECK</text>
+<rect x="50" y="642" width="1700" height="370" rx="14" fill="#FF8A3D" fill-opacity=".035" stroke="#FF8A3D" stroke-opacity=".22"/>
+<text x="66" y="823.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#FF8A3D" letter-spacing="1.6">PAUSE FOR A</text>
+<text x="66" y="841.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#FF8A3D" letter-spacing="1.6">HUMAN</text>
+<rect x="50" y="1012" width="1700" height="396" rx="14" fill="#FFB020" fill-opacity=".035" stroke="#FFB020" stroke-opacity=".22"/>
+<text x="66" y="1215.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#FFB020" letter-spacing="1.6">ACT</text>
+<rect x="50" y="1408" width="1700" height="176" rx="14" fill="#3DD6A0" fill-opacity=".035" stroke="#3DD6A0" stroke-opacity=".22"/>
+<text x="66" y="1501.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#3DD6A0" letter-spacing="1.6">READ SAFELY</text>
+<line x1="320.0" y1="282" x2="320.0" y2="1592" stroke="#FF8A3D" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="3 6"/>
+<line x1="580.0" y1="282" x2="580.0" y2="1592" stroke="#FFB020" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="3 6"/>
+<line x1="840.0" y1="282" x2="840.0" y2="1592" stroke="#FFD87A" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="3 6"/>
+<line x1="1100.0" y1="282" x2="1100.0" y2="1592" stroke="#FF8A3D" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="3 6"/>
+<line x1="1360.0" y1="282" x2="1360.0" y2="1592" stroke="#3DD6A0" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="3 6"/>
+<line x1="1620.0" y1="282" x2="1620.0" y2="1592" stroke="#8FB3FF" stroke-opacity=".35" stroke-width="1.5" stroke-dasharray="3 6"/>
+<rect x="202.0" y="312" width="236.0" height="90" rx="10" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".6" stroke-width="1.3"/>
+<text x="228.0" y="334.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">Plan made with the signed</text>
+<text x="228.0" y="352.768" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">prompt. Sentinel scores the</text>
+<text x="228.0" y="371.536" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">whole run so far: under 0.5,</text>
+<text x="228.0" y="390.304" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">carry on.</text>
+<circle cx="202.0" cy="357.0" r="13" fill="#FF8A3D"/>
+<text x="202.0" y="362.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">1</text>
+<path d="M326.0,468 L572.0,468" fill="none" stroke="#FF8A3D" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mFF8A3D)"/>
+<text x="450.0" y="430" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">tools/call crm/delete_customer {id: 4711}, on</text>
+<text x="450.0" y="448" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">behalf of the person who started the run</text>
+<circle cx="336.0" cy="468" r="12" fill="#FF8A3D"/>
+<text x="336.0" y="473.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">2</text>
+<path d="M586.0,558 L832.0,558" fill="none" stroke="#FFB020" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<text x="710.0" y="502" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">Risk from the signed manifest: destructive, needs</text>
+<text x="710.0" y="520" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">approval. Args checked against the signed schema,</text>
+<text x="710.0" y="538" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">then hashed (SHA-256).</text>
+<circle cx="596.0" cy="558" r="12" fill="#FFB020"/>
+<text x="596.0" y="563.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">3</text>
+<path d="M834.0,630 L588.0,630" fill="none" stroke="#FFD87A" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#mFFD87A)"/>
+<text x="710.0" y="592" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#A9B1C0">Kill switch: not halted · Governor: no loop or flood ·</text>
+<text x="710.0" y="610" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#A9B1C0">OPA: this role may write in this environment</text>
+<circle cx="824.0" cy="630" r="12" fill="#FFD87A"/>
+<text x="824.0" y="635.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">4</text>
+<path d="M586.0,684 L1092.0,684" fill="none" stroke="#FFB020" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<text x="840.0" y="664" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">No approval yet: open one for this tool, args hash, requester and run</text>
+<circle cx="596.0" cy="684" r="12" fill="#FFB020"/>
+<text x="596.0" y="689.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">5</text>
+<path d="M574.0,756 L328.0,756" fill="none" stroke="#FFB020" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#mFFB020)"/>
+<text x="450.0" y="718" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#A9B1C0">"Approval required" + approval id. Nothing has</text>
+<text x="450.0" y="736" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#A9B1C0">touched the CRM.</text>
+<circle cx="564.0" cy="756" r="12" fill="#FFB020"/>
+<text x="564.0" y="761.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">6</text>
+<rect x="202.0" y="776" width="236.0" height="72" rx="10" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".6" stroke-width="1.3"/>
+<text x="228.0" y="798.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">The run pauses durably: no</text>
+<text x="228.0" y="816.768" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">worker held, survives restarts,</text>
+<text x="228.0" y="835.536" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">times out if nobody answers.</text>
+<circle cx="202.0" cy="812.0" r="13" fill="#FF8A3D"/>
+<text x="202.0" y="817.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">7</text>
+<rect x="982.0" y="862" width="236.0" height="90" rx="10" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".6" stroke-width="1.3"/>
+<text x="1008.0" y="884.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">A reviewer sees the exact</text>
+<text x="1008.0" y="902.768" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">arguments. Nobody approves</text>
+<text x="1008.0" y="921.536" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">their own request; prod needs</text>
+<text x="1008.0" y="940.304" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">MFA.</text>
+<circle cx="982.0" cy="907.0" r="13" fill="#FF8A3D"/>
+<text x="982.0" y="912.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">8</text>
+<path d="M1094.0,1000 L328.0,1000" fill="none" stroke="#FF8A3D" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#mFF8A3D)"/>
+<text x="710.0" y="980" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#A9B1C0">Approved: signal the run</text>
+<circle cx="1084.0" cy="1000" r="12" fill="#FF8A3D"/>
+<text x="1084.0" y="1005.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">9</text>
+<path d="M326.0,1054 L572.0,1054" fill="none" stroke="#FF8A3D" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mFF8A3D)"/>
+<text x="450.0" y="1034" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">Same call again, now carrying the approval id</text>
+<circle cx="336.0" cy="1054" r="12" fill="#FF8A3D"/>
+<text x="336.0" y="1059.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">10</text>
+<path d="M586.0,1126 L1092.0,1126" fill="none" stroke="#FFB020" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<text x="840.0" y="1088" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">Consume: approved, same tool, same args hash, same requester, not</text>
+<text x="840.0" y="1106" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">expired. Single use, audited.</text>
+<circle cx="596.0" cy="1126" r="12" fill="#FFB020"/>
+<text x="596.0" y="1131.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">11</text>
+<path d="M586.0,1180 L1352.0,1180" fill="none" stroke="#FFB020" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<text x="970.0" y="1160" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">Append tool.call to the hash chain. If the append fails, stop: no record, no action.</text>
+<circle cx="596.0" cy="1180" r="12" fill="#FFB020"/>
+<text x="596.0" y="1185.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">12</text>
+<path d="M586.0,1234 L1352.0,1234" fill="none" stroke="#FFB020" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<text x="970.0" y="1214" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">Lease a credential for 60 s, scoped to this run, tool and server</text>
+<circle cx="596.0" cy="1234" r="12" fill="#FFB020"/>
+<text x="596.0" y="1239.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">13</text>
+<path d="M586.0,1288 L1612.0,1288" fill="none" stroke="#FFB020" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<text x="1100.0" y="1268" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">Forward over TLS 1.3 + ML-KEM, bound to the run: a halt cuts the call off mid-flight</text>
+<circle cx="596.0" cy="1288" r="12" fill="#FFB020"/>
+<text x="596.0" y="1293.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">14</text>
+<path d="M1614.0,1342 L588.0,1342" fill="none" stroke="#8FB3FF" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#m8FB3FF)"/>
+<text x="1100.0" y="1322" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#A9B1C0">Result</text>
+<circle cx="1604.0" cy="1342" r="12" fill="#8FB3FF"/>
+<text x="1604.0" y="1347.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">15</text>
+<path d="M586.0,1396 L1352.0,1396" fill="none" stroke="#FFB020" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<text x="970.0" y="1376" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#F6F1E7">Revoke the lease · append tool.result with the result's SHA-256</text>
+<circle cx="596.0" cy="1396" r="12" fill="#FFB020"/>
+<text x="596.0" y="1401.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">16</text>
+<path d="M574.0,1468 L328.0,1468" fill="none" stroke="#FFB020" stroke-width="2.2" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#mFFB020)"/>
+<text x="450.0" y="1430" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#A9B1C0">Result, labelled trust = tool_output (data, never</text>
+<text x="450.0" y="1448" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="500" fill="#A9B1C0">instructions)</text>
+<circle cx="564.0" cy="1468" r="12" fill="#FFB020"/>
+<text x="564.0" y="1473.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">17</text>
+<rect x="202.0" y="1488" width="236.0" height="90" rx="10" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".6" stroke-width="1.3"/>
+<text x="228.0" y="1510.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">Sentinel scores again. The</text>
+<text x="228.0" y="1528.768" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">quarantine reader turns the</text>
+<text x="228.0" y="1547.536" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">output into small JSON facts;</text>
+<text x="228.0" y="1566.304" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.6" font-weight="400" fill="#F6F1E7">only those reach the drafter.</text>
+<circle cx="202.0" cy="1533.0" r="13" fill="#FF8A3D"/>
+<text x="202.0" y="1538.5" text-anchor="middle" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="800" fill="#1A0E00">18</text>
+<rect x="50.0" y="1612" width="554.6666666666666" height="112.5" rx="14" fill="#FF5A3C" fill-opacity=".07" stroke="#FF5A3C" stroke-opacity=".5"/>
+<text x="70.0" y="1640" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#FF5A3C" letter-spacing="2">KILL SWITCH, AT ANY STEP</text>
+<text x="70.0" y="1664.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.2" font-weight="500" fill="#F6F1E7">A run halt reaches every gateway in under 100 ms. The upstream call is</text>
+<text x="70.0" y="1683.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.2" font-weight="500" fill="#F6F1E7">cancelled, the lease revoked, the workflow cancelled and any sandbox pods</text>
+<text x="70.0" y="1703.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.2" font-weight="500" fill="#F6F1E7">deleted.</text>
+<rect x="622.6666666666666" y="1612" width="554.6666666666666" height="112.5" rx="14" fill="#FFD87A" fill-opacity=".07" stroke="#FFD87A" stroke-opacity=".5"/>
+<text x="642.6666666666666" y="1640" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#FFD87A" letter-spacing="2">FAILS CLOSED</text>
+<text x="642.6666666666666" y="1664.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.2" font-weight="500" fill="#F6F1E7">Registry, policy, approval store, audit or credential broker unavailable: the</text>
+<text x="642.6666666666666" y="1683.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.2" font-weight="500" fill="#F6F1E7">call is refused. Change one byte of the arguments and the approval no longer</text>
+<text x="642.6666666666666" y="1703.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.2" font-weight="500" fill="#F6F1E7">matches.</text>
+<rect x="1195.3333333333333" y="1612" width="554.6666666666666" height="112.5" rx="14" fill="#3DD6A0" fill-opacity=".07" stroke="#3DD6A0" stroke-opacity=".5"/>
+<text x="1215.3333333333333" y="1640" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#3DD6A0" letter-spacing="2">WHAT THE AGENT NEVER GETS</text>
+<text x="1215.3333333333333" y="1664.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.2" font-weight="500" fill="#F6F1E7">A standing credential, raw tool output in its instructions, or a way to approve</text>
+<text x="1215.3333333333333" y="1683.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.2" font-weight="500" fill="#F6F1E7">its own action. The tool's own description cannot lower its risk.</text>
+<text x="60" y="1766" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#6E7891">github.com/NagaRameshKB/surya · internal/mcpgw/call.go · internal/orchestrator/workflow.go</text>
+<text x="1740" y="1766" text-anchor="end" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#6E7891">Drawn from the code on main, December 2026</text>
+</svg>

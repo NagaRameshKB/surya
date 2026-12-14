@@ -1,0 +1,301 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1430" width="1800" height="1430" role="img" aria-labelledby="t d">
+<title id="t">SURYA components</title>
+<desc id="d">The three SURYA binaries (surya-gw, surya-agentgw, surya CLI), the internal Go packages inside each, the shared libraries, and the external systems they use.</desc>
+<defs>
+  <radialGradient id="glowA" cx="100%" cy="0%" r="70%"><stop offset="0" stop-color="#FF8C1E" stop-opacity=".16"/><stop offset="1" stop-color="#FF8C1E" stop-opacity="0"/></radialGradient>
+  <radialGradient id="glowB" cx="0%" cy="100%" r="60%"><stop offset="0" stop-color="#FF5A28" stop-opacity=".08"/><stop offset="1" stop-color="#FF5A28" stop-opacity="0"/></radialGradient>
+  <radialGradient id="core" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#FFF3C4"/><stop offset=".45" stop-color="#FFC23D"/><stop offset="1" stop-color="#FF6A1A"/></radialGradient>
+  <linearGradient id="hl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFD87A"/><stop offset=".45" stop-color="#FFB020"/><stop offset="1" stop-color="#FF7A1A"/></linearGradient>
+  <symbol id="sun" viewBox="0 0 48 48"><g stroke="#FFB020" stroke-width="3" stroke-linecap="round"><line x1="24" y1="3" x2="24" y2="9"/><line x1="24" y1="39" x2="24" y2="45"/><line x1="3" y1="24" x2="9" y2="24"/><line x1="39" y1="24" x2="45" y2="24"/><line x1="9.2" y1="9.2" x2="13.4" y2="13.4"/><line x1="34.6" y1="34.6" x2="38.8" y2="38.8"/><line x1="9.2" y1="38.8" x2="13.4" y2="34.6"/><line x1="34.6" y1="13.4" x2="38.8" y2="9.2"/></g><circle cx="24" cy="24" r="9" fill="url(#core)"/></symbol>
+<marker id="mFFB020" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#FFB020"/></marker>
+<marker id="mFF8A3D" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#FF8A3D"/></marker>
+<marker id="mFFD87A" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#FFD87A"/></marker>
+<marker id="m8FB3FF" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8FB3FF"/></marker>
+</defs>
+<rect width="1800" height="1430" fill="#0A0D14"/>
+<rect width="1800" height="1430" fill="url(#glowA)"/>
+<rect width="1800" height="1430" fill="url(#glowB)"/>
+<use href="#sun" x="60" y="38" width="34" height="34"/>
+<text x="106" y="64" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="800" font-size="24" letter-spacing="7" fill="#FFB020">SURYA</text>
+<text x="250" y="63" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="600" font-size="17" letter-spacing="2.5" fill="#6E7891">COMPONENTS</text>
+<text x="60" y="128" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-weight="800" font-size="46" letter-spacing="-1" fill="#F6F1E7">What runs, and <tspan fill="url(#hl)">how it fits together</tspan></text>
+<text x="60" y="166" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" fill="#A9B1C0">Three Go binaries built from the internal/ packages. Every arrow is a call path in the code on main.</text>
+<rect x="330" y="200" width="1120" height="196" rx="20" fill="#0E1320" stroke="#FFB020" stroke-opacity=".7" stroke-width="2"/>
+<rect x="330" y="200" width="1120" height="46" rx="20" fill="#FFB020" fill-opacity=".10"/>
+<rect x="330" y="226" width="1120" height="20" fill="#0E1320"/>
+<text x="352" y="231" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="21" font-weight="800" fill="#FFB020">surya-gw</text>
+<text x="468.953216" y="230" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="14" font-weight="500" fill="#6E7891">cmd/surya-gw</text>
+<text x="1428" y="230" text-anchor="end" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="500" fill="#A9B1C0">LLM gateway · POST /v1/chat/completions (OpenAI-compatible)</text>
+<rect x="352.0" y="262" width="138.28571428571428" height="116" rx="10" fill="#141A27" stroke="#FFB020" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="364.0" y="283" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FFB020">llmgw/httpapi</text>
+<text x="364.0" y="302.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">OpenAI-style</text>
+<text x="364.0" y="318.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">request; OIDC</text>
+<text x="364.0" y="335.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">token checked by</text>
+<text x="364.0" y="351.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">authn</text>
+<path d="M492.2857142857143,320 L506.2857142857143,320" fill="none" stroke="#FFB020" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<rect x="508.2857142857143" y="262" width="138.28571428571428" height="116" rx="10" fill="#141A27" stroke="#FFB020" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="520.2857142857142" y="283" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FFB020">authz</text>
+<text x="520.2857142857142" y="299" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FFB020">killswitch</text>
+<text x="520.2857142857142" y="318.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">Allowed in this</text>
+<text x="520.2857142857142" y="334.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">env? Halted? Bind</text>
+<text x="520.2857142857142" y="351.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">the call to its run</text>
+<path d="M648.5714285714286,320 L662.5714285714286,320" fill="none" stroke="#FFB020" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<rect x="664.5714285714286" y="262" width="138.28571428571428" height="116" rx="10" fill="#141A27" stroke="#FFB020" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="676.5714285714286" y="283" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FFB020">registry/prompts</text>
+<text x="676.5714285714286" y="302.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">Signed system</text>
+<text x="676.5714285714286" y="318.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">prompt; any</text>
+<text x="676.5714285714286" y="335.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">mismatch aborts</text>
+<path d="M804.8571428571429,320 L818.8571428571429,320" fill="none" stroke="#FFB020" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<rect x="820.8571428571429" y="262" width="138.28571428571428" height="116" rx="10" fill="#141A27" stroke="#FFB020" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="832.8571428571429" y="283" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FFB020">llmgw/cache</text>
+<text x="832.8571428571429" y="302.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">Exact, then</text>
+<text x="832.8571428571429" y="318.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">semantic</text>
+<text x="832.8571428571429" y="335.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">(pgvector), per</text>
+<text x="832.8571428571429" y="351.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">partition key</text>
+<path d="M961.1428571428571,320 L975.1428571428571,320" fill="none" stroke="#FFB020" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<rect x="977.1428571428571" y="262" width="138.28571428571428" height="116" rx="10" fill="#141A27" stroke="#FFB020" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="989.1428571428571" y="283" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FFB020">governor</text>
+<text x="989.1428571428571" y="299" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FFB020">budget · router</text>
+<text x="989.1428571428571" y="318.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">Admit, reserve</text>
+<text x="989.1428571428571" y="334.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">spend, pick a</text>
+<text x="989.1428571428571" y="351.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">model</text>
+<path d="M1117.4285714285713,320 L1131.4285714285713,320" fill="none" stroke="#FFB020" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<rect x="1133.4285714285713" y="262" width="138.28571428571428" height="116" rx="10" fill="#141A27" stroke="#FFB020" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="1145.4285714285713" y="283" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FFB020">audit</text>
+<text x="1145.4285714285713" y="302.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">Append llm.invoke</text>
+<text x="1145.4285714285713" y="318.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">to the hash chain</text>
+<text x="1145.4285714285713" y="335.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">first</text>
+<path d="M1273.7142857142856,320 L1287.7142857142856,320" fill="none" stroke="#FFB020" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFB020)"/>
+<rect x="1289.7142857142858" y="262" width="138.28571428571428" height="116" rx="10" fill="#141A27" stroke="#FFB020" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="1301.7142857142858" y="283" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FFB020">llmgw failover</text>
+<text x="1301.7142857142858" y="302.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">Circuit breakers;</text>
+<text x="1301.7142857142858" y="318.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">fail over before the</text>
+<text x="1301.7142857142858" y="335.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">first token</text>
+<rect x="330" y="422" width="1120" height="640" rx="20" fill="#0E1320" stroke="#FF8A3D" stroke-opacity=".7" stroke-width="2"/>
+<rect x="330" y="422" width="1120" height="46" rx="20" fill="#FF8A3D" fill-opacity=".10"/>
+<rect x="330" y="448" width="1120" height="20" fill="#0E1320"/>
+<text x="352" y="453" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="21" font-weight="800" fill="#FF8A3D">surya-agentgw</text>
+<text x="528.39296" y="452" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="14" font-weight="500" fill="#6E7891">cmd/surya-agentgw</text>
+<text x="1428" y="452" text-anchor="end" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="500" fill="#A9B1C0">MCP · A2A · approvals · kill switch · releases · console · Temporal worker</text>
+<text x="352" y="498" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="800" fill="#FF8A3D" letter-spacing="1.8">HTTP ROUTES → PACKAGE</text>
+<rect x="352" y="512" width="330" height="70" rx="10" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".45" stroke-width="1.2"/>
+<text x="364" y="532" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#F6F1E7">POST /mcp/{server}</text>
+<text x="364" y="551" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF8A3D">mcpgw</text>
+<text x="364" y="570" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">MCP 2026-07-28 tool calls, fully governed</text>
+<rect x="352" y="590" width="330" height="70" rx="10" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".45" stroke-width="1.2"/>
+<text x="364" y="610" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#F6F1E7">POST /message:send · /tasks/*</text>
+<text x="364" y="629" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF8A3D">a2agw</text>
+<text x="364" y="648" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">A2A v1.0; signed agent card; starts an AgentRun</text>
+<rect x="352" y="668" width="330" height="70" rx="10" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".45" stroke-width="1.2"/>
+<text x="364" y="688" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#F6F1E7">/v1/approvals/*</text>
+<text x="364" y="707" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF8A3D">orchestrator/hitl</text>
+<text x="364" y="726" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">Approval inbox; a decision signals the run</text>
+<rect x="352" y="746" width="330" height="70" rx="10" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".45" stroke-width="1.2"/>
+<text x="364" y="766" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#F6F1E7">/v1/halts/*</text>
+<text x="364" y="785" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF8A3D">killswitch</text>
+<text x="364" y="804" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">Halt a run or all; two-person lift</text>
+<rect x="352" y="824" width="330" height="70" rx="10" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".45" stroke-width="1.2"/>
+<text x="364" y="844" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#F6F1E7">/v1/environments/*</text>
+<text x="364" y="863" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF8A3D">envmgr</text>
+<text x="364" y="882" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">Org-defined environments and profiles</text>
+<rect x="352" y="902" width="330" height="70" rx="10" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".45" stroke-width="1.2"/>
+<text x="364" y="922" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#F6F1E7">/v1/github/* · /v1/releases/*</text>
+<text x="364" y="941" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF8A3D">release · release/eval</text>
+<text x="364" y="960" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">Signed bundles, eval gate, promotion</text>
+<rect x="352" y="980" width="330" height="70" rx="10" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".45" stroke-width="1.2"/>
+<text x="364" y="1000" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#F6F1E7">GET /console/ (+ live SSE)</text>
+<text x="364" y="1019" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF8A3D">console · web/dist</text>
+<text x="364" y="1038" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">Read-only views, RLS + OPA on every query</text>
+<text x="712" y="498" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="800" fill="#FF8A3D" letter-spacing="1.8">TEMPORAL WORKER (when temporal is configured)</text>
+<rect x="712" y="512" width="400" height="530" rx="14" fill="#FF8A3D" fill-opacity=".04" stroke="#FF8A3D" stroke-opacity=".4" stroke-dasharray="5 5"/>
+<text x="728" y="538" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#F6F1E7">orchestrator.AgentRun</text>
+<text x="728" y="558" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#6E7891">durable workflow, one per run</text>
+<rect x="728" y="574" width="368" height="67.0" rx="9" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".5"/>
+<text x="742" y="594" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#FF8A3D">Plan</text>
+<text x="742" y="612.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">model plans with the verified prompt; plan checked</text>
+<text x="742" y="628.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">against allowed tools</text>
+<rect x="728" y="649.0" width="368" height="67.0" rx="9" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".5"/>
+<text x="742" y="669.0" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#FF8A3D">Guard</text>
+<text x="742" y="687.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">sentinel + sentinel/baseline score the whole flow; ≥0.5</text>
+<text x="742" y="703.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">forces approval, ≥0.8 quarantines</text>
+<rect x="728" y="724.0" width="368" height="50.5" rx="9" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".5"/>
+<text x="742" y="744.0" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#FF8A3D">CallTool</text>
+<text x="742" y="762.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">mcpgw.LocalClient: the same gateway path, in process</text>
+<rect x="728" y="782.5" width="368" height="67.0" rx="9" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".5"/>
+<text x="742" y="802.5" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#FF8A3D">Quarantine</text>
+<text x="742" y="820.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">orchestrator/quarantine: tool-less model, bounded JSON</text>
+<text x="742" y="837.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">facts</text>
+<rect x="728" y="857.5" width="368" height="50.5" rx="9" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".5"/>
+<text x="742" y="877.5" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#FF8A3D">Draft → Questions → Answer → Revise</text>
+<text x="742" y="895.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">chain-of-verification before the answer</text>
+<rect x="728" y="920.0" width="368" height="58" rx="9" fill="#141A27" stroke="#FFB020" stroke-opacity=".55"/>
+<text x="742" y="940.0" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#FFB020">embedded llmgw</text>
+<text x="742" y="960.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">every model call takes the surya-gw pipeline above</text>
+<rect x="728" y="988.0" width="368" height="58" rx="9" fill="#141A27" stroke="#FF8A3D" stroke-opacity=".5"/>
+<text x="742" y="1008.0" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#FF8A3D">release/eval.EvalRun</text>
+<text x="742" y="1028.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">dry runs + red-team corpus gate a promotion</text>
+<text x="1142" y="498" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="800" fill="#FF8A3D" letter-spacing="1.8">BACKGROUND</text>
+<rect x="1142" y="512" width="286" height="83.5" rx="10" fill="#141A27" stroke="#FF5A3C" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="1154" y="533" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF5A3C">killswitch.Controller</text>
+<text x="1154" y="552.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">Signs halts (Ed25519, or hybrid with</text>
+<text x="1154" y="568.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">ML-DSA-65) into NATS KV; signed</text>
+<text x="1154" y="585.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">heartbeat every 200 ms</text>
+<rect x="1142" y="603.5" width="286" height="67.0" rx="10" fill="#141A27" stroke="#FF5A3C" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="1154" y="624.5" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF5A3C">killswitch.Enforcer</text>
+<text x="1154" y="643.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">On a halt: cancel the Temporal run, revoke</text>
+<text x="1154" y="660.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">its leases, delete its sandbox pods</text>
+<rect x="1142" y="678.5" width="286" height="67.0" rx="10" fill="#141A27" stroke="#FF5A3C" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="1154" y="699.5" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF5A3C">governor.Bus</text>
+<text x="1154" y="718.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">Shared telemetry windows; a suspension</text>
+<text x="1154" y="735.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">becomes a run halt</text>
+<rect x="1142" y="753.5" width="286" height="67.0" rx="10" fill="#141A27" stroke="#FF5A3C" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="1154" y="774.5" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#FF5A3C">sandbox reaper</text>
+<text x="1154" y="793.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">Deletes gVisor/Kata pods past their</text>
+<text x="1154" y="810.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">deadline</text>
+<rect x="1142" y="828.5" width="286" height="67.0" rx="10" fill="#141A27" stroke="#3DD6A0" stroke-opacity=".55" stroke-width="1.3"/>
+<text x="1154" y="849.5" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="600" fill="#3DD6A0">telemetry</text>
+<text x="1154" y="868.5" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">Decision traces, PII redacted, OTLP</text>
+<text x="1154" y="885.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.8" font-weight="400" fill="#A9B1C0">GenAI export</text>
+<path d="M728,744.0 L704,744.0 L704,564 L686,564" fill="none" stroke="#FF8A3D" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFF8A3D)"/>
+<path d="M684,625 L695,625 L695,534 L722,534" fill="none" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFD87A)"/>
+<path d="M684,703 L687,703 L687,550 L722,550" fill="none" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#mFFD87A)"/>
+<rect x="330" y="1088" width="1120" height="150" rx="20" fill="#3DD6A0" fill-opacity=".04" stroke="#3DD6A0" stroke-opacity=".5" stroke-width="1.6"/>
+<text x="352" y="1118" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="800" fill="#3DD6A0" letter-spacing="1.8">SHARED LIBRARIES · linked into every binary</text>
+<rect x="352.0" y="1132" width="258.5" height="42" rx="9" fill="#141A27" stroke="#3DD6A0" stroke-opacity=".45"/>
+<text x="364.0" y="1150" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#3DD6A0">tenancy</text>
+<text x="364.0" y="1166" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.3" font-weight="400" fill="#A9B1C0">request context; RLS scope via WithTx</text>
+<rect x="624.5" y="1132" width="258.5" height="42" rx="9" fill="#141A27" stroke="#3DD6A0" stroke-opacity=".45"/>
+<text x="636.5" y="1150" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#3DD6A0">authn</text>
+<text x="636.5" y="1166" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.3" font-weight="400" fill="#A9B1C0">OIDC, RFC 9207, allowed algorithms</text>
+<rect x="897.0" y="1132" width="258.5" height="42" rx="9" fill="#141A27" stroke="#3DD6A0" stroke-opacity=".45"/>
+<text x="909.0" y="1150" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#3DD6A0">authz</text>
+<text x="909.0" y="1166" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.3" font-weight="400" fill="#A9B1C0">OPA with embedded Rego, env profiles</text>
+<rect x="1169.5" y="1132" width="258.5" height="42" rx="9" fill="#141A27" stroke="#3DD6A0" stroke-opacity=".45"/>
+<text x="1181.5" y="1150" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#3DD6A0">audit</text>
+<text x="1181.5" y="1166" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.3" font-weight="400" fill="#A9B1C0">SHA-256 hash-chained ledger</text>
+<rect x="352.0" y="1182" width="258.5" height="42" rx="9" fill="#141A27" stroke="#3DD6A0" stroke-opacity=".45"/>
+<text x="364.0" y="1200" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#3DD6A0">secrets</text>
+<text x="364.0" y="1216" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.3" font-weight="400" fill="#A9B1C0">60–300 s leases, token exchange</text>
+<rect x="624.5" y="1182" width="258.5" height="42" rx="9" fill="#141A27" stroke="#3DD6A0" stroke-opacity=".45"/>
+<text x="636.5" y="1200" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#3DD6A0">registry/*</text>
+<text x="636.5" y="1216" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.3" font-weight="400" fill="#A9B1C0">signed tools and prompts; signing</text>
+<rect x="897.0" y="1182" width="258.5" height="42" rx="9" fill="#141A27" stroke="#3DD6A0" stroke-opacity=".45"/>
+<text x="909.0" y="1200" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#3DD6A0">killswitch/plane</text>
+<text x="909.0" y="1216" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.3" font-weight="400" fill="#A9B1C0">halt Switch + governor Bus</text>
+<rect x="1169.5" y="1182" width="258.5" height="42" rx="9" fill="#141A27" stroke="#3DD6A0" stroke-opacity=".45"/>
+<text x="1181.5" y="1200" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12.5" font-weight="700" fill="#3DD6A0">tlspolicy · httpx</text>
+<text x="1181.5" y="1216" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.3" font-weight="400" fill="#A9B1C0">TLS 1.3 + ML-KEM; hardened HTTP</text>
+<rect x="330" y="1264" width="1120" height="96" rx="20" fill="#0E1320" stroke="#FFD87A" stroke-opacity=".7" stroke-width="2"/>
+<rect x="330" y="1264" width="1120" height="46" rx="20" fill="#FFD87A" fill-opacity=".10"/>
+<rect x="330" y="1290" width="1120" height="20" fill="#0E1320"/>
+<text x="352" y="1295" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="21" font-weight="800" fill="#FFD87A">surya</text>
+<text x="427.439744" y="1294" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="14" font-weight="500" fill="#6E7891">cmd/surya</text>
+<text x="1428" y="1294" text-anchor="end" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="500" fill="#A9B1C0">operator CLI (admin DSN, never the app role)</text>
+<rect x="352" y="1318" width="98" height="28" rx="14.0" fill="#FFD87A" fill-opacity="0.12" stroke="#FFD87A" stroke-opacity=".55"/>
+<text x="365" y="1336.86" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#FFD87A">db migrate</text>
+<rect x="461.7255" y="1318" width="137" height="28" rx="14.0" fill="#FFD87A" fill-opacity="0.12" stroke="#FFD87A" stroke-opacity=".55"/>
+<text x="474.7255" y="1336.86" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#FFD87A">db create-tenant</text>
+<rect x="610.655" y="1318" width="121" height="28" rx="14.0" fill="#FFD87A" fill-opacity="0.12" stroke="#FFD87A" stroke-opacity=".55"/>
+<text x="623.655" y="1336.86" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#FFD87A">keys generate</text>
+<rect x="743.5465" y="1318" width="88" height="28" rx="14.0" fill="#FFD87A" fill-opacity="0.12" stroke="#FFD87A" stroke-opacity=".55"/>
+<text x="756.5465" y="1336.86" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#FFD87A">tls check</text>
+<rect x="843.1740000000001" y="1318" width="124" height="28" rx="14.0" fill="#FFD87A" fill-opacity="0.12" stroke="#FFD87A" stroke-opacity=".55"/>
+<text x="856.1740000000001" y="1336.86" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700" fill="#FFD87A">release bundle</text>
+<text x="50" y="220" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="800" fill="#6E7891" letter-spacing="2.5">CALLERS</text>
+<rect x="50" y="240" width="240" height="93.23199999999999" rx="12" fill="#141A27" stroke="#FFD87A" stroke-opacity=".55" stroke-width="1.4"/>
+<rect x="50" y="252" width="4" height="69.23199999999999" rx="2" fill="#FFD87A"/>
+<text x="70" y="272" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#F6F1E7">Agent apps and SDKs</text>
+<text x="70" y="296.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.2" font-weight="400" fill="#A9B1C0">OpenAI-compatible model calls</text>
+<text x="70" y="314.216" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.2" font-weight="400" fill="#A9B1C0">and MCP tool calls</text>
+<path d="M292,281.616 L308,281.616 L308,320 L324,320" fill="none" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFD87A)"/>
+<path d="M292,291.616 L316,291.616 L316,547 L346,547" fill="none" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFD87A)"/>
+<rect x="50" y="582" width="240" height="113.23199999999999" rx="12" fill="#141A27" stroke="#FFD87A" stroke-opacity=".55" stroke-width="1.4"/>
+<rect x="50" y="594" width="4" height="89.23199999999999" rx="2" fill="#FFD87A"/>
+<text x="70" y="614" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#F6F1E7">Run requesters and peer</text>
+<text x="70" y="634.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#F6F1E7">agents</text>
+<text x="70" y="658.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.2" font-weight="400" fill="#A9B1C0">A2A: start a run, read or cancel</text>
+<text x="70" y="676.216" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.2" font-weight="400" fill="#A9B1C0">your task</text>
+<path d="M292,638.616 L308,638.616 L308,625 L346,625" fill="none" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFD87A)"/>
+<rect x="50" y="711.232" width="240" height="93.23199999999999" rx="12" fill="#141A27" stroke="#FFD87A" stroke-opacity=".55" stroke-width="1.4"/>
+<rect x="50" y="723.232" width="4" height="69.23199999999999" rx="2" fill="#FFD87A"/>
+<text x="70" y="743.232" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#F6F1E7">Operators and reviewers</text>
+<text x="70" y="767.232" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.2" font-weight="400" fill="#A9B1C0">Browser: console, approvals,</text>
+<text x="70" y="785.448" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.2" font-weight="400" fill="#A9B1C0">halts</text>
+<path d="M292,747.848 L308,747.848 L308,703 L346,703" fill="none" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFD87A)"/>
+<path d="M292,757.848 L316,757.848 L316,781 L346,781" fill="none" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFD87A)"/>
+<path d="M292,767.848 L324,767.848 L324,1015 L346,1015" fill="none" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFD87A)"/>
+<rect x="50" y="894" width="240" height="93.23199999999999" rx="12" fill="#141A27" stroke="#FFD87A" stroke-opacity=".55" stroke-width="1.4"/>
+<rect x="50" y="906" width="4" height="69.23199999999999" rx="2" fill="#FFD87A"/>
+<text x="70" y="926" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#F6F1E7">GitHub</text>
+<text x="70" y="950.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.2" font-weight="400" fill="#A9B1C0">HMAC webhooks; Actions OIDC</text>
+<text x="70" y="968.216" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.2" font-weight="400" fill="#A9B1C0">uploads</text>
+<path d="M292,940.616 L308,940.616 L308,937 L346,937" fill="none" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFD87A)"/>
+<rect x="50" y="1270" width="240" height="93.23199999999999" rx="12" fill="#141A27" stroke="#FFD87A" stroke-opacity=".55" stroke-width="1.4"/>
+<rect x="50" y="1282" width="4" height="69.23199999999999" rx="2" fill="#FFD87A"/>
+<text x="70" y="1302" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#F6F1E7">Platform admin</text>
+<text x="70" y="1326.0" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.2" font-weight="400" fill="#A9B1C0">Migrations, tenants, keys, TLS</text>
+<text x="70" y="1344.216" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.2" font-weight="400" fill="#A9B1C0">proof</text>
+<path d="M292,1316.616 L308,1316.616 L308,1312 L324,1312" fill="none" stroke="#FFD87A" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#mFFD87A)"/>
+<text x="1490" y="220" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="800" fill="#6E7891" letter-spacing="2.5">EXTERNAL SYSTEMS</text>
+<rect x="1490" y="256" width="260" height="154" rx="12" fill="#141A27" stroke="#8FB3FF" stroke-opacity=".5" stroke-width="1.3"/>
+<rect x="1490" y="266" width="4" height="134" rx="2" fill="#8FB3FF"/>
+<text x="1506" y="278" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#F6F1E7">PostgreSQL 18</text>
+<text x="1506" y="296" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#8FB3FF">← gw · agentgw · cli</text>
+<text x="1506" y="316" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">Row-level security on every tenant</text>
+<text x="1506" y="332" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">table: audit_records, hitl_approvals,</text>
+<text x="1506" y="348" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">secret_leases, tool and prompt</text>
+<text x="1506" y="364" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">registries, agent_runs, trace_events,</text>
+<text x="1506" y="380" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">llm_cache (pgvector),</text>
+<text x="1506" y="396" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">agent_baselines…</text>
+<rect x="1490" y="422" width="260" height="106" rx="12" fill="#141A27" stroke="#8FB3FF" stroke-opacity=".5" stroke-width="1.3"/>
+<rect x="1490" y="432" width="4" height="86" rx="2" fill="#8FB3FF"/>
+<text x="1506" y="444" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#F6F1E7">NATS JetStream</text>
+<text x="1506" y="462" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#8FB3FF">← gw · agentgw</text>
+<text x="1506" y="482" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">KV surya_halt_runs, _global, _lifts;</text>
+<text x="1506" y="498" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">surya.halt.heartbeat;</text>
+<text x="1506" y="514" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">surya.telemetry.&lt;tenant&gt;.&lt;env&gt;</text>
+<rect x="1490" y="540" width="260" height="90" rx="12" fill="#141A27" stroke="#8FB3FF" stroke-opacity=".5" stroke-width="1.3"/>
+<rect x="1490" y="550" width="4" height="70" rx="2" fill="#8FB3FF"/>
+<text x="1506" y="562" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#F6F1E7">Temporal</text>
+<text x="1506" y="580" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#8FB3FF">← agentgw</text>
+<text x="1506" y="600" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">Task queue for AgentRun and</text>
+<text x="1506" y="616" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">EvalRun; signals carry approvals</text>
+<rect x="1490" y="642" width="260" height="90" rx="12" fill="#141A27" stroke="#8FB3FF" stroke-opacity=".5" stroke-width="1.3"/>
+<rect x="1490" y="652" width="4" height="70" rx="2" fill="#8FB3FF"/>
+<text x="1506" y="664" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#F6F1E7">OIDC identity provider</text>
+<text x="1506" y="682" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#8FB3FF">← gw · agentgw</text>
+<text x="1506" y="702" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">Discovery and JWKS; PKCE login for</text>
+<text x="1506" y="718" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">the console</text>
+<rect x="1490" y="744" width="260" height="90" rx="12" fill="#141A27" stroke="#FFB020" stroke-opacity=".5" stroke-width="1.3"/>
+<rect x="1490" y="754" width="4" height="70" rx="2" fill="#FFB020"/>
+<text x="1506" y="766" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#F6F1E7">Model servers</text>
+<text x="1506" y="784" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#FFB020">← gw · agentgw worker</text>
+<text x="1506" y="804" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">vLLM, Ollama, llama.cpp, LM Studio,</text>
+<text x="1506" y="820" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">OpenAI-compatible, Anthropic</text>
+<rect x="1490" y="846" width="260" height="106" rx="12" fill="#141A27" stroke="#FFB020" stroke-opacity=".5" stroke-width="1.3"/>
+<rect x="1490" y="856" width="4" height="86" rx="2" fill="#FFB020"/>
+<text x="1506" y="868" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#F6F1E7">MCP tool servers · peer agents</text>
+<text x="1506" y="886" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#FFB020">← agentgw</text>
+<text x="1506" y="906" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">Upstream tools/call with a leased</text>
+<text x="1506" y="922" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">bearer; outbound A2A via token</text>
+<text x="1506" y="938" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">exchange</text>
+<rect x="1490" y="964" width="260" height="90" rx="12" fill="#141A27" stroke="#FFB020" stroke-opacity=".5" stroke-width="1.3"/>
+<rect x="1490" y="974" width="4" height="70" rx="2" fill="#FFB020"/>
+<text x="1506" y="986" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#F6F1E7">Kubernetes API</text>
+<text x="1506" y="1004" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#FFB020">← agentgw (optional)</text>
+<text x="1506" y="1024" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">Delete sandbox pods and network</text>
+<text x="1506" y="1040" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">policies</text>
+<rect x="1490" y="1066" width="260" height="74" rx="12" fill="#141A27" stroke="#3DD6A0" stroke-opacity=".5" stroke-width="1.3"/>
+<rect x="1490" y="1076" width="4" height="54" rx="2" fill="#3DD6A0"/>
+<text x="1506" y="1088" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#F6F1E7">OTLP collector</text>
+<text x="1506" y="1106" text-anchor="start" font-family="'JetBrains Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#3DD6A0">← agentgw (optional)</text>
+<text x="1506" y="1126" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.6" font-weight="400" fill="#A9B1C0">OpenTelemetry GenAI spans</text>
+<path d="M1450,320 L1470,320" fill="none" stroke="#8FB3FF" stroke-width="2" stroke-linejoin="round"/>
+<path d="M1450,742.0 L1470,742.0" fill="none" stroke="#8FB3FF" stroke-width="2" stroke-linejoin="round"/>
+<path d="M1450,1312 L1470,1312" fill="none" stroke="#8FB3FF" stroke-width="2" stroke-linejoin="round"/>
+<path d="M1470,280 L1470,1312" fill="none" stroke="#8FB3FF" stroke-width="2" stroke-linejoin="round"/>
+<path d="M1470,280 L1484,280" fill="none" stroke="#8FB3FF" stroke-width="2" stroke-linejoin="round" marker-end="url(#m8FB3FF)"/>
+<text x="1490" y="242" text-anchor="start" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#8FB3FF">every link: TLS 1.3 + hybrid ML-KEM</text>
+<text x="60" y="1402" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#6E7891">github.com/NagaRameshKB/surya · Apache-2.0</text>
+<text x="1740" y="1402" text-anchor="end" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" fill="#6E7891">Drawn from the code on main, December 2026</text>
+</svg>
