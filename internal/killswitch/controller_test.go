@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
@@ -51,6 +52,7 @@ type rig struct {
 	sw   *Switch
 	au   *fakeAudit
 	keys signing.Keyring
+	srv  *server.Server
 }
 
 func newRig(t *testing.T, bootstrap bool) *rig {
@@ -79,7 +81,7 @@ func newRig(t *testing.T, bootstrap bool) *rig {
 		t.Fatal(err)
 	}
 	t.Cleanup(sw.Close)
-	return &rig{nc: nc, ctl: ctl, sw: sw, au: au, keys: keys}
+	return &rig{nc: nc, ctl: ctl, sw: sw, au: au, keys: keys, srv: srv}
 }
 
 func waitFor(t *testing.T, what string, d time.Duration, ok func() bool) {

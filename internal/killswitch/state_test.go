@@ -78,7 +78,7 @@ func live(t *testing.T) (*State, signer, *clock) {
 	if err := st.Check(""); !errors.Is(err, ErrNotConfirmed) {
 		t.Fatalf("without a RESUMED value: %v", err)
 	}
-	st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 1, BootstrapIssue)), false)
+	st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 1, BootstrapIssue)), 0, false)
 	if err := st.Check(""); err != nil {
 		t.Fatalf("bootstrapped state halted: %v", err)
 	}
@@ -134,29 +134,33 @@ func TestRunHaltCancelsOnlyThatRun(t *testing.T) {
 func TestGlobalFailClosed(t *testing.T) {
 	cases := map[string]func(*testing.T, *State, signer){
 		"halt": func(t *testing.T, st *State, sg signer) {
-			st.ApplyGlobal(sg.value(t, SignKind, global(suryav1.HaltAction_HALT_ACTION_HALT, 2, "op")), false)
+			st.ApplyGlobal(sg.value(t, SignKind, global(suryav1.HaltAction_HALT_ACTION_HALT, 2, "op")), 0, false)
 		},
-		"deleted": func(_ *testing.T, st *State, _ signer) { st.ApplyGlobal(nil, true) },
-		"garbage": func(_ *testing.T, st *State, _ signer) { st.ApplyGlobal([]byte{1, 2, 3}, false) },
+		"deleted": func(_ *testing.T, st *State, _ signer) { st.ApplyGlobal(nil, 0, true) },
+		"garbage": func(_ *testing.T, st *State, _ signer) { st.ApplyGlobal([]byte{1, 2, 3}, 0, false) },
 		"one confirmer": func(t *testing.T, st *State, sg signer) {
-			st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 2, "op", "a", "a")), false)
+			st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 2, "op", "a", "a")), 0, false)
 		},
 		"late bootstrap": func(t *testing.T, st *State, sg signer) {
-			st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 2, BootstrapIssue)), false)
+			st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 2, BootstrapIssue)), 0, false)
 		},
 		"run scope": func(t *testing.T, st *State, sg signer) {
-			st.ApplyGlobal(sg.value(t, SignKind, &suryav1.HaltPayload{Scope: suryav1.HaltScope_HALT_SCOPE_RUN, Action: resumed, Seq: 2, ConfirmedBy: []string{"a", "b"}}), false)
+			st.ApplyGlobal(sg.value(t, SignKind, &suryav1.HaltPayload{Scope: suryav1.HaltScope_HALT_SCOPE_RUN, Action: resumed, Seq: 2, ConfirmedBy: []string{"a", "b"}}), 0, false)
 		},
 		"forged key": func(t *testing.T, st *State, _ signer) {
 			_, other := testnats.Key(t)
-			st.ApplyGlobal(signer{"halt-1", other}.value(t, SignKind, global(resumed, 9, "x", "a", "b")), false)
+			st.ApplyGlobal(signer{"halt-1", other}.value(t, SignKind, global(resumed, 9, "x", "a", "b")), 0, false)
 		},
 		"wrong kind": func(t *testing.T, st *State, sg signer) {
-			st.ApplyGlobal(sg.value(t, SignKindBeat, global(resumed, 9, "x", "a", "b")), false)
+			st.ApplyGlobal(sg.value(t, SignKindBeat, global(resumed, 9, "x", "a", "b")), 0, false)
 		},
 		"replay": func(t *testing.T, st *State, sg signer) {
-			st.ApplyGlobal(sg.value(t, SignKind, global(suryav1.HaltAction_HALT_ACTION_HALT, 5, "op")), false)
-			st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 4, "op", "a", "b")), false)
+			st.ApplyGlobal(sg.value(t, SignKind, global(suryav1.HaltAction_HALT_ACTION_HALT, 5, "op")), 0, false)
+			st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 4, "op", "a", "b")), 0, false)
+		},
+		"replay at a later revision": func(t *testing.T, st *State, sg signer) {
+			// a fresh process: the old dual-confirmed value is the first one it sees
+			st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 4, "op", "a", "b")), 9, false)
 		},
 		"watch lost": func(_ *testing.T, st *State, _ signer) { st.SetWatching(false) },
 	}
@@ -178,15 +182,15 @@ func TestGlobalFailClosed(t *testing.T) {
 
 func TestDualConfirmedResumeLifts(t *testing.T) {
 	st, sg, _ := live(t)
-	st.ApplyGlobal(sg.value(t, SignKind, global(suryav1.HaltAction_HALT_ACTION_HALT, 2, "op")), false)
+	st.ApplyGlobal(sg.value(t, SignKind, global(suryav1.HaltAction_HALT_ACTION_HALT, 2, "op")), 0, false)
 	if err := st.Check(""); !errors.Is(err, ErrGlobalHalt) {
 		t.Fatalf("halt: %v", err)
 	}
-	st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 3, "b", "a", "b")), false)
+	st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 3, "b", "a", "b")), 0, false)
 	if err := st.Check(""); err != nil {
 		t.Fatalf("dual-confirmed resume: %v", err)
 	}
-	st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 3, "b", "a", "b")), false) // redelivery
+	st.ApplyGlobal(sg.value(t, SignKind, global(resumed, 3, "b", "a", "b")), 0, false) // redelivery
 	if err := st.Check(""); err != nil {
 		t.Fatalf("redelivered current value: %v", err)
 	}
