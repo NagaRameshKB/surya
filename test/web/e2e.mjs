@@ -56,7 +56,9 @@ try {
   await page.getByRole("link", { name: "Approvals" }).click();
   await page.getByTestId("diff").waitFor();
   const diff = await page.getByTestId("diff").innerText();
-  expect(diff.includes("checkout") && !diff.includes("oncall@example.com"), "redacted proposed change");
+  // A reviewer sees exactly what they approve, the values PII redaction would hide included.
+  expect(diff.includes("checkout") && diff.includes("oncall@example.com"), "exact proposed change for the reviewer");
+  expect((await page.getByTestId("args-redacted").count()) === 0, "reviewer shown a redacted preview");
   expect(diff.includes("<img src=x") && (await page.evaluate(() => window.__xss)) === undefined, "argument markup inert");
   await page.getByLabel("Decision reason").fill("change ticket 42");
   await shot("approval-inbox");

@@ -82,18 +82,21 @@ func (ApprovalStatus) EnumDescriptor() ([]byte, []int) {
 
 // Approval is a request to run one write/destructive/HITL tool call with exact arguments.
 type Approval struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // UUID
-	Tool            string                 `protobuf:"bytes,2,opt,name=tool,proto3" json:"tool,omitempty"`
-	Server          string                 `protobuf:"bytes,3,opt,name=server,proto3" json:"server,omitempty"`
-	ArgsSha256      string                 `protobuf:"bytes,4,opt,name=args_sha256,json=argsSha256,proto3" json:"args_sha256,omitempty"`    // binds the decision to the arguments
-	RequestedBy     string                 `protobuf:"bytes,5,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"` // audit actor of the requester
-	Status          ApprovalStatus         `protobuf:"varint,6,opt,name=status,proto3,enum=surya.v1.ApprovalStatus" json:"status,omitempty"`
-	DecidedBy       string                 `protobuf:"bytes,7,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
-	DecidedAcr      string                 `protobuf:"bytes,8,opt,name=decided_acr,json=decidedAcr,proto3" json:"decided_acr,omitempty"`
-	Reason          string                 `protobuf:"bytes,9,opt,name=reason,proto3" json:"reason,omitempty"`
-	RunId           string                 `protobuf:"bytes,10,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`                                 // agent run waiting on the decision (M6)
-	ArgsPreviewJson string                 `protobuf:"bytes,11,opt,name=args_preview_json,json=argsPreviewJson,proto3" json:"args_preview_json,omitempty"` // redacted arguments for the reviewer; display only (M6)
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // UUID
+	Tool        string                 `protobuf:"bytes,2,opt,name=tool,proto3" json:"tool,omitempty"`
+	Server      string                 `protobuf:"bytes,3,opt,name=server,proto3" json:"server,omitempty"`
+	ArgsSha256  string                 `protobuf:"bytes,4,opt,name=args_sha256,json=argsSha256,proto3" json:"args_sha256,omitempty"`    // binds the decision to the arguments
+	RequestedBy string                 `protobuf:"bytes,5,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"` // audit actor of the requester
+	Status      ApprovalStatus         `protobuf:"varint,6,opt,name=status,proto3,enum=surya.v1.ApprovalStatus" json:"status,omitempty"`
+	DecidedBy   string                 `protobuf:"bytes,7,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	DecidedAcr  string                 `protobuf:"bytes,8,opt,name=decided_acr,json=decidedAcr,proto3" json:"decided_acr,omitempty"`
+	Reason      string                 `protobuf:"bytes,9,opt,name=reason,proto3" json:"reason,omitempty"`
+	RunId       string                 `protobuf:"bytes,10,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"` // agent run waiting on the decision (M6)
+	// Arguments for display only (M6): exact for a principal allowed hitl.decide in the
+	// environment, a redacted preview for anyone else (args_redacted). The digest binds.
+	ArgsPreviewJson string `protobuf:"bytes,11,opt,name=args_preview_json,json=argsPreviewJson,proto3" json:"args_preview_json,omitempty"`
+	ArgsRedacted    bool   `protobuf:"varint,12,opt,name=args_redacted,json=argsRedacted,proto3" json:"args_redacted,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -205,6 +208,13 @@ func (x *Approval) GetArgsPreviewJson() string {
 	return ""
 }
 
+func (x *Approval) GetArgsRedacted() bool {
+	if x != nil {
+		return x.ArgsRedacted
+	}
+	return false
+}
+
 // ApprovalDecision is what a reviewer submits.
 type ApprovalDecision struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -270,7 +280,7 @@ var File_surya_v1_hitl_proto protoreflect.FileDescriptor
 
 const file_surya_v1_hitl_proto_rawDesc = "" +
 	"\n" +
-	"\x13surya/v1/hitl.proto\x12\bsurya.v1\"\xd7\x02\n" +
+	"\x13surya/v1/hitl.proto\x12\bsurya.v1\"\xfc\x02\n" +
 	"\bApproval\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04tool\x18\x02 \x01(\tR\x04tool\x12\x16\n" +
@@ -286,7 +296,8 @@ const file_surya_v1_hitl_proto_rawDesc = "" +
 	"\x06reason\x18\t \x01(\tR\x06reason\x12\x15\n" +
 	"\x06run_id\x18\n" +
 	" \x01(\tR\x05runId\x12*\n" +
-	"\x11args_preview_json\x18\v \x01(\tR\x0fargsPreviewJson\"e\n" +
+	"\x11args_preview_json\x18\v \x01(\tR\x0fargsPreviewJson\x12#\n" +
+	"\rargs_redacted\x18\f \x01(\bR\fargsRedacted\"e\n" +
 	"\x10ApprovalDecision\x12\x1f\n" +
 	"\vapproval_id\x18\x01 \x01(\tR\n" +
 	"approvalId\x12\x18\n" +

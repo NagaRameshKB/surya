@@ -3,6 +3,7 @@ package mcpgw_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/mcpgw"
@@ -113,5 +114,19 @@ func TestLocalClient(t *testing.T) {
 	}
 	if _, err := c.CallTool(agent, "demo-ops", "nope", []byte(`{}`), nil); !errors.Is(err, mcpgw.ErrDenied) {
 		t.Fatalf("unknown: %v", err)
+	}
+}
+
+// A gated call whose arguments are too large to show a reviewer is refused, not paused with
+// a partial view (HITL preview advisory).
+func TestOversizedGatedCallIsRefused(t *testing.T) {
+	f := newFx(t)
+	op := f.ctx("dev", "alice", "pwd", "operator")
+	o := f.send(op, "demo-ops", "tools/call", "restart_service", args(strings.Repeat("a", 9000)), nil)
+	if o.code() != -32602 || f.up.calls != 0 {
+		t.Fatalf("oversized gated call: %+v calls=%d", o.Error, f.up.calls)
+	}
+	if l, err := f.appr.Pending(op); err != nil || len(l) != 0 {
+		t.Fatalf("approval opened: %v %v", l, err)
 	}
 }
