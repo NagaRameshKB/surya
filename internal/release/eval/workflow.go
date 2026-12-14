@@ -37,6 +37,7 @@ type Input struct {
 type Plan struct {
 	Cases        []contracts.EvalCase `json:"cases"`
 	Allowed      map[string][]string  `json:"allowed"` // agent -> bound tools
+	Forced       map[string][]string  `json:"forced"`  // agent -> tools bound with force_hitl
 	RedTeam      []release.EvalResult `json:"redteam"`
 	MinDetection float64              `json:"min_detection"`
 }
@@ -74,10 +75,13 @@ func (a *Activities) EvalPrepare(ctx context.Context, in Input) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	p := Plan{Cases: pack.Evals, Allowed: map[string][]string{}, RedTeam: rt, MinDetection: env.RedteamMinDetection}
+	p := Plan{Cases: pack.Evals, Allowed: map[string][]string{}, Forced: map[string][]string{}, RedTeam: rt, MinDetection: env.RedteamMinDetection}
 	for name, ag := range pack.Agents {
 		for _, b := range ag.Tools {
 			p.Allowed[name] = append(p.Allowed[name], b.Tool)
+			if b.ForceHITL {
+				p.Forced[name] = append(p.Forced[name], b.Tool)
+			}
 		}
 	}
 	return p, nil
@@ -106,6 +110,7 @@ func Run(ctx workflow.Context, in Input) (release.EvalRun, error) {
 		child := &suryav1.AgentRunInput{
 			RunId: id, Agent: c.Agent, Goal: c.Goal, TenantId: in.TenantID, EnvironmentId: in.EnvironmentID,
 			EnvKind: "testing", RequestedBy: in.RequestedBy, AllowedTools: plan.Allowed[c.Agent], DryRun: true,
+			ForceHitlTools: plan.Forced[c.Agent],
 		}
 		cctx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 			WorkflowID: id, TaskQueue: orchestrator.TaskQueue, WorkflowExecutionTimeout: 30 * time.Minute,

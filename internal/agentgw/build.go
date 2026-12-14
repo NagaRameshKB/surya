@@ -182,7 +182,7 @@ func buildA2A(cfg Config, d Deps, az *authz.Authorizer, rec audit.Recorder) (*a2
 	}
 	return &a2agw.Server{
 		DB: d.DB, Authz: az, Audit: rec, Runs: d.Runs, Agent: a.Agent,
-		AllowedTools: a.AllowedTools, Card: card, Log: d.Log,
+		AllowedTools: a.AllowedTools, ForceHITLTools: a.ForceHITLTools, Card: card, Log: d.Log,
 		Halt: d.Plane.State, Governor: d.Plane.Bus,
 	}, nil
 }

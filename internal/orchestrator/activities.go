@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -101,7 +102,7 @@ func (a *Activities) CallTool(ctx context.Context, in CallInput) (ToolOutcome, e
 	if in.ApprovalID != "" {
 		meta["dev.surya/approvalId"] = in.ApprovalID
 	}
-	if in.Scope.ForceHITL {
+	if in.Scope.ForceHITL || slices.Contains(in.Scope.ForceHITLTools, in.Step.Tool) {
 		meta["dev.surya/forceHitl"] = "true"
 	}
 	if len(in.Scope.Chain) > 0 {

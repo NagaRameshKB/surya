@@ -75,6 +75,8 @@ release:
 a2a:
   agent: triage
   allowed_tools: [demo-ops/read_metrics, demo-ops/restart_service]
+  # Bindings with force_hitl in the pack: every call to them waits for a human.
+  force_hitl_tools: [demo-ops/restart_service]
   card_kid: "surya:card:2026-12"
   card_key_env: SURYA_A2A_CARD_KEY
   card:

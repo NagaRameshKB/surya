@@ -59,6 +59,10 @@ func TestParse(t *testing.T) {
 		"http token endpoint": strings.Replace(string(example(t)), "token_endpoint: https://", "token_endpoint: http://", 1),
 		"unknown pq tls mode": strings.Replace(string(example(t)), "post_quantum_tls: preferred", "post_quantum_tls: classical", 1),
 		"hmac jwt algorithm":  strings.Replace(string(example(t)), "algorithms: [RS256,", "algorithms: [HS256,", 1),
+		"force_hitl unbound":  strings.Replace(string(example(t)), "force_hitl_tools: [demo-ops/restart_service]", "force_hitl_tools: [demo-ops/drop_table]", 1),
+	}
+	if len(c.A2A.ForceHITLTools) != 1 || c.A2A.ForceHITLTools[0] != "demo-ops/restart_service" {
+		t.Fatalf("a2a force_hitl_tools: %v", c.A2A.ForceHITLTools)
 	}
 	hybrid, err := signing.GenerateKey(signing.HybridMLDSA65)
 	if err != nil {

@@ -65,9 +65,12 @@ type Scope struct {
 	External      bool   `json:"external"`
 	// M4: the verified prompt pinned at plan time, the sentinel's flag and the delegation
 	// chain that led to this run (outermost first).
-	PromptSHA string   `json:"prompt_sha256,omitempty"`
-	ForceHITL bool     `json:"force_hitl,omitempty"`
-	Chain     []string `json:"chain,omitempty"`
+	PromptSHA string `json:"prompt_sha256,omitempty"`
+	ForceHITL bool   `json:"force_hitl,omitempty"`
+	// ForceHITLTools are the agent's bindings with force_hitl (pack contract): each call to
+	// one of them carries the force flag, so mcpgw gates it whatever the registry says.
+	ForceHITLTools []string `json:"force_hitl_tools,omitempty"`
+	Chain          []string `json:"chain,omitempty"`
 	// DryRun marks an evaluation run (M5): its flow never teaches the behaviour baseline.
 	DryRun bool `json:"dry_run,omitempty"`
 }
