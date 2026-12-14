@@ -170,7 +170,11 @@ func TestBuild(t *testing.T) {
 	if _, err := Build(ctx, c, Deps{DB: db.App, Authn: pass, Getenv: os.Getenv}); err == nil {
 		t.Fatal("missing plane accepted")
 	}
-	c.A2A, c.Release, c.ToolKeys = nil, nil, map[string]string{"k": base64.StdEncoding.EncodeToString(make([]byte, 32))}
+	c.ToolKeys = map[string]string{"k": base64.StdEncoding.EncodeToString(make([]byte, 32))} // the placeholder
+	if _, err := Build(ctx, c, d); err == nil {
+		t.Fatal("small-order placeholder tool key accepted")
+	}
+	c.A2A, c.Release, c.ToolKeys = nil, nil, map[string]string{"k": base64.StdEncoding.EncodeToString(relPub)}
 	if _, err := Build(ctx, c, Deps{DB: db.App, Authn: pass, Getenv: d.Getenv, Plane: rig.Plane}); err != nil {
 		t.Fatal(err)
 	}

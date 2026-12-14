@@ -24,7 +24,9 @@
 | `SURYA_HALT_SEED` | halt-signing seed (`surya keys generate`, hybrid post-quantum by default) | see [key-rotation.md](key-rotation.md#halt-key) |
 
 Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under the id named by
-`signing_key_id`, and the release public key in `tool_keys`.
+`signing_key_id`, and the release public key in `tool_keys`. Do the same for every
+`public_keys` entry in `gateway.yaml`. The shipped files carry the all-zero placeholder, which
+the gateways refuse to load: it is a small-order point, against which forged signatures verify.
 
 ## Single node (compose)
 

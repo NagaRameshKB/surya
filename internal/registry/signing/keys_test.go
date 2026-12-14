@@ -3,6 +3,7 @@ package signing
 import (
 	"bytes"
 	"crypto/ed25519"
+	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"strings"
@@ -158,5 +159,43 @@ func TestSignatureLengthIsExact(t *testing.T) {
 		if kr.Verify("hy", "bundle", []byte("d"), short) == nil {
 			t.Errorf("%d-byte signature accepted by a hybrid key", len(short))
 		}
+	}
+}
+
+// Small-order points and non-canonical encodings are refused for Ed25519 and for the
+// Ed25519 half of a hybrid key: against them forgeries verify (placeholder keys advisory).
+func TestWeakEd25519KeysAreRefused(t *testing.T) {
+	hybrid, err := GenerateKey(HybridMLDSA65)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hraw, _ := base64.StdEncoding.DecodeString(strings.TrimPrefix(hybrid.Public().String(), string(HybridMLDSA65)+":"))
+	for _, y := range smallOrderY {
+		for _, sign := range []byte{0, 0x80} {
+			k := bytes.Clone(y)
+			k[31] |= sign
+			if _, err := ParsePublicKey(base64.StdEncoding.EncodeToString(k)); !errors.Is(err, errWeakKey) {
+				t.Errorf("small-order %x accepted: %v", k, err)
+			}
+			h := append(bytes.Clone(k), hraw[32:]...)
+			if _, err := ParsePublicKey(string(HybridMLDSA65) + ":" + base64.StdEncoding.EncodeToString(h)); !errors.Is(err, errWeakKey) {
+				t.Errorf("hybrid with small-order %x accepted: %v", k, err)
+			}
+		}
+	}
+	// y = p and y = p+1 are non-canonical encodings of small-order points; y = 2^255-1 too.
+	for _, low := range []byte{0xed, 0xee, 0xff} {
+		k := bytes.Repeat([]byte{0xff}, 32)
+		k[0], k[31] = low, 0x7f
+		if _, err := ParsePublicKey(base64.StdEncoding.EncodeToString(k)); !errors.Is(err, errWeakKey) {
+			t.Errorf("non-canonical %x accepted: %v", k, err)
+		}
+	}
+	pub, _, _ := ed25519.GenerateKey(rand.Reader)
+	if _, err := ParsePublicKey(base64.StdEncoding.EncodeToString(pub)); err != nil {
+		t.Fatalf("real key refused: %v", err)
+	}
+	if _, err := ParsePublicKey(hybrid.Public().String()); err != nil {
+		t.Fatalf("real hybrid key refused: %v", err)
 	}
 }

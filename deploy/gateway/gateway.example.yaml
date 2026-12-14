@@ -82,6 +82,8 @@ models:
 # Kill switch and supervisory governor (M4). The gateway refuses every call until it reaches
 # NATS and sees a signed RESUMED state plus controller heartbeats (fail closed).
 nats: {url: "tls://nats.surya.svc:4222", creds_file: /etc/surya/nats/gateway.creds}
+# Placeholder keys below are refused at startup (the all-zero key is a small-order point):
+# replace each with your public key from `surya keys generate`.
 killswitch:
   public_keys:
     "halt:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="

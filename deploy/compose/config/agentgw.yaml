@@ -11,6 +11,8 @@ oidc:
   issuer: https://idp.example.internal/realms/surya
   audience: surya-agentgw
 database_dsn_env: SURYA_DB_DSN
+# Placeholder keys below are refused at startup (the all-zero key is a small-order point):
+# replace each with your public key from `surya keys generate`.
 tool_keys:
   "release:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 mcp_servers:
@@ -22,6 +24,8 @@ nats:
   # Client certificate from ./pki: NATS maps it to this service's permissions (nats.conf).
   cert_file: /etc/surya/pki/client/tls.crt
   key_file: /etc/surya/pki/client/tls.key
+# Placeholder keys below are refused at startup (the all-zero key is a small-order point):
+# replace each with your public key from `surya keys generate`.
 killswitch:
   public_keys:
     "halt:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="

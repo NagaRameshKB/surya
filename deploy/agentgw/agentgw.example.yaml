@@ -13,6 +13,8 @@ oidc:
   algorithms: [RS256, ES256, EdDSA]   # asymmetric only; HS* and none are never accepted
 database_dsn_env: SURYA_DB_DSN
 # Trusted tool-manifest publishers (key id -> base64 Ed25519 public key).
+# Placeholder keys below are refused at startup (the all-zero key is a small-order point):
+# replace each with your public key from `surya keys generate`.
 tool_keys:
   "release:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 mcp_servers:
@@ -37,6 +39,8 @@ console: {client_id: surya-console, max_streams_per_user: 4}
 # Kill switch controller and supervisory governor (M4). This process holds the halt-signing
 # key (seed in SURYA_HALT_KEY); data-plane processes only hold the public keys.
 nats: {url: "tls://nats.surya.svc:4222", creds_file: /etc/surya/nats/agentgw.creds}
+# Placeholder keys below are refused at startup (the all-zero key is a small-order point):
+# replace each with your public key from `surya keys generate`.
 killswitch:
   public_keys:
     "halt:2026-12": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="

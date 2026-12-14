@@ -20,6 +20,7 @@ import (
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/a2agw"
 	"github.com/NagaRameshKB/surya/internal/audit"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 )
 
@@ -100,7 +101,7 @@ func (d *Delegator) verifyCard(ctx context.Context, t tools.Tool) error {
 	trust := a2agw.Trust{Keys: map[string]ed25519.PublicKey{}}
 	for kid, k := range t.CardKeys {
 		pub, err := base64.StdEncoding.DecodeString(k)
-		if err == nil && len(pub) == ed25519.PublicKeySize {
+		if err == nil && signing.CheckEd25519(pub) == nil {
 			trust.Keys[kid] = pub
 		}
 	}
