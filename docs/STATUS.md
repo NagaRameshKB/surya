@@ -1,0 +1,68 @@
+# SURYA status
+
+Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
+within each section. Last updated: 2026-12-14.
+
+## In flight
+
+- **Behaviour baselines and detection metrics:**
+  - per-agent baselines and a drift score that feeds the sentinel (add-only, fails safe);
+  - baselines stored in PostgreSQL;
+  - a detection evaluation harness with a 42-scenario corpus in CI.
+
+  It is being built on its own branch, with a design doc in that PR. When it merges, move it to
+  Done and add its design doc to `docs/design/`.
+- **#24, prompt playbook** (`docs/prompts.md`): CI green, waiting to merge. The README already
+  links to it.
+
+## Next (unscheduled; each needs a design doc and approval first)
+
+- **Real-world testing:** real model providers and third-party MCP servers. Publish the results
+  in the README.
+- **Scalability gaps** (from the component review on 2026-12-13):
+  1. No HorizontalPodAutoscaler in the Helm chart (replica counts are fixed).
+  2. The console limit of 4 streams per user is counted per replica.
+  3. Early token-exchange revocation only works on the replica that issued the token.
+  4. The halt-audit retry spool is in memory; a pod restart before the database recovers loses
+     the record (the halt itself stands).
+  5. No load or soak test beyond the kill-switch benchmark.
+- **TLS gaps in Compose:** the agentgw → Temporal and Temporal → PostgreSQL links, and local
+  model servers over `http://`. Close these, then move `post_quantum_tls` to `required` for the
+  whole process.
+- **Redaction gap:** unseparated 10-digit phone numbers (`9876543210`) are not redacted; the
+  phone rule needs separators.
+- **PostgreSQL 16 → 18 `pg_upgrade` tooling:** designed in `docs/design/postgres-18-upgrade.md`.
+  Build it only when an install with PostgreSQL 16 data needs to move.
+
+## Roadmap issues (waiting on outside standards)
+
+- [#11](https://github.com/NagaRameshKB/surya/issues/11): post-quantum JWT/OIDC and A2A card
+  signatures (post-quantum JOSE standard, IdPs, Go libraries).
+- [#12](https://github.com/NagaRameshKB/surya/issues/12): post-quantum NATS NKeys and cosign.
+
+## Done
+
+| When | What | PRs |
+|---|---|---|
+| 2026-12-13 | Launch-ready README | #25 |
+| 2026-12-13 | PostgreSQL 18 by default: hybrid PQ database link required, checksums on, CI on 18, `make check-pg-pq`. PII redaction no longer mangles UUIDs (it was corrupting run ids in audit records) | #23 |
+| 2026-12-13 | PostgreSQL 16 → 18 upgrade design; pgvector 1.0 runbook | #22, #21 |
+| 2026-12-13 | Dependabot bumps: Temporal, pgvector 1.0, NATS 2.15, Ollama 0.40, playwright-core | #16–#20 |
+| 2026-12-13 | Swappable signatures + hybrid Ed25519/ML-DSA-65 (halt state, release bundles); closes #9, #10 | #15 |
+| 2026-12-13 | TLS 1.3 everywhere with hybrid ML-KEM; configurable token algorithms; closes #8 | #14 |
+| 2026-12-13 | Fast patching: daily scan, Dependabot everywhere, auto-merge, signed releases | #13 |
+| 2026-12-13 | M6: operator console, end-to-end DAST/chaos/red-team, production runbooks | #7 |
+| 2026-12-12 | M5: GitHub sync, org-defined environments, commit-SHA promotion and rollback | #6 |
+| 2026-12-12 | M4: < 100 ms kill switch, governor, full-flow sentinel | #5 |
+| 2026-12-12 | M3: MCP/A2A gateways, signed registries, HITL, orchestrator | #4 |
+| 2026-12-12 | M2: LLM gateway, partitioned encrypted cache, cost/trust router | #3 |
+| 2026-12-12 | M1: contracts, RLS database, OIDC/ABAC, dynamic secrets, hash-chained audit | #2 |
+| 2026-12-12 | M0: architecture, OSS stack, STRIDE threat model, scaffolding | #1 |
+
+## Decisions to remember
+
+- Third-party image CVEs never block CI; SURYA's own images do (2026-12-13).
+- No installs exist yet, so PostgreSQL 18 became the default directly; upgrade tooling waits
+  for a real need (2026-12-13).
+- Post-quantum login tokens wait for standards rather than using a non-standard algorithm
+  (2026-12-13).
