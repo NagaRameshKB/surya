@@ -199,3 +199,16 @@ func TestWeakEd25519KeysAreRefused(t *testing.T) {
 		t.Fatalf("real hybrid key refused: %v", err)
 	}
 }
+
+func TestCheckEd25519(t *testing.T) {
+	pub, _, _ := ed25519.GenerateKey(rand.Reader)
+	if err := CheckEd25519(pub); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckEd25519(pub[:31]); err == nil {
+		t.Fatal("short key accepted")
+	}
+	if err := CheckEd25519(make([]byte, 32)); !errors.Is(err, errWeakKey) {
+		t.Fatalf("zero key: %v", err)
+	}
+}
