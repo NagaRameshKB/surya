@@ -183,6 +183,9 @@ PATH="$PWD/.bin:$PATH" deploy/airgap/verify.sh "$b" --allow-missing --cosign-ide
 echo '{}' > "$b/SHA256SUMS.sigstore.json"
 PATH="$PWD/.bin:$PATH" deploy/airgap/verify.sh "$b" --allow-missing --cosign-identity '^https://github.com/x/' >/dev/null 2>&1 \
   && ko "forged keyless signature rejected" || ok "forged keyless signature rejected"
+out=$(PATH=/usr/bin:/bin deploy/airgap/verify.sh "$b" --allow-missing --cosign-identity '^https://github.com/x/' 2>&1)
+[[ "$out" != *"command not found"* && "$out" == *"FAIL signature"* ]] && ok "cosign off PATH: the pinned .bin/cosign checks the signature" ||
+  ko "cosign off PATH: $out"
 rm "$b/SHA256SUMS.sigstore.json"
 
 echo "== console source has no HTML sinks or persistent token storage (M6)"
