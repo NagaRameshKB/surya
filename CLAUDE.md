@@ -9,7 +9,8 @@ Full design: `docs/milestones/M<N>-design.md`. Stack + licenses: `docs/architect
 - Start: read this file and `docs/STATUS.md` (done / in flight / next). Plan before coding.
 - One task per session; read only the modules you touch (contracts, then code, then tests).
 - Deeper context on demand, never pasted here: `docs/milestones/` (M0–M6 designs + CoVe reports),
-  `docs/design/` (post-M6 decision records), `docs/runbooks/`, `docs/prompts.md` (build method).
+  `docs/design/` (post-M6 decision records), `docs/requirements/` (prioritised OSS requirements;
+  `ROADMAP.md`), `docs/runbooks/`, `docs/prompts.md` (build method).
 - End: update `docs/STATUS.md`. A mistake made twice becomes a rule in this file.
 
 ## Non-negotiables beyond the invariants below
@@ -69,7 +70,7 @@ internal/tlspolicy   post_quantum_tls: TLS 1.3 on every link, hybrid ML-KEM; pro
 deploy/github/       example keyless release workflow (Actions pinned by SHA)
 supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
 scripts/             verification scripts; tools.lock pins every tool by version + SHA-256
-docs/                architecture/, milestones/, design/ (post-M6), compliance/, runbooks/ (install, airgap, patching, …)
+docs/                architecture/, milestones/, design/ (post-M6), requirements/, compliance/, runbooks/ (install, airgap, patching, …)
 .github/workflows/   ci (verify-all), security-scan (daily), dependabot-automerge, release (signed)
 .claude/             settings.json + hooks (secrets, formatting, schemas, Stop: regression gates); skills/
 ```
