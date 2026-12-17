@@ -208,7 +208,8 @@ Dependabot sees it).
 
 ## 13. Delivery
 
-One code PR for #38, after approval and after #45's Compose TLS change merges, in this order
+One code PR for #38, after approval and after #45's Compose TLS change merges (its own PR,
+ahead of the rest of #45), in this order
 of commits: signing marking and refusal; gateway refusal, flag and visibility; group claims and
 console scopes; `surya-demo`; `surya dev init/seed/walkthrough`; Compose overlay and script;
 CI job, check-deploy tests, components and stack manifest; README quick start and a runbook
@@ -216,15 +217,15 @@ page. Plan dates: start in the week of 17 Dec, done by 9 Jan. Risk to 31 Jan: lo
 unknowns are the `.localhost` resolution and the 10-minute budget on a cold GitHub runner,
 both checked in the first days of the code PR.
 
-## 14. Choices for the reviewer
+## 14. Decisions (Ram, 2026-12-17)
 
-1. **Group-to-claim mapping only in development mode** (proposed) or as a general feature for
-   IdPs that cannot add custom claims (more useful, but a production authentication change
-   that would need its own review).
-2. **Certificates in the browser:** accept two warnings by default with optional
-   `make quickstart-trust` (proposed), or always install the name-constrained CA.
-3. **One demo binary `surya-demo`** (proposed) or reuse a third-party OpenAI mock (one more
-   image to pin, scan and license-check, and no MCP server).
+1. **Group-to-claim mapping only in development mode.** The production authentication surface
+   is unchanged; a general feature for IdPs without custom claims can be proposed later, with
+   its own review, if users ask.
+2. **Certificates in the browser:** click-through warnings by default; installing the
+   name-constrained development CA is opt-in only (`make quickstart-trust`, documented).
+3. **Our own mock model:** the `surya-demo` binary (no third-party mock image to pin and scan;
+   deterministic results in CI).
 
 ## 15. Falsification checks (for the code PR's CoVe)
 
