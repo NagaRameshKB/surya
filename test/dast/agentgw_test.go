@@ -128,7 +128,7 @@ func startAgent(t *testing.T) *agentTarget {
 	at.card, at.db = b.A2A.Card, db
 	srv := httptest.NewServer(b.Handler)
 	t.Cleanup(srv.Close)
-	at.url = srv.URL
+	at.url, at.handler = srv.URL, b.Handler
 	return at
 }
 

@@ -37,7 +37,7 @@
     "console": {"dast": ["TestConsoleAPIAbuse"], "web": ["TestConsoleInBrowser"], "rls": ["TestM6RunsAndTracesIsolated"]},
     "dbmigrate": {"rls": ["TestCatalogInvariants"]},
     "envmgr": {"dast": ["TestReleaseAbuse"], "integration": ["TestReleasePipeline"]},
-    "governor": {"gap": "no out-of-process suite drives an anomaly through the governor to a halt; unit tests only"},
+    "governor": {"chaos": ["TestGovernorLoopHaltsRun"]},
     "httpx": {"dast": ["TestInputValidationAndAbuse"]},
     "killswitch": {"chaos": ["TestNATSOutageHaltsToolCalls"], "bench": ["TestKillSwitchLatency"], "dast": ["TestHaltAbuse"], "integration": ["TestHaltRun"]},
     "llmgw": {"chaos": ["TestLLMProviderOutageFailsClosed"], "dast": ["TestPromptInjectionControls", "TestBudgetDrainFailsSafely"], "integration": ["TestGatewaySlice"], "rls": ["TestLLMTablesIsolated"]},
@@ -50,6 +50,6 @@
     "sentinel": {"redteam": ["TestRedTeamCorpusThroughAgentRuns"], "rls": ["TestBaselinesIsolated", "TestBaselinesCannotBeRewrittenOrMoved"]},
     "telemetry": {"redteam": ["TestRedTeamCorpusThroughAgentRuns"], "web": ["TestConsoleInBrowser"]},
     "tenancy": {"rls": ["TestCrossTenantIsolation", "TestEnvironmentIsolation", "TestUnsetOrEmptyScopeSeesNothing"]},
-    "tlspolicy": {"gap": "no suite runs a peer that offers TLS < 1.3 or a classical-only group against a running gateway; unit tests and make check-pg-pq only"}
+    "tlspolicy": {"dast": ["TestTLSDowngradeRefused", "TestModelRelayAttacks"], "chaos": ["TestModelRelayOutageFailsClosed"]}
   }
 }
