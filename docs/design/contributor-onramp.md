@@ -1,6 +1,6 @@
 # Design: contributor on-ramp and licence pledge (OSS-09, #46)
 
-Status: APPROVED by Ram on 2026-12-17 (PR #60); delivered in one PR. Issues filed: #63–#72. Requirement:
+Status: APPROVED by Ram on 2026-12-17 (PR #60); delivered in PR #73. Conduct reporting address: `surya.conduct@gmail.com`, provisional (Ram, 2026-12-17). Issues filed: #63–#72. Requirement:
 [OSS-09](../requirements/oss-adoption.md#oss-09-contributor-on-ramp-and-licence-pledge),
 issue [#46](https://github.com/NagaRameshKB/surya/issues/46), plan
 [v0.2-plan.md](../requirements/v0.2-plan.md) track A. No product code changes.
