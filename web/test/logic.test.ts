@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { b64url, challenge, decodeClaims } from "../src/auth.ts";
+import { b64url, challenge, decodeClaims, displayClaims, scopeParam } from "../src/auth.ts";
 import type { Run, Trace } from "../src/api.ts";
 import { deviations, layoutPlan } from "../src/dag.ts";
 import { changed, collect, findManifest, getTopLevel, setTopLevel } from "../src/draft.ts";
@@ -17,6 +17,22 @@ test("claims are decoded for display, garbage yields none", () => {
   assert.deepEqual(decodeClaims(`h.${payload}.s`), { sub: "vic", surya_roles: ["viewer"] });
   assert.deepEqual(decodeClaims("nope"), {});
   assert.deepEqual(decodeClaims("a.!!!.c"), {});
+});
+
+test("sign-in scope is openid plus configured extras, once each", () => {
+  assert.equal(scopeParam({ issuer: "i", client_id: "c" }), "openid");
+  assert.equal(
+    scopeParam({ issuer: "i", client_id: "c", scopes: ["groups", "openid", "audience:server:client_id:surya-agentgw"] }),
+    "openid groups audience:server:client_id:surya-agentgw",
+  );
+});
+
+test("quick-start groups are shown as SURYA claims; native claims win", () => {
+  const c = displayClaims({ sub: "op", groups: ["surya:tenant:t1", "surya:env:e1", "surya:env-kind:dev", "surya:role:operator", "team-x"] });
+  assert.deepEqual([c.surya_tenant, c.surya_env, c.surya_env_kind, c.surya_roles], ["t1", "e1", "dev", ["operator"]]);
+  const native = { sub: "a", surya_tenant: "t", groups: ["surya:tenant:other"] };
+  assert.equal(displayClaims(native), native);
+  assert.equal(displayClaims({ sub: "b" }).surya_roles, undefined);
 });
 
 test("SSE parser handles split chunks, ids, multi-line data and comments", () => {

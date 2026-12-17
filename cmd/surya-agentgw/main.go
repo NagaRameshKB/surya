@@ -3,7 +3,10 @@
 // environments (/v1/environments), the release pipeline (/v1/github/*, /v1/releases/*) and,
 // when temporal is configured, runs the AgentRun and EvalRun workers.
 //
-//	surya-agentgw -config /etc/surya/agentgw.yaml
+//	surya-agentgw -config /etc/surya/agentgw.yaml [-development]
+//
+// -development accepts the quick start's development keys and certificates (never in
+// production; docs/design/quickstart.md). It relaxes nothing else.
 package main
 
 import (
@@ -22,6 +25,7 @@ import (
 
 	"github.com/NagaRameshKB/surya/internal/agentgw"
 	"github.com/NagaRameshKB/surya/internal/authn"
+	"github.com/NagaRameshKB/surya/internal/devmode"
 	"github.com/NagaRameshKB/surya/internal/httpx"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
@@ -44,6 +48,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	fs := flag.NewFlagSet("surya-agentgw", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	path := fs.String("config", "/etc/surya/agentgw.yaml", "agent gateway configuration file")
+	dev := fs.Bool("development", false, "accept the quick start's development keys and certificates (never in production)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -51,10 +56,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if err != nil {
 		return err
 	}
+	cfg.Development = *dev
 	log := slog.New(slog.NewJSONHandler(stderr, nil))
 	dsn := getenv(cfg.DatabaseDSNEnv)
 	if dsn == "" {
 		return fmt.Errorf("%s is not set", cfg.DatabaseDSNEnv)
+	}
+	if err := devmode.Preflight(*dev, log, "surya-agentgw", getenv, dsn, cfg.CertFiles()...); err != nil {
+		return err
 	}
 	mode, err := tlspolicy.Parse(cfg.PostQuantumTLS)
 	if err != nil {
@@ -77,7 +86,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	defer pool.Close()
 	v, err := authn.New(ctx, authn.Config{
 		IssuerURL: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience, AllowedClients: cfg.OIDC.AllowedClients,
-		Algorithms: cfg.OIDC.Algorithms,
+		Algorithms: cfg.OIDC.Algorithms, ClaimsFromGroups: cfg.OIDC.ClaimsFromGroups, Development: *dev,
 	})
 	if err != nil {
 		return err
@@ -93,6 +102,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 		gcfg, err := gwconfig.Load(t.LLMGatewayConfig)
 		if err != nil {
 			return err
+		}
+		gcfg.Development = *dev
+		if err := devmode.CheckCertFiles(*dev, gcfg.CertFiles()...); err != nil {
+			return fmt.Errorf("surya-agentgw: %s: %w", t.LLMGatewayConfig, err)
 		}
 		gw, err := gwconfig.BuildGateway(ctx, gcfg, gwconfig.Deps{
 			DB: pool, Getenv: getenv, Log: log, Halt: p.State, Gov: p.Bus, TLSMode: mode,
@@ -130,5 +143,5 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if cfg.TLS != nil {
 		cert, key = cfg.TLS.CertFile, cfg.TLS.KeyFile
 	}
-	return httpx.Serve(ctx, gwconfig.Server(cfg.Listen, b.Handler, mode), cert, key, log)
+	return httpx.Serve(ctx, gwconfig.Server(cfg.Listen, devmode.Mark(*dev, b.Handler), mode), cert, key, log)
 }

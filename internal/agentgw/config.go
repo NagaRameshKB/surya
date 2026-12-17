@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/NagaRameshKB/surya/contracts"
+	"github.com/NagaRameshKB/surya/internal/authn"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 )
 
@@ -47,6 +48,8 @@ type Config struct {
 		Audience       string   `json:"audience"`
 		AllowedClients []string `json:"allowed_clients"`
 		Algorithms     []string `json:"algorithms"`
+		// ClaimsFromGroups: quick start only; refused without -development (CheckDevelopment).
+		ClaimsFromGroups *authn.GroupClaims `json:"claims_from_groups"`
 	} `json:"oidc"`
 	DatabaseDSNEnv string            `json:"database_dsn_env"`
 	ToolKeys       map[string]string `json:"tool_keys"`
@@ -90,8 +93,9 @@ type Config struct {
 		Queue    int    `json:"queue"`
 	} `json:"otel"`
 	Console *struct {
-		ClientID          string `json:"client_id"`
-		MaxStreamsPerUser int    `json:"max_streams_per_user"`
+		ClientID          string   `json:"client_id"`
+		MaxStreamsPerUser int      `json:"max_streams_per_user"`
+		Scopes            []string `json:"scopes"`
 	} `json:"console"`
 	Release *struct {
 		KeyID         string `json:"key_id"`
@@ -123,6 +127,22 @@ type Config struct {
 			} `json:"skills"`
 		} `json:"card"`
 	} `json:"a2a"`
+}
+
+// CertFiles lists every certificate file the agent gateway loads (devmode.CheckCertFiles),
+// except those of the LLM gateway config its worker loads (gwconfig.Config.CertFiles).
+func (c Config) CertFiles() []string {
+	files := c.Config.CertFiles()
+	if c.TLS != nil {
+		files = append(files, c.TLS.CertFile)
+	}
+	if t := c.Temporal; t != nil && t.TLS != nil {
+		files = append(files, t.TLS.CAFile, t.TLS.CertFile)
+	}
+	if s := c.Sandbox; s != nil {
+		files = append(files, s.CAFile)
+	}
+	return files
 }
 
 // Load reads and validates a YAML configuration file.

@@ -51,7 +51,13 @@ func (s *Service) ui() http.Handler {
 	})
 }
 
-// uiConfig gives the UI its OIDC public-client settings (no secrets: PKCE, no client secret).
+// uiConfig gives the UI its OIDC public-client settings (no secrets: PKCE, no client secret)
+// and whether the gateway runs in development mode (the UI then shows a banner).
 func (s *Service) uiConfig(w http.ResponseWriter, _ *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, map[string]string{"issuer": s.Issuer, "client_id": s.ClientID})
+	httpx.WriteJSON(w, http.StatusOK, struct {
+		Issuer      string   `json:"issuer"`
+		ClientID    string   `json:"client_id"`
+		Scopes      []string `json:"scopes,omitempty"`
+		Development bool     `json:"development,omitempty"`
+	}{s.Issuer, s.ClientID, s.Scopes, s.Development})
 }

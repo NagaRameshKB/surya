@@ -116,11 +116,11 @@ func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, erro
 	profiles := &envmgr.Profiles{DB: d.DB}
 	az.Profiles = profiles.Profile // Rule 26 policy profiles (M6)
 	az.Kinds = profiles.Kind       // env_kind from stored state, never the token alone
-	kek, err := key32(d.Getenv, cfg.KEKEnv)
+	kek, err := key32(d.Getenv, cfg.KEKEnv, cfg.Development)
 	if err != nil {
 		return nil, err
 	}
-	ck, err := key32(d.Getenv, cfg.CacheKeyEnv)
+	ck, err := key32(d.Getenv, cfg.CacheKeyEnv, cfg.Development)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +132,7 @@ func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, erro
 		DefaultMaxTokens: 1024, MaxTokensCap: cfg.Router.MaxTokensCap, SLAms: cfg.Router.LatencySLAms,
 	}
 	if len(cfg.PromptKeys) > 0 {
-		keys, err := signing.ParseKeyring(cfg.PromptKeys)
+		keys, err := signing.Parser{AllowDevelopment: cfg.Development}.Keyring(cfg.PromptKeys)
 		if err != nil {
 			return nil, err
 		}

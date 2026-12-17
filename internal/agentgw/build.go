@@ -81,7 +81,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	profiles := &envmgr.Profiles{DB: d.DB}
 	az.Profiles = profiles.Profile // Rule 26 policy profiles (M6)
 	az.Kinds = profiles.Kind       // env_kind from stored state, never the token alone
-	keys, err := signing.ParseKeyring(cfg.ToolKeys)
+	keys, err := signing.Parser{AllowDevelopment: cfg.Development}.Keyring(cfg.ToolKeys)
 	if err != nil {
 		return nil, err
 	}
@@ -117,9 +117,10 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	mux.Handle("POST /mcp/{server}", d.Authn(b.MCP))
 	b.HITL.Routes(mux, d.Authn)
 	(&envmgr.Manager{DB: d.DB, Authz: az, BackendAllowed: grantsOf(cfg).check}).Routes(mux, d.Authn)
-	b.Console = &console.Service{DB: d.DB, Authz: az, Issuer: cfg.OIDC.Issuer}
+	b.Console = &console.Service{DB: d.DB, Authz: az, Issuer: cfg.OIDC.Issuer, Development: cfg.Development}
 	if c := cfg.Console; c != nil {
 		b.Console.Static, b.Console.ClientID, b.Console.MaxStreams = d.ConsoleUI, c.ClientID, c.MaxStreamsPerUser
+		b.Console.Scopes = c.Scopes
 	}
 	b.Console.Routes(mux, d.Authn)
 	if b.Release, err = buildRelease(ctx, cfg, d, az, keys); err != nil {

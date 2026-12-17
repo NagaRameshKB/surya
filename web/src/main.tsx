@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { completeLogin, getClaims, getToken, login, logout } from "./auth.ts";
+import { completeLogin, displayClaims, getClaims, getToken, login, logout, uiConfig } from "./auth.ts";
 import { navigate, replace, route, usePath } from "./router.ts";
 import { Inbox } from "./views/Inbox.tsx";
 import { MissionControl } from "./views/MissionControl.tsx";
@@ -33,9 +33,10 @@ function App() {
   }, [r.name]);
   if (r.name === "callback") return <div className="center">{err ? <SignIn error={err} /> : "Signing in…"}</div>;
   if (!getToken()) return <SignIn />;
-  const c = getClaims();
+  const c = displayClaims(getClaims());
   return (
     <div className="app">
+      <DevBanner />
       <nav>
         <span className="brand">SURYA</span>
         {tabs.map((t) => (
@@ -72,6 +73,23 @@ function App() {
         {r.name === "releases" ? <Releases /> : null}
         {r.name === "missing" ? <p className="empty">Not found.</p> : null}
       </main>
+    </div>
+  );
+}
+
+// DevBanner marks every page of a gateway running with -development (the quick start).
+function DevBanner() {
+  const [dev, setDev] = useState(false);
+  useEffect(() => {
+    uiConfig().then(
+      (c) => setDev(c.development === true),
+      () => setDev(false),
+    );
+  }, []);
+  if (!dev) return null;
+  return (
+    <div className="devbanner" role="alert" data-testid="dev-banner">
+      Development mode (quick start): development keys and certificates. Never use this deployment for real work.
     </div>
   );
 }

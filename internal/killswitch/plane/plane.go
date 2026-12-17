@@ -25,7 +25,10 @@ type Config struct {
 	// DatabasePostQuantumTLS overrides PostQuantumTLS for the PostgreSQL link only; it may
 	// tighten it ("required") but never loosen it (tlspolicy.ForLink). Empty inherits.
 	DatabasePostQuantumTLS string `json:"database_post_quantum_tls"`
-	NATS                   struct {
+	// Development is the -development command-line flag, never a config key (json:"-"): it
+	// lets the process load the quick start's development keys (docs/design/quickstart.md).
+	Development bool `json:"-"`
+	NATS        struct {
 		URL       string `json:"url"`
 		CredsFile string `json:"creds_file"`
 		CAFile    string `json:"ca_file"`
@@ -50,6 +53,9 @@ type Config struct {
 		CostFloor   int64   `json:"cost_floor_micro_usd"`
 	} `json:"governor"`
 }
+
+// CertFiles lists the certificate files the plane loads (devmode.CheckCertFiles).
+func (c Config) CertFiles() []string { return []string{c.NATS.CAFile, c.NATS.CertFile} }
 
 // Limits applies the configured overrides to the defaults.
 func (c Config) Limits() governor.Limits {
@@ -86,7 +92,7 @@ type Plane struct {
 // Start connects and begins watching. The process is halted until the kill switch confirms
 // RESUMED and heartbeats arrive, and the governor denies until its feed is live.
 func Start(c Config, log *slog.Logger) (*Plane, error) {
-	keys, err := signing.ParseKeyring(c.Killswitch.PublicKeys)
+	keys, err := signing.Parser{AllowDevelopment: c.Development}.Keyring(c.Killswitch.PublicKeys)
 	if err != nil || len(keys) == 0 {
 		return nil, fmt.Errorf("plane: killswitch.public_keys: %w", errors.Join(err, errors.New("at least one key is required")))
 	}
