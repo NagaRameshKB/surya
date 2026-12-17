@@ -29,8 +29,9 @@ echo "== gVisor"
 curl -fsSL --retry 3 -o "$work/gvisor.tar.bz2" "$gvisor_url"
 echo "$gvisor_sha256  $work/gvisor.tar.bz2" | sha256sum -c -
 mkdir -p "$work/gvisor"
-tar -xjf "$work/gvisor.tar.bz2" -C "$work/gvisor" runsc containerd-shim-runsc-v1
-chmod 0755 "$work/gvisor/runsc" "$work/gvisor/containerd-shim-runsc-v1"
+# runsc looks for its sidecars (gvisor_sentry, gofers) in gvisor-bin/ next to itself.
+tar -xjf "$work/gvisor.tar.bz2" -C "$work/gvisor" runsc containerd-shim-runsc-v1 gvisor-bin
+chmod -R a+rX "$work/gvisor"
 
 echo "== kind cluster (no default CNI: Cilium provides it)"
 cat > "$work/kind.yaml" <<YAML
@@ -43,6 +44,7 @@ nodes:
     extraMounts:
       - {hostPath: $work/gvisor/runsc, containerPath: /usr/local/bin/runsc, readOnly: true}
       - {hostPath: $work/gvisor/containerd-shim-runsc-v1, containerPath: /usr/local/bin/containerd-shim-runsc-v1, readOnly: true}
+      - {hostPath: $work/gvisor/gvisor-bin, containerPath: /usr/local/bin/gvisor-bin, readOnly: true}
 containerdConfigPatches:
   - |-
     [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc]
