@@ -185,6 +185,15 @@ Roadmap items waiting on outside standards:
 SURYA was designed and built with Claude Code, milestone by milestone, behind human approval
 gates. [docs/prompts.md](docs/prompts.md) has the prompts and the method.
 
+## Contributing
+
+Start with [CONTRIBUTING.md](CONTRIBUTING.md): prerequisites, clone to a green `make verify-all`,
+the gates, and DCO sign-off. How decisions are made and the licence pledge (the open-source
+edition stays Apache 2.0) are in [GOVERNANCE.md](GOVERNANCE.md). Everyone follows the
+[Code of Conduct](CODE_OF_CONDUCT.md). Issues labelled
+[`good first issue`](https://github.com/NagaRameshKB/surya/labels/good%20first%20issue) are a
+good place to begin.
+
 ## Security
 
 Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).

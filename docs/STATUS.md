@@ -6,7 +6,8 @@ within each section. Last updated: 2026-12-17.
 ## In flight
 
 - **v0.2 adoption-ready (P0 issues #38–#46):** plan, decisions and open questions in
-  `docs/requirements/v0.2-plan.md`. OSS-09 (#46) design doc in `docs/design/contributor-onramp.md`.
+  `docs/requirements/v0.2-plan.md`. OSS-09 (#46) in review: `CONTRIBUTING.md`, `GOVERNANCE.md` (licence pledge), code of conduct
+  (reporting address still to be chosen by Ram), issue forms, DCO check; good first issues #63–#72.
   OSS-01 (#38) design proposed in `docs/design/quickstart.md`, awaiting approval; its code
   merges after the OSS-08 Compose TLS change (its own PR).
 - **Open-source adoption requirements** (`docs/requirements/oss-adoption.md`, `ROADMAP.md`):

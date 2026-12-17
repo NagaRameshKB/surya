@@ -235,6 +235,52 @@ rn v0.1.0 | grep -q 'ghcr.io/o/surya@sha256:ab' && ok "notes list the image dige
 rn v9.9.0 >/dev/null && ko "a .0 release without notes was accepted" || ok "a .0 release without notes is refused"
 [[ "$(rn v9.9.1 | head -1)" == "Images (sign: keyless, this workflow; SBOM attested):" ]] && ok "a patch release without notes lists images" || ko "patch release notes: $(rn v9.9.1 | head -1)"
 
+echo "== DCO sign-off check (docs/design/contributor-onramp.md)"
+dco_repo="$tmp/dco"
+git init -q "$dco_repo"
+g() { git -C "$dco_repo" -c user.name="Ada Dev" -c user.email="ada@example.test" -c commit.gpgsign=false "$@"; }
+g commit -q --allow-empty -m base
+dco_base=$(g rev-parse HEAD)
+g commit -q --allow-empty -s -m "signed"
+dco() { (cd "$dco_repo" && DCO_MAINTAINERS_FILE="$root/MAINTAINERS.md" "$root/scripts/check-dco.sh" "$@" >/dev/null 2>&1); }
+dco "$dco_base" HEAD someone && ok "dco: signed-off commits pass" || ko "dco: signed-off commits refused"
+g commit -q --allow-empty -m "unsigned"
+dco "$dco_base" HEAD someone && ko "dco: unsigned commit accepted" || ok "dco: unsigned commit refused"
+dco_unsigned=$(g rev-parse HEAD)
+g reset -q --hard HEAD~1
+g commit -q --allow-empty -m "other signer" -m "Signed-off-by: Bob Other <bob@example.test>"
+dco "$dco_base" HEAD someone && ko "dco: sign-off by someone else accepted" || ok "dco: sign-off must match the author"
+g reset -q --hard HEAD~1
+g commit -q --allow-empty -m "case" -m "Signed-off-by: Ada Dev <ADA@example.test>"
+dco "$dco_base" HEAD someone && ok "dco: email compared case-insensitively" || ko "dco: email case refused"
+g checkout -q -b side "$dco_base" && g commit -q --allow-empty -s -m side && g checkout -q - &&
+  g merge -q --no-ff --no-edit -m "merge (unsigned)" side
+dco "$dco_base" HEAD someone && ok "dco: merge commits are not checked" || ko "dco: merge commit refused"
+dco "$dco_base" "$dco_unsigned" NagaRameshKB && ok "dco: maintainer PR exempt" || ko "dco: maintainer PR not exempt"
+dco "$dco_base" "$dco_unsigned" 'dependabot[bot]' && ok "dco: Dependabot exempt" || ko "dco: Dependabot not exempt"
+dco "$dco_base" "$dco_unsigned" NagaRameshKB-fork && ko "dco: login prefix of a maintainer exempt" || ok "dco: only exact maintainer logins exempt"
+dco "$dco_base" HEAD && ko "dco: missing argument accepted" || ok "dco: usage enforced"
+grep -A20 '^  dco:' .github/workflows/ci.yml | grep -q 'scripts/check-dco.sh "$BASE_SHA" "$HEAD_SHA" "$PR_AUTHOR"' &&
+  ok "ci.yml runs the DCO check with env-passed values" || ko "ci.yml does not run scripts/check-dco.sh safely"
+
+echo "== CONTRIBUTING.md matches the toolchain and gates"
+go_ver=$(awk '/^go /{print $2; exit}' go.mod)
+grep -qF "| Go | $go_ver " CONTRIBUTING.md && ok "CONTRIBUTING.md names Go $go_ver" || ko "CONTRIBUTING.md does not name Go $go_ver from go.mod"
+node_ver=$(grep -oE 'node-version: "[0-9]+"' .github/workflows/ci.yml | head -1 | grep -oE '[0-9]+')
+grep -qF "| Node.js | $node_ver " CONTRIBUTING.md && ok "CONTRIBUTING.md names Node $node_ver" || ko "CONTRIBUTING.md does not name Node $node_ver from ci.yml"
+pg_ver=$(grep -oE 'postgresql-[0-9]+ ' scripts/install-pg18.sh | head -1 | grep -oE '[0-9]+')
+grep -qF "| PostgreSQL server binaries + pgvector | $pg_ver " CONTRIBUTING.md && ok "CONTRIBUTING.md names PostgreSQL $pg_ver" || ko "CONTRIBUTING.md does not name PostgreSQL $pg_ver"
+missing=""
+for t in $(awk -F'[: ]' '/^verify-all:/{for (i = 3; i <= NF; i++) if ($i != "" && $i != "##") print $i; else if ($i == "##") exit}' Makefile); do
+  grep -qF "| \`$t\` |" CONTRIBUTING.md || missing="$missing $t"
+done
+[[ -z "$missing" ]] && ok "CONTRIBUTING.md explains every verify-all target" || ko "CONTRIBUTING.md lacks verify-all targets:$missing"
+for f in CODE_OF_CONDUCT.md GOVERNANCE.md MAINTAINERS.md .github/ISSUE_TEMPLATE/config.yml; do
+  [[ -s "$f" ]] && ok "$f present" || ko "$f missing"
+done
+grep -q 'stays under the Apache License 2.0' GOVERNANCE.md && grep -q 'No feature released under it moves to a paid edition' GOVERNANCE.md &&
+  ok "GOVERNANCE.md carries the licence pledge" || ko "GOVERNANCE.md lost the licence pledge"
+
 echo "== regression gates (docs/design/regression-gates.md)"
 if out=$(scripts/test-regression-gates.sh 2>&1); then ok "regression gates: $(tail -1 <<<"$out")"
 else grep '^FAIL' <<<"$out"; ko "regression gates: $(tail -1 <<<"$out")"; fi

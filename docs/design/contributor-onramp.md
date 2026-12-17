@@ -1,6 +1,6 @@
 # Design: contributor on-ramp and licence pledge (OSS-09, #46)
 
-Status: PROPOSED, waiting for Ram's approval (Rule 22). Requirement:
+Status: APPROVED by Ram on 2026-12-17 (PR #60); delivered in one PR. Issues filed: #63–#72. Requirement:
 [OSS-09](../requirements/oss-adoption.md#oss-09-contributor-on-ramp-and-licence-pledge),
 issue [#46](https://github.com/NagaRameshKB/surya/issues/46), plan
 [v0.2-plan.md](../requirements/v0.2-plan.md) track A. No product code changes.
@@ -22,7 +22,7 @@ written for agents.
 | `CODE_OF_CONDUCT.md` | Contributor Covenant 2.1, unchanged text (CC BY 4.0, attributed), with the reporting contact Ram gives (a dedicated alias; see below) |
 | `GOVERNANCE.md` | Roles (contributor, maintainer), how decisions are made, the approval gates, how to become a maintainer, and the licence pledge (below) |
 | `MAINTAINERS.md` | Current maintainers (Ram) and their GitHub logins; read by the DCO check |
-| `.github/ISSUE_TEMPLATE/` | `bug_report.yml` and `feature_request.yml` (GitHub issue forms), `config.yml` with blank issues off and links to private vulnerability reporting and Discussions/questions |
+| `.github/ISSUE_TEMPLATE/` | `bug_report.yml` and `feature_request.yml` (GitHub issue forms), `config.yml` with blank issues off and links to private vulnerability reporting and the contributing guide; a third form for questions |
 | `.github/workflows/ci.yml` + `scripts/check-dco.sh` | DCO check on pull requests (decision 3) |
 | `scripts/test-tooling.sh` | Regression tests for the DCO check and for drift in `CONTRIBUTING.md` (decision 5) |
 | `README.md` | A short "Contributing" section linking the three documents |

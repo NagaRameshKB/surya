@@ -1,0 +1,34 @@
+name: Feature request
+description: Propose new behaviour or an improvement.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        New behaviour in SURYA needs a short design doc approved by a maintainer before code
+        (GOVERNANCE.md). Describe the problem first; a design follows once the idea is agreed.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What can you not do today, and who is affected?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What you would like SURYA to do. Alternatives you considered.
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Security and invariants
+      description: Does it touch tenancy, audit, secrets, tool risk, the kill switch or untrusted content (CLAUDE.md invariants)? How does it fail closed?
+  - type: checkboxes
+    id: willing
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to write the design doc or the code.

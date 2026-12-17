@@ -1,0 +1,11 @@
+name: Question
+description: Ask how to use, build or contribute to SURYA.
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What are you trying to do, and what have you tried? CONTRIBUTING.md and docs/runbooks/ may already answer it.
+    validations:
+      required: true

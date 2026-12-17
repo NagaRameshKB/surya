@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/NagaRameshKB/surya/security/advisories/new
+    about: Report vulnerabilities privately. Never open a public issue for them.
+  - name: Contributing guide
+    url: https://github.com/NagaRameshKB/surya/blob/main/CONTRIBUTING.md
+    about: Build, test and gates, from clone to a green make verify-all.
