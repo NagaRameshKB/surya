@@ -174,9 +174,11 @@ quickstart-trust: ## Optional: trust the quick start's name-constrained developm
 	deploy/quickstart/quickstart.sh trust
 
 test-quickstart: ## Quick start end to end: up within 10 minutes, walkthrough, Dex and model outages, down (Docker; CI)
-	@start=$$(date +%s); deploy/quickstart/quickstart.sh up; took=$$(( $$(date +%s) - start )); \
-	  rc=0; (( took <= $${QUICKSTART_BUDGET_SECONDS:-600} )) || { echo "FAIL quick start took $${took}s (budget $${QUICKSTART_BUDGET_SECONDS:-600}s)"; rc=1; }; \
-	  go test -tags=quickstart -count=1 -v ./test/quickstart/... || rc=1; \
+	@budget=$${QUICKSTART_BUDGET_SECONDS:-600}; rc=0; start=$$(date +%s); \
+	  deploy/quickstart/quickstart.sh up || rc=1; took=$$(( $$(date +%s) - start )); \
+	  (( took <= budget )) || { echo "FAIL quick start took $${took}s (budget $${budget}s)"; rc=1; }; \
+	  (( rc != 0 )) || go test -tags=quickstart -count=1 -v ./test/quickstart/... || rc=1; \
+	  (( rc == 0 )) || deploy/quickstart/quickstart.sh compose logs --no-color --tail 80 || true; \
 	  deploy/quickstart/quickstart.sh down; exit $$rc
 
 airgap-bundle: tools ## Offline install bundle into OUT=<dir> (see docs/runbooks/airgap.md)

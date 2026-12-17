@@ -30,6 +30,25 @@ jobs:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: scripts/check-dco.sh "$BASE_SHA" "$HEAD_SHA" "$PR_AUTHOR"
 
+  # The ten-minute quick start (docs/design/quickstart.md): build the images, bring it up within
+  # the budget, run the walkthrough and the Dex and mock-model outage tests, tear it down.
+  quickstart:
+    name: make test-quickstart
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: quick start up within 10 minutes, walkthrough, outages, down
+        env:
+          QUICKSTART_BUDGET_SECONDS: "600"
+        run: make test-quickstart
+
   verify:
     name: make verify-all
     runs-on: ubuntu-24.04
