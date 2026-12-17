@@ -90,6 +90,9 @@ func initDir(src, dir string) error {
 	for _, n := range devSecrets {
 		w.file(filepath.Join(secretsDir, n), []byte(sec[n]), 0o600, -1)
 	}
+	// dex/ is written later by `surya dev seed`, which runs with every capability dropped: it
+	// cannot create a directory in a quick-start dir owned by the invoking user, so init does.
+	w.dir("dex")
 	if err := issuePKI(w); err != nil {
 		return err
 	}
@@ -193,6 +196,13 @@ func (w *writer) file(rel string, data []byte, mode os.FileMode, owner int) {
 	}
 	if w.err == nil {
 		w.err = os.Rename(tmp, p)
+	}
+}
+
+// dir creates rel (0755) under root.
+func (w *writer) dir(rel string) {
+	if w.err == nil {
+		w.err = os.MkdirAll(filepath.Join(w.root, rel), 0o755) // #nosec G301 -- Dex's user enters it
 	}
 }
 

@@ -66,6 +66,11 @@ func TestDevInitWritesOnlyDevelopmentMaterial(t *testing.T) {
 	if !bytes.Contains(nats, []byte(`user: "CN=surya-gw,O=`+devmode.Organization+`"`)) {
 		t.Error("nats.conf does not map the development client subjects")
 	}
+	// seed runs without capabilities and cannot create dex/ itself (CI's quick-start dir belongs
+	// to the runner user), so init must.
+	if st, err := os.Stat(filepath.Join(dir, "dex")); err != nil || !st.IsDir() {
+		t.Errorf("init did not create dex/: %v", err)
+	}
 	if st, err := os.Stat(filepath.Join(dir, secretsDir)); err != nil || st.Mode().Perm() != 0o700 {
 		t.Errorf("secrets dir: %v %v", st, err)
 	}
