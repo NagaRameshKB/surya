@@ -32,6 +32,7 @@ const aud = "surya-gw"
 type target struct {
 	t        *testing.T
 	url      string
+	handler  http.Handler // the gateway's handler, also served over TLS in tls_attacks_test.go
 	is       *testoidc.Issuer
 	tenants  map[string][2]string // name -> tenant id, env id
 	mu       sync.Mutex
@@ -39,7 +40,8 @@ type target struct {
 }
 
 // start runs the gateway with two tenants, a cheap non-hardened model and a hardened one.
-func start(t *testing.T) *target {
+// Each opt may edit the config before the gateway is built.
+func start(t *testing.T, opts ...func(*gwconfig.Config)) *target {
 	t.Helper()
 	ctx := context.Background()
 	db := testpg.New(t)
@@ -75,6 +77,9 @@ func start(t *testing.T) *target {
 		{Name: "local", Provider: "openai_compatible", BaseURL: llm.URL + "/v1", UpstreamModel: "local-up", Tier: "small", ContextWindow: 32000, InPerMTok: 100_000, OutPerMTok: 100_000},
 		{Name: "hardened", Provider: "openai_compatible", BaseURL: llm.URL + "/v1", UpstreamModel: "hardened-up", Tier: "mid", InjectionHardened: true, ContextWindow: 32000, InPerMTok: 1_000_000, OutPerMTok: 1_000_000},
 	}
+	for _, o := range opts {
+		o(&cfg)
+	}
 	key := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("z", 32)))
 	tg.is = testoidc.New(t)
 	v, err := authn.New(ctx, authn.Config{IssuerURL: tg.is.URL, Audience: aud})
@@ -91,7 +96,7 @@ func start(t *testing.T) *target {
 	}
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	tg.url = srv.URL
+	tg.url, tg.handler = srv.URL, h
 	return tg
 }
 

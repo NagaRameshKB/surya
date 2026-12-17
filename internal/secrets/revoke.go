@@ -69,7 +69,7 @@ func (b *Broker) retryUnconfirmed(ctx context.Context) error {
 	rows, err := b.mark(ctx, "revoke_retried", `
 		SELECT id::text, task_id, tool, target, backend, expires_at FROM surya.secret_leases
 		WHERE revoked_at IS NOT NULL AND backend_revoked_at IS NULL AND revoked_at <= $1
-		ORDER BY revoked_at LIMIT `+fmt.Sprint(retryBatch), b.now().UTC().Add(-RetryGrace))
+		ORDER BY revoked_at LIMIT `+fmt.Sprint(retryBatch)+` FOR UPDATE SKIP LOCKED`, b.now().UTC().Add(-RetryGrace))
 	if err != nil {
 		return fmt.Errorf("secrets: revoke retry: %w", err)
 	}
