@@ -19,7 +19,7 @@ written for agents.
 | File | Content |
 |---|---|
 | `CONTRIBUTING.md` | Prerequisites with exact versions, clone to green `make verify-all` step by step (`scripts/install-pg18.sh`, `make tools`, `make web-deps`, the suites that need Docker), running one suite, the gates and what each one refuses, the design-doc rule for new behaviour, PR checklist (points to the template), DCO sign-off with `git commit -s`, where to ask |
-| `CODE_OF_CONDUCT.md` | Contributor Covenant 2.1, unchanged text (CC BY 4.0, attributed), with the reporting contact filled in (question 1) |
+| `CODE_OF_CONDUCT.md` | Contributor Covenant 2.1, unchanged text (CC BY 4.0, attributed), with the reporting contact Ram gives (a dedicated alias; see below) |
 | `GOVERNANCE.md` | Roles (contributor, maintainer), how decisions are made, the approval gates, how to become a maintainer, and the licence pledge (below) |
 | `MAINTAINERS.md` | Current maintainers (Ram) and their GitHub logins; read by the DCO check |
 | `.github/ISSUE_TEMPLATE/` | `bug_report.yml` and `feature_request.yml` (GitHub issue forms), `config.yml` with blank issues off and links to private vulnerability reporting and Discussions/questions |
@@ -65,11 +65,12 @@ Candidates for decision 6:
 | E: CI step abused from a fork PR | The DCO step runs on `pull_request` (no secrets, read-only token), never `pull_request_target`; it reads commit metadata only and runs no PR code |
 | R: pledge quietly weakened | Pledge change needs a 30-day public issue; `GOVERNANCE.md` is CODEOWNERS-owned |
 
-## Open question for Ram
+## Answered question
 
-1. **Code of conduct reporting contact.** GitHub has no private channel for conduct reports. Options:
-   an email address you provide (recommended; I will not add any address you have not given), or
-   reports by email to the maintainers listed in `MAINTAINERS.md` through their GitHub profiles.
+1. **Code of conduct reporting contact (Ram, 2026-12-17):** a dedicated alias (such as a
+   `conduct@` address on a project domain or a separate inbox), not a personal address. Until Ram
+   gives it, `CODE_OF_CONDUCT.md` carries a visible placeholder and the implementation PR stays
+   unmerged; no address is invented.
 
 ## Not covered
 
