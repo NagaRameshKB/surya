@@ -1,12 +1,13 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-16.
+within each section. Last updated: 2026-12-17.
 
 ## In flight
 
 - **Open-source adoption requirements** (`docs/requirements/oss-adoption.md`, `ROADMAP.md`):
-  proposed P0/P1/P2 priorities, waiting for approval; then one GitHub issue per requirement.
+  approved 2026-12-17; issues #38–#57 in milestones `v0.2 adoption-ready` (P0),
+  `v0.3 production-ready` (P1) and `later` (P2). Each needs a design doc before code.
 - **After v0.1.0:** make the GHCR packages `surya`, `surya-gw`, `surya-agentgw` public.
 
 ## Next (unscheduled; each needs a design doc and approval first)
