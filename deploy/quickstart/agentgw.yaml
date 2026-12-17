@@ -19,7 +19,7 @@ mcp_servers:
 console:
   client_id: surya-console
   max_streams_per_user: 4
-  scopes: [groups, "audience:server:client_id:surya-agentgw"]
+  scopes: [email, groups, "audience:server:client_id:surya-agentgw"]
 nats:
   url: "tls://nats:4222"
   ca_file: /etc/surya/pki/ca.crt

@@ -4,6 +4,7 @@
 
 export type Claims = {
   sub?: string;
+  email?: string;
   exp?: number;
   surya_tenant?: string;
   surya_env?: string;
@@ -71,6 +72,12 @@ export function displayClaims(c: Claims): Claims {
     else if (kind === "role") out.surya_roles!.push(v);
   }
   return out;
+}
+
+// userLabel names the signed-in user: the email when the token has one (Dex's subject is an
+// opaque encoding), else the subject.
+export function userLabel(c: Claims): string {
+  return c.email || c.sub || "?";
 }
 
 let uiConfigOnce: Promise<Config> | undefined;

@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { completeLogin, displayClaims, getClaims, getToken, login, logout, uiConfig } from "./auth.ts";
+import { completeLogin, displayClaims, getClaims, getToken, login, logout, uiConfig, userLabel } from "./auth.ts";
 import { navigate, replace, route, usePath } from "./router.ts";
 import { Inbox } from "./views/Inbox.tsx";
 import { MissionControl } from "./views/MissionControl.tsx";
@@ -53,7 +53,7 @@ function App() {
           </a>
         ))}
         <span className="who" data-testid="who">
-          {c.sub} · env {c.surya_env_kind ?? "?"} · {(c.surya_roles ?? []).join(", ")}
+          {userLabel(c)} · env {c.surya_env_kind ?? "?"} · {(c.surya_roles ?? []).join(", ")}
           {c.acr ? " · acr " + c.acr : ""}
         </span>
         <button

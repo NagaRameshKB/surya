@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { b64url, challenge, decodeClaims, displayClaims, scopeParam } from "../src/auth.ts";
+import { b64url, challenge, decodeClaims, displayClaims, scopeParam, userLabel } from "../src/auth.ts";
 import type { Run, Trace } from "../src/api.ts";
 import { deviations, layoutPlan } from "../src/dag.ts";
 import { changed, collect, findManifest, getTopLevel, setTopLevel } from "../src/draft.ts";
@@ -33,6 +33,12 @@ test("quick-start groups are shown as SURYA claims; native claims win", () => {
   const native = { sub: "a", surya_tenant: "t", groups: ["surya:tenant:other"] };
   assert.equal(displayClaims(native), native);
   assert.equal(displayClaims({ sub: "b" }).surya_roles, undefined);
+});
+
+test("the user is labelled by email when the token has one", () => {
+  assert.equal(userLabel({ sub: "CghvcGVyYXRvchIFbG9jYWw", email: "operator@quickstart.localhost" }), "operator@quickstart.localhost");
+  assert.equal(userLabel({ sub: "alice" }), "alice");
+  assert.equal(userLabel({}), "?");
 });
 
 test("SSE parser handles split chunks, ids, multi-line data and comments", () => {
