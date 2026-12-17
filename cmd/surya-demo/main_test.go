@@ -150,8 +150,10 @@ func TestMockModelRequiresGatewayCertificate(t *testing.T) {
 	srv, _ := ca.Issue("surya-demo", []string{"localhost"}, false, 1)
 	gw, _ := ca.Issue("surya-gw", nil, true, 1)
 	other, _ := ca.Issue("intruder", nil, true, 1)
-	o := options{listen: "127.0.0.1:0", cert: write("s.crt", srv.CertPEM), key: write("s.key", srv.KeyPEM),
-		clientCA: write("ca.crt", ca.CertPEM), allowCN: []string{"surya-gw"}}
+	o := options{
+		listen: "127.0.0.1:0", cert: write("s.crt", srv.CertPEM), key: write("s.key", srv.KeyPEM),
+		clientCA: write("ca.crt", ca.CertPEM), allowCN: []string{"surya-gw"},
+	}
 	cfg, err := serverTLS(o)
 	if err != nil {
 		t.Fatal(err)

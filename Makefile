@@ -47,7 +47,7 @@ lint: tools check-limits check-gen ## gofumpt, vet, staticcheck, buf lint/breaki
 	@test -z "$$(gofumpt -l $(GO_SRC))" || { gofumpt -l $(GO_SRC); echo "run make fmt"; exit 1; }
 	go vet $(GO_PKGS)
 	staticcheck $(GO_PKGS)
-	go vet -tags=rls,integration,dast,bench,web,chaos,redteam ./test/...
+	go vet -tags=rls,integration,dast,bench,web,chaos,redteam,quickstart ./test/...
 	buf lint
 	@scripts/buf-breaking.sh
 	opa fmt --fail -l policy/rego

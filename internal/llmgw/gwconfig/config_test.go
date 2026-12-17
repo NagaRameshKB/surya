@@ -71,8 +71,10 @@ func TestConfigAcceptsModelTLS(t *testing.T) {
 }
 
 func TestKey32(t *testing.T) {
-	env := map[string]string{"OK": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "SHORT": "AAAA", "BAD": "!!",
-		"DEV": "dev:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}
+	env := map[string]string{
+		"OK": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "SHORT": "AAAA", "BAD": "!!",
+		"DEV": "dev:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+	}
 	get := func(k string) string { return env[k] }
 	if k, err := key32(get, "OK", false); err != nil || len(k) != 32 {
 		t.Fatal(err)

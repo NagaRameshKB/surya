@@ -103,8 +103,14 @@ func TestDevEnvUsersClean(t *testing.T) {
 		t.Fatalf("clean left %d entries", len(left))
 	}
 	for _, args := range [][]string{
-		{"dev"}, {"dev", "nope"}, {"dev", "init"}, {"dev", "env"}, {"dev", "users", "--dir"}, {"dev", "clean", "-x", "y"},
-		{"dev", "seed", "--src", "x"}, {"dev", "walkthrough"},
+		{"dev"},
+		{"dev", "nope"},
+		{"dev", "init"},
+		{"dev", "env"},
+		{"dev", "users", "--dir"},
+		{"dev", "clean", "-x", "y"},
+		{"dev", "seed", "--src", "x"},
+		{"dev", "walkthrough"},
 	} {
 		if c := run(ctx, args, &out, &errOut, noEnv); c != 2 {
 			t.Errorf("%v: %d, want usage error", args, c)

@@ -10,8 +10,10 @@ import (
 // Dex) and shows the development banner only when the gateway runs with -development.
 func TestConfigJSONDevelopmentAndScopes(t *testing.T) {
 	for _, dev := range []bool{false, true} {
-		s := &Service{Issuer: "https://dex.localhost:5556/dex", ClientID: "surya-console", Development: dev,
-			Scopes: []string{"groups", "audience:server:client_id:surya-agentgw"}}
+		s := &Service{
+			Issuer: "https://dex.localhost:5556/dex", ClientID: "surya-console", Development: dev,
+			Scopes: []string{"groups", "audience:server:client_id:surya-agentgw"},
+		}
 		rec := httptest.NewRecorder()
 		s.uiConfig(rec, httptest.NewRequest("GET", "/console/config.json", nil))
 		var got struct {

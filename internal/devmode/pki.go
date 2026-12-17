@@ -15,8 +15,10 @@ import (
 // PermittedDNS are the only names the development CA may certify (an X.509 name constraint):
 // loopback names and the quick start's service names. If a user trusts the CA in a browser
 // (make quickstart-trust), it still cannot vouch for any real site.
-var PermittedDNS = []string{"localhost", ".localhost", ".internal", "nats", "postgres", "temporal",
-	"surya-gw", "surya-agentgw", "surya-demo", "dex"}
+var PermittedDNS = []string{
+	"localhost", ".localhost", ".internal", "nats", "postgres", "temporal",
+	"surya-gw", "surya-agentgw", "surya-demo", "dex",
+}
 
 // CA is the quick start's development certificate authority (ECDSA P-256, like make-pki.sh).
 type CA struct {

@@ -93,8 +93,10 @@ func TestQuickstartPortsLoopbackOnly(t *testing.T) {
 func TestQuickstartAbsentFromProduction(t *testing.T) {
 	quick := regexp.MustCompile(`(?i)\bdex\b|dexidp|surya-demo|-development\b|claims_from_groups`)
 	var files []string
-	for _, glob := range []string{"../../deploy/compose/compose.yaml", "../../deploy/compose/config/*",
-		"../../deploy/airgap/*", "../../deploy/gateway/*", "../../deploy/agentgw/*"} {
+	for _, glob := range []string{
+		"../../deploy/compose/compose.yaml", "../../deploy/compose/config/*",
+		"../../deploy/airgap/*", "../../deploy/gateway/*", "../../deploy/agentgw/*",
+	} {
 		m, _ := filepath.Glob(glob)
 		files = append(files, m...)
 	}

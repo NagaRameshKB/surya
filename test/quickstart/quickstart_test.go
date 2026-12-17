@@ -84,8 +84,10 @@ const (
 
 func TestQuickstartWalkthrough(t *testing.T) {
 	out := mustQS(t, "demo", "--auto")
-	for _, want := range []string{"1. Blocked write", "2. Human approval", "3. Quarantined tool output", "nothing was restarted",
-		"4. Kill-switch halt", "TASK_STATE_CANCELED without restarting search", "Done."} {
+	for _, want := range []string{
+		"1. Blocked write", "2. Human approval", "3. Quarantined tool output", "nothing was restarted",
+		"4. Kill-switch halt", "TASK_STATE_CANCELED without restarting search", "Done.",
+	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("walkthrough output lacks %q:\n%s", want, out)
 		}

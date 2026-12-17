@@ -69,8 +69,10 @@ func initDir(src, dir string) error {
 	}
 	w := &writer{root: dir}
 	sec := map[string]string{}
-	for _, n := range []string{"POSTGRES_PASSWORD", "TEMPORAL_DB_PASSWORD", "SURYA_APP_PASSWORD", "DEX_CLIENT_SECRET",
-		"QUICKSTART_PASSWORD_OPERATOR", "QUICKSTART_PASSWORD_APPROVER", "QUICKSTART_PASSWORD_ADMIN"} {
+	for _, n := range []string{
+		"POSTGRES_PASSWORD", "TEMPORAL_DB_PASSWORD", "SURYA_APP_PASSWORD", "DEX_CLIENT_SECRET",
+		"QUICKSTART_PASSWORD_OPERATOR", "QUICKSTART_PASSWORD_APPROVER", "QUICKSTART_PASSWORD_ADMIN",
+	} {
 		sec[n] = token(18)
 	}
 	sec["SURYA_KEK"] = devmode.SecretPrefix + base64.StdEncoding.EncodeToString(random(32))
