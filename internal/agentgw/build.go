@@ -15,6 +15,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/console"
+	"github.com/NagaRameshKB/surya/internal/devmode"
 	"github.com/NagaRameshKB/surya/internal/envmgr"
 	"github.com/NagaRameshKB/surya/internal/httpx"
 	"github.com/NagaRameshKB/surya/internal/killswitch"
@@ -166,7 +167,11 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 
 func buildA2A(cfg Config, d Deps, az *authz.Authorizer, rec audit.Recorder) (*a2agw.Server, error) {
 	a := cfg.A2A
-	seed, err := base64.StdEncoding.DecodeString(d.Getenv(a.CardKeyEnv))
+	raw, err := devmode.Secret(a.CardKeyEnv, d.Getenv(a.CardKeyEnv), cfg.Development)
+	if err != nil {
+		return nil, fmt.Errorf("agentgw: %w", err)
+	}
+	seed, err := base64.StdEncoding.DecodeString(raw)
 	if err != nil || len(seed) != ed25519.SeedSize {
 		return nil, fmt.Errorf("agentgw: %s must hold a base64 Ed25519 seed", a.CardKeyEnv)
 	}

@@ -8,6 +8,7 @@
 //	surya keys generate [--alg ed25519|ed25519+mldsa65] | surya keys public < seed
 //	surya tls check [--required] [--ca file] postgres://db:5432 https://idp:443 ...
 //	surya tls-relay --upstream 127.0.0.1:11434 --cert f --key f --client-ca f --allow-cn a,b
+//	surya dev {init|env|seed|walkthrough|clean}       (quick start: development material only)
 //
 // Database access uses SURYA_AUDIT_DSN (connect as surya_auditor; never pass passwords as flags).
 package main
@@ -39,6 +40,9 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, env func(str
 	if len(args) >= 2 && args[0] == "tls" && args[1] == "check" {
 		return tlsCheck(ctx, args[2:], out, errOut)
 	}
+	if len(args) >= 1 && args[0] == "dev" {
+		return devCommand(ctx, args[1:], out, errOut, env)
+	}
 	if len(args) >= 1 && args[0] == "tls-relay" {
 		return tlsRelay(ctx, args[1:], errOut)
 	}
@@ -52,6 +56,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, env func(str
 		fmt.Fprintln(errOut, "       surya keys generate [--alg ed25519|ed25519+mldsa65] | surya keys public < seed")
 		fmt.Fprintln(errOut, "       surya tls check [--required] [--ca file] <https|tls|postgres|nats>://host:port ...")
 		fmt.Fprintln(errOut, "       "+strings.TrimPrefix(tlsRelayUsage, "usage: "))
+		fmt.Fprintln(errOut, "       surya dev {init|env|seed|walkthrough|clean} ...   (quick start; development material only)")
 		return 2
 	}
 	fs := flag.NewFlagSet("surya audit "+args[1], flag.ContinueOnError)

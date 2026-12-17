@@ -143,7 +143,7 @@ func TestDevelopmentModeIsVisible(t *testing.T) {
 
 func TestDSNRootCertAndBundle(t *testing.T) {
 	for dsn, want := range map[string]string{
-		"host=pg sslrootcert=/a/ca.crt sslmode=verify-full":           "/a/ca.crt",
+		"host=pg sslrootcert=/a/ca.crt sslmode=verify-full":            "/a/ca.crt",
 		"postgres://u@pg/db?sslrootcert=/b/ca.crt&sslmode=verify-full": "/b/ca.crt",
 		"postgres://u@pg/db?sslmode=verify-full&sslrootcert=/c/ca.crt": "/c/ca.crt",
 		"postgres://u@pg/db?sslmode=require":                           "",
