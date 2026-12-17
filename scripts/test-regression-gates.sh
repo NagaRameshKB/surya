@@ -113,8 +113,8 @@ change sed -i '/TestOutageB/d' "$g/test/chaos/c_test.go"
 expect fail "deleting a chaos test fails" run
 MSG=$'merge suites\n\nTests-Removed: TestOutageB folded into TestOutageA' change sed -i '/TestOutageB/d' "$g/test/chaos/c_test.go"
 expect pass "a stated test removal passes" run
-change sh -c "mkdir -p '$g/test/newsuite' && printf 'package n\nfunc TestNew(t *testing.T) {}\n' > '$g/test/newsuite/n_test.go'"
-expect pass "a new suite directory passes the suite ratchet" run
+change sh -c "mkdir -p '$g/test/newsuite' && printf 'package newsuite\\nfunc TestNew(t *T) {}\\n' > '$g/test/newsuite/n_test.go'"
+expect pass "a new suite directory absent from the base passes" run
 
 echo "== Claude Code Stop hook makes the tests part of finishing"
 mkdir -p "$g/.claude/hooks" && cp .claude/hooks/stop-regression-gate.sh "$g/.claude/hooks/"

@@ -54,7 +54,7 @@ domain-packs/        pluggable data-only bundles; core-ops-demo is the reference
 deploy/              compose/ (single node), helm/surya (k8s), airgap/ (bundle.sh, verify.sh, third-party-images.sh),
                      quickstart/ + compose/compose.quickstart.yaml (dev-only quick start: Dex, surya-demo)
 web/                 React + TS console, esbuild; src/, test/ (node:test); dist/ is committed + go:embed
-test/                integration/, rls/, dast/, bench/, web/ (browser e2e), chaos/, redteam/ (build tags)
+test/                integration/, rls/, dast/, bench/, web/ (browser e2e), chaos/, redteam/, sandbox/ (build tags)
 internal/console     console API (runs, SSE, metrics, registry reads, studio validate) + static UI/CSP
 internal/telemetry   decision traces (Recorder, redaction) + OTLP GenAI exporter
 internal/testpg      throw-away migrated Postgres per test; internal/testoidc: in-process IdP
@@ -158,6 +158,7 @@ make test-web      # console unit tests, tsc, Chromium e2e vs a real agentgw (ta
 make check-web     # web/dist matches a fresh build of web/src (web-deps, web-build first)
 make test-chaos    # NATS/PostgreSQL/Temporal/IdP outages fail closed (tag chaos)
 make test-redteam  # red-team corpus through real AgentRun workflows (tag redteam)
+make test-sandbox  # sandbox on kind: gVisor RuntimeClass, Cilium egress deny, reaper (tag sandbox; Docker, CI job)
 make eval-detection # sentinel catch rate / false positives, detectors vs + baselines (floors enforced)
 make check-tests   # regression gates: test/components.json, Rego test files, ratchets vs base
 make check-deploy  # helm lint/template + kubeconform, compose config, shipped configs load
@@ -167,7 +168,7 @@ make quickstart    # dev-only single node (Dex, mock model); quickstart-demo, qu
 make test-quickstart  # quick start up < 10 min, walkthrough, Dex/model outages (Docker; CI job)
 make check-pg-pq   # shipped PostgreSQL 18 image negotiates hybrid PQ TLS, checksums on (Docker; CI)
 make check-updates # Go toolchain / tools.lock behind upstream (daily scan)
-make verify-all    # everything above except sec-images/check-pg-pq/check-updates; CI runs it + sec-images + check-pg-pq
+make verify-all    # everything above except sec-images/check-pg-pq/check-updates/test-sandbox; CI runs those too
 ```
 A `PENDING(Mx)` line is not a pass; for a completed milestone (M0–M6) a missing suite fails.
 DB tests need PostgreSQL server binaries; `scripts/pg-test.sh` starts a throw-away cluster

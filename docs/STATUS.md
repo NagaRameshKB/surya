@@ -5,9 +5,6 @@ within each section. Last updated: 2026-12-17.
 
 ## In flight
 
-- **OSS-08 (#45) part 2, by 2027-01-23:** tlspolicy and governor suites, lease reaper and phone
-  redaction at rest are in review; the sandbox suite (kind with gVisor and Cilium in CI) is the
-  last item (checklist on #45; design `docs/design/oss-08-correctness-gaps.md`).
 - **v0.2 adoption-ready (P0 issues #38–#46):** plan, decisions and open questions in
   `docs/requirements/v0.2-plan.md`. OSS-09 (#46) done (PR #73); the code of conduct's reporting
   address `surya.conduct@gmail.com` is **provisional** until Ram sets up a project-domain alias.
@@ -31,8 +28,6 @@ within each section. Last updated: 2026-12-17.
   4. The halt-audit retry spool is in memory; a pod restart before the database recovers loses
      the record (the halt itself stands).
   5. No load or soak test beyond the kill-switch benchmark.
-- **Test gap recorded in `test/components.json`:** no out-of-process suite for the sandbox
-  (needs a cluster); OSS-08 part 2 closes it. The gate refuses new gaps.
 - **PostgreSQL 16 → 18 `pg_upgrade` tooling:** designed in `docs/design/postgres-18-upgrade.md`.
   Build it only when an install with PostgreSQL 16 data needs to move.
 
@@ -46,8 +41,9 @@ within each section. Last updated: 2026-12-17.
 
 | When | What | PRs |
 |---|---|---|
-| 2026-12-17 | OSS-08 part 2 (#45): secret lease reaper without bypassing RLS (migration 0014, `surya_reaper`, `surya.due_lease_scopes`, sweep in surya-agentgw every `lease_reaper_interval_seconds`); out-of-process suites for tlspolicy (`TestTLSDowngradeRefused`) and the governor (`TestGovernorLoopHaltsRun`); phone redaction checked at rest | (this PR) |
-| 2026-12-17 | OSS-08 part 1 (#45): Compose model link over TLS 1.3 with hybrid groups and mutual TLS (`surya tls-relay` in Ollama's namespace, per-model `tls` block), both Compose gateways on `post_quantum_tls: required`; unseparated phone numbers redacted. Design: `docs/design/oss-08-correctness-gaps.md`. Part 2 (suites, lease reaper, sandbox) tracked on #45 | (this PR) |
+| 2026-12-17 | OSS-08 part 3 (#45), closes OSS-08: sandbox suite `make test-sandbox` on kind with gVisor (release tarball, SHA-256) and Cilium in its own CI job; fixed the reaper deleting a live sandbox's network policy (policy now carries the deadline); `check-ratchets.sh` no longer aborts on a new suite directory; governor chaos test waits for its second halt plane. `test/components.json` has no gaps left | #77 |
+| 2026-12-17 | OSS-08 part 2 (#45): secret lease reaper without bypassing RLS (migration 0014, `surya_reaper`, `surya.due_lease_scopes`, sweep in surya-agentgw every `lease_reaper_interval_seconds`); out-of-process suites for tlspolicy (`TestTLSDowngradeRefused`) and the governor (`TestGovernorLoopHaltsRun`); phone redaction checked at rest | #76 |
+| 2026-12-17 | OSS-08 part 1 (#45): Compose model link over TLS 1.3 with hybrid groups and mutual TLS (`surya tls-relay` in Ollama's namespace, per-model `tls` block), both Compose gateways on `post_quantum_tls: required`; unseparated phone numbers redacted. Design: `docs/design/oss-08-correctness-gaps.md`. Part 2 (suites, lease reaper, sandbox) tracked on #45 | #61, #74 |
 | 2026-12-17 | OSS-09 contributor on-ramp (#46): `CONTRIBUTING.md`, `GOVERNANCE.md` with the Apache-2.0 licence pledge, `MAINTAINERS.md`, Contributor Covenant 2.1, issue forms, DCO check in CI, drift test for `CONTRIBUTING.md`; good first issues #63–#72 | #60, #73 |
 | 2026-12-14 | **v0.1.0 released** (first tag): signed multi-arch images, Helm chart with digests, SBOMs, signed air-gap bundle. Release pipeline fixes from its first runs: PostgreSQL 18 + pgvector before the test gate, skopeo copies by `name@digest`, `verify.sh` finds the pinned cosign | #31–#34 |
 | 2026-12-14 | First-install fixes found by a full `docker compose up`: no mount nested under a read-only mount, agentgw gets `SURYA_KEK`/`SURYA_CACHE_KEY`, shipped gateway configs carry `prompt_keys`, Helm `surya-gw` mounts `gateway.yaml` once; rendered-chart and compose tests in `check-deploy`. Release notes in `docs/releases/`, required for a `.0` release | (release branch) |

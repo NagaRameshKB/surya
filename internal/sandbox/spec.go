@@ -93,9 +93,8 @@ func Build(r Request) (Spec, error) {
 	deadline := r.Now.Add(ttl).UTC()
 	name := "sbx-" + r.TaskID
 	labels := map[string]any{LabelTask: r.TaskID, LabelTenant: r.TenantID, LabelEnv: r.EnvironmentID}
-	meta := map[string]any{"name": name, "labels": labels, "annotations": map[string]any{
-		AnnotDeadline: deadline.Format(time.RFC3339), AnnotTool: r.Tool,
-	}}
+	annots := map[string]any{AnnotDeadline: deadline.Format(time.RFC3339), AnnotTool: r.Tool}
+	meta := map[string]any{"name": name, "labels": labels, "annotations": annots}
 	pod := map[string]any{
 		"apiVersion": "v1", "kind": "Pod", "metadata": meta,
 		"spec": map[string]any{
@@ -125,13 +124,14 @@ func Build(r Request) (Spec, error) {
 			"volumes": []any{map[string]any{"name": "scratch", "emptyDir": map[string]any{"medium": "Memory", "sizeLimit": "64Mi"}}},
 		},
 	}
-	return Spec{Pod: pod, NetworkPolicy: networkPolicy(name, labels, egress), Deadline: deadline}, nil
+	return Spec{Pod: pod, NetworkPolicy: networkPolicy(name, labels, annots, egress), Deadline: deadline}, nil
 }
 
 // networkPolicy selects only this sandbox and turns on default deny in both directions
 // (enableDefaultDeny, Cilium >= 1.15; the empty ingress rule denies all ingress on older
 // versions too). Egress is DNS to kube-dns for the allowed names, then the allowed FQDNs.
-func networkPolicy(name string, labels map[string]any, egress []hostPort) map[string]any {
+// The policy carries the pod's deadline annotation, so the reaper keeps it as long as the pod.
+func networkPolicy(name string, labels, annots map[string]any, egress []hostPort) map[string]any {
 	rules := []any{map[string]any{
 		"toEndpoints": []any{map[string]any{"matchLabels": map[string]any{
 			"k8s:io.kubernetes.pod.namespace": "kube-system", "k8s-app": "kube-dns",
@@ -149,7 +149,7 @@ func networkPolicy(name string, labels map[string]any, egress []hostPort) map[st
 	}
 	return map[string]any{
 		"apiVersion": "cilium.io/v2", "kind": "CiliumNetworkPolicy",
-		"metadata": map[string]any{"name": name, "labels": labels},
+		"metadata": map[string]any{"name": name, "labels": labels, "annotations": annots},
 		"spec": map[string]any{
 			"endpointSelector":  map[string]any{"matchLabels": map[string]any{LabelTask: labels[LabelTask]}},
 			"enableDefaultDeny": map[string]any{"egress": true, "ingress": true},

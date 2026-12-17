@@ -67,7 +67,7 @@ echo "ok   eval corpora checked against base"
 # 4. suites never lose tests silently
 if [[ -z "$(stated Tests-Removed)" ]]; then
   for d in test/*/; do
-    old="$(git grep -hE '^func Test[A-Z]' "$base" -- "$d" 2>/dev/null | sed -E 's/^func (Test[A-Za-z0-9_]+).*/\1/' | sort -u || true)"
+    old="$( (git grep -hE '^func Test[A-Z]' "$base" -- "$d" 2>/dev/null || true) | sed -E 's/^func (Test[A-Za-z0-9_]+).*/\1/' | sort -u)"
     now="$(grep -rhE '^func Test[A-Z]' "$d" --include='*_test.go' 2>/dev/null | sed -E 's/^func (Test[A-Za-z0-9_]+).*/\1/' | sort -u)"
     gone="$(comm -23 <(echo "$old" | grep . || true) <(echo "$now" | grep . || true))"
     [[ -z "$gone" ]] || ko "$d lost tests: $(tr '\n' ' ' <<<"$gone")(state 'Tests-Removed: <reason>' if intended)"
