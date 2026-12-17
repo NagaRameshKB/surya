@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in SURYA does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security problems must not be reported here. Use private vulnerability reporting (SECURITY.md).
+        Never paste secrets, tokens, DSNs with passwords or customer data into an issue.
+  - type: input
+    id: version
+    attributes:
+      label: SURYA version or commit
+      description: Release tag, image digest or commit SHA.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - surya-gw (LLM gateway)
+        - surya-agentgw (MCP / A2A / HITL / console)
+        - surya CLI
+        - Helm chart
+        - Compose / quick start
+        - Air-gap bundle
+        - Policies (Rego)
+        - Build, CI or tooling
+        - Docs
+        - Other or not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How is it installed?
+      options: [Compose (single node), Helm (Kubernetes), Air-gap bundle, From source, Not installed]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Commands, config excerpts (redacted) and inputs, as small as possible.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or output
+      description: Redact secrets and personal data first.
+      render: text
