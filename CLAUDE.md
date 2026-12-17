@@ -39,7 +39,8 @@ Full design: `docs/milestones/M<N>-design.md`. Stack + licenses: `docs/architect
 
 ## Directory map
 ```
-cmd/                 thin mains; surya = operator CLI, surya-gw = LLM gateway, surya-agentgw = MCP/A2A/HITL
+cmd/                 thin mains; surya = operator CLI, surya-gw = LLM gateway, surya-agentgw = MCP/A2A/HITL,
+                     surya-demo = quick-start mock model + demo MCP server (never in production)
 contracts/           Go: embedded JSON Schemas + domain-pack loader (LoadPack)
 internal/<module>/   one module per boundary below; files < 300 lines, single responsibility
 contracts/proto/     canonical Protobuf (buf) — source of truth for APIs and events
@@ -50,7 +51,8 @@ migrations/          ordered SQL, embedded; applied by internal/dbmigrate as adm
 policy/rego/         OPA policies (+ *_test.rego, 100% coverage required)
 policy/data/         OPA data (license allowlist, …)
 domain-packs/        pluggable data-only bundles; core-ops-demo is the reference pack
-deploy/              compose/ (single node), helm/surya (k8s), airgap/ (bundle.sh, verify.sh, third-party-images.sh)
+deploy/              compose/ (single node), helm/surya (k8s), airgap/ (bundle.sh, verify.sh, third-party-images.sh),
+                     quickstart/ + compose/compose.quickstart.yaml (dev-only quick start: Dex, surya-demo)
 web/                 React + TS console, esbuild; src/, test/ (node:test); dist/ is committed + go:embed
 test/                integration/, rls/, dast/, bench/, web/ (browser e2e), chaos/, redteam/ (build tags)
 internal/console     console API (runs, SSE, metrics, registry reads, studio validate) + static UI/CSP
@@ -66,6 +68,7 @@ internal/release     GitHub webhook + Actions OIDC ingest, signed bundles, promo
                      bundle/ (canonical bundle), github/ (HMAC + OIDC checks), eval/ (EvalRun gate)
 internal/sandbox     reaper + kube.go (cluster deletion of sandbox pods / network policies)
 internal/sentinel    full-flow intent detectors; baseline/ (per-agent behaviour store), deteval/ (detection eval)
+internal/devmode     dev-marked certs/secrets, -development preflight, dev CA (quick start only)
 internal/tlspolicy   post_quantum_tls: TLS 1.3 on every link, hybrid ML-KEM; probe for `surya tls check`
 deploy/github/       example keyless release workflow (Actions pinned by SHA)
 supply-chain/        stack-manifest.json (proposed components + SPDX), fixtures/
@@ -160,6 +163,8 @@ make check-tests   # regression gates: test/components.json, Rego test files, ra
 make check-deploy  # helm lint/template + kubeconform, compose config, shipped configs load
 make airgap-bundle OUT=<dir>  # offline bundle; deploy/airgap/verify.sh <dir> checks it
 make sec-images    # build first-party images + trivy all images (Docker; CI and release only)
+make quickstart    # dev-only single node (Dex, mock model); quickstart-demo, quickstart-down
+make test-quickstart  # quick start up < 10 min, walkthrough, Dex/model outages (Docker; CI job)
 make check-pg-pq   # shipped PostgreSQL 18 image negotiates hybrid PQ TLS, checksums on (Docker; CI)
 make check-updates # Go toolchain / tools.lock behind upstream (daily scan)
 make verify-all    # everything above except sec-images/check-pg-pq/check-updates; CI runs it + sec-images + check-pg-pq

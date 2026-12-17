@@ -28,7 +28,9 @@ surya() {
 }
 load_env() {
   eval "$(surya dev env --dir /q)"
-  SURYA_CA_BUNDLE="$qs/pki/ca.crt"   # the gateways trust the development CA (Dex, demo services)
+  # The gateways trust the development CA (Dex, demo services). To add a real model, point
+  # SURYA_CA_BUNDLE at a bundle of public roots plus that CA (docs/runbooks/quickstart.md).
+  SURYA_CA_BUNDLE="${SURYA_CA_BUNDLE:-$qs/pki/ca.crt}"
   export SURYA_CA_BUNDLE
 }
 images() {

@@ -130,6 +130,16 @@ patch updates, and signed releases ([patching runbook](docs/runbooks/patching.md
 
 ## Quick start
 
+**Try it in ten minutes** (Docker only; development keys, never for real work):
+
+```sh
+make quickstart          # Dex, a mock model, the demo pack; prints users and the console URL
+make quickstart-demo     # blocked write, human approval, quarantined tool output, halt
+make quickstart-down     # removes everything it generated
+```
+
+See [docs/runbooks/quickstart.md](docs/runbooks/quickstart.md).
+
 **Developers** (Go 1.27, PostgreSQL server binaries; no Docker needed):
 
 ```sh

@@ -26,12 +26,15 @@ x-tool: &tool
 services:
   surya-gw:
     command: !override ["-config", "/etc/surya/gateway.yaml", "-development"]
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # only for the optional real model
     ports: !override ["127.0.0.1:8080:8080"]
 
   surya-agentgw:
     command: !override ["-config", "/etc/surya/agentgw.yaml", "-development"]
     environment:
       SURYA_A2A_CARD_KEY: ${SURYA_A2A_CARD_KEY:?export SURYA_A2A_CARD_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     ports: !override ["127.0.0.1:8444:8444"]
 
   # The quick start's OpenID provider (Apache-2.0). Users and their SURYA scope as groups come

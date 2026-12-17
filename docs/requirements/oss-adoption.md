@@ -100,8 +100,8 @@ contributors and users know what will always be free.
     development flag is set. The production install path is unchanged.
   - The quick start runs in CI on every pull request.
 - **Boundary.** Open-source forever.
-- **Design.** [docs/design/quickstart.md](../design/quickstart.md) (proposed 2026-12-17,
-  awaiting approval).
+- **Design.** [docs/design/quickstart.md](../design/quickstart.md) (approved 2026-12-17).
+  Runbook: [docs/runbooks/quickstart.md](../runbooks/quickstart.md).
 
 ### OSS-02 Public, installable artifacts
 

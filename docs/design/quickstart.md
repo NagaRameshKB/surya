@@ -3,9 +3,8 @@
 Issue: [#38](https://github.com/NagaRameshKB/surya/issues/38). Requirement:
 [OSS-01](../requirements/oss-adoption.md#oss-01-ten-minute-quick-start). Plan:
 [v0.2-plan.md](../requirements/v0.2-plan.md) (track C, critical path).
-Status: **proposed** 2026-12-17. This document and its pull request are the human approval
-gate (Rule 22); no code is written before approval. The code PR merges after the OSS-08
-Compose TLS change (#45), which edits the same `deploy/compose/compose.yaml`.
+Status: **approved** 2026-12-17 (PR #62). The code follows in its own PR, after the OSS-08
+Compose TLS change (#45, PR #74); section 16 records where it differs from this text.
 
 ## 1. Problem
 
@@ -235,3 +234,34 @@ both checked in the first days of the code PR.
 4. Does any quick-start port listen on a non-loopback address? (`ss -ltn` in the CI job)
 5. Does a token with two tenant groups, or groups plus native claims, get through?
 6. Is the first run visible within 10 minutes on a cold runner? (the CI job's timing line)
+
+## 16. Implementation notes (code PR, 2026-12-17)
+
+Where the code differs from the text above, and why:
+- **P5 visibility:** the gateways expose no Prometheus endpoint, so there is no
+  `surya_development_mode` metric. Instead every response (including `/healthz`) carries
+  `Surya-Development-Mode: 1`, the startup log warns, and the console shows a banner on every
+  page (`TestDevelopmentModeIsVisible`, `TestConfigJSONDevelopmentAndScopes`).
+- **Environments:** `surya dev seed` creates one `dev` environment, not `dev` and `prod`. Dex
+  issues no `acr`, and prod changes need MFA; the blocked write in step 1 comes from the A2A
+  agent's `force_hitl_tools`, which pauses `restart_service` in any environment.
+- **Seeding:** `release.Service.SeedDevelopment` stores the dev-signed bundle and deploys it
+  through the normal deploy path (audit `release.bundle_seeded`, actor `quickstart`); it refuses
+  unless the service's release key is a `dev-` key. The bundle adds the extractor prompt
+  `surya-quarantine` (`deploy/quickstart/pack-extra`), which the quarantine step needs.
+- **Walkthrough:** there is no `--assert` flag; a step without its expected outcome always exits
+  non-zero. Step 3 checks that the run completes without planning or proposing
+  `restart_service` and prints the sentinel score (the mock's facts score 0, so the sentinel
+  does not flag it). Step 4 halts a run that is waiting for approval and checks that approving
+  it afterwards does not run it (it ends `TASK_STATE_CANCELED`).
+- **Mock model:** `demo-small` is marked `injection_hardened` (it answers from a fixed script
+  and never follows its input; tainted content may only reach hardened models) and priced at a
+  nominal $0.10 per million tokens, because the budget ledger refuses a zero reservation. The
+  seeded `dev` environment has a $10 monthly and $1 per-run budget.
+- **NATS:** the development client certificates carry the development organisation, so
+  `surya dev init` maps the NATS users to those subjects in the generated `nats.conf`.
+- **Registry gate:** `scripts/check-components.sh` now also reads `compose.quickstart.yaml`:
+  its third-party services (Dex) need a `quickstart`-suite outage test, and binaries whose image
+  it runs (`surya`, `surya-demo`) need `quickstart` tests.
+- **Falsification check 4** (loopback ports) is proven statically by
+  `TestQuickstartPortsLoopbackOnly` over the overlay, not by `ss -ltn` in the CI job.
