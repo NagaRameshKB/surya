@@ -7,7 +7,8 @@
     "chaos": "test/chaos",
     "redteam": "test/redteam",
     "web": "test/web",
-    "bench": "test/bench"
+    "bench": "test/bench",
+    "sandbox": "test/sandbox"
   },
   "helpers": ["testpg", "testoidc", "testnats"],
   "dependencies": {
@@ -45,7 +46,7 @@
     "orchestrator": {"chaos": ["TestTemporalOutageRefusesNewWork"], "redteam": ["TestRedTeamCorpusThroughAgentRuns"], "dast": ["TestApprovalAbuse"], "integration": ["TestAgentSlice", "TestHaltRun"]},
     "registry": {"dast": ["TestRogueAnnotationsCannotDowngradeRisk"], "integration": ["TestReleasePipeline"]},
     "release": {"dast": ["TestReleaseAbuse"], "integration": ["TestReleasePipeline"], "rls": ["TestM5TablesIsolated"], "redteam": ["TestRedTeamCorpusThroughAgentRuns"]},
-    "sandbox": {"gap": "needs a Kubernetes cluster with gVisor/Kata; reaper and kube deletion are unit-tested against a fake clientset; chaos and DAST start agentgw with the sandbox off"},
+    "sandbox": {"sandbox": ["TestSandboxPodIsolated", "TestSandboxRuntimeClassRequired", "TestSandboxReaperDeletes"]},
     "secrets": {"integration": ["TestVerticalSlice", "TestLeaseReaperRevokesAcrossTenants"], "rls": ["TestReaperSeesOnlyDueScopes"], "chaos": ["TestReaperPostgresOutageNoRevokeWithoutAudit"]},
     "sentinel": {"redteam": ["TestRedTeamCorpusThroughAgentRuns"], "rls": ["TestBaselinesIsolated", "TestBaselinesCannotBeRewrittenOrMoved"]},
     "telemetry": {"redteam": ["TestRedTeamCorpusThroughAgentRuns"], "web": ["TestConsoleInBrowser"], "integration": ["TestTracePhoneNumbersRedactedAtRest"]},

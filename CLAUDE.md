@@ -52,7 +52,7 @@ policy/data/         OPA data (license allowlist, …)
 domain-packs/        pluggable data-only bundles; core-ops-demo is the reference pack
 deploy/              compose/ (single node), helm/surya (k8s), airgap/ (bundle.sh, verify.sh, third-party-images.sh)
 web/                 React + TS console, esbuild; src/, test/ (node:test); dist/ is committed + go:embed
-test/                integration/, rls/, dast/, bench/, web/ (browser e2e), chaos/, redteam/ (build tags)
+test/                integration/, rls/, dast/, bench/, web/ (browser e2e), chaos/, redteam/, sandbox/ (build tags)
 internal/console     console API (runs, SSE, metrics, registry reads, studio validate) + static UI/CSP
 internal/telemetry   decision traces (Recorder, redaction) + OTLP GenAI exporter
 internal/testpg      throw-away migrated Postgres per test; internal/testoidc: in-process IdP
@@ -155,6 +155,7 @@ make test-web      # console unit tests, tsc, Chromium e2e vs a real agentgw (ta
 make check-web     # web/dist matches a fresh build of web/src (web-deps, web-build first)
 make test-chaos    # NATS/PostgreSQL/Temporal/IdP outages fail closed (tag chaos)
 make test-redteam  # red-team corpus through real AgentRun workflows (tag redteam)
+make test-sandbox  # sandbox on kind: gVisor RuntimeClass, Cilium egress deny, reaper (tag sandbox; Docker, CI job)
 make eval-detection # sentinel catch rate / false positives, detectors vs + baselines (floors enforced)
 make check-tests   # regression gates: test/components.json, Rego test files, ratchets vs base
 make check-deploy  # helm lint/template + kubeconform, compose config, shipped configs load
@@ -162,7 +163,7 @@ make airgap-bundle OUT=<dir>  # offline bundle; deploy/airgap/verify.sh <dir> ch
 make sec-images    # build first-party images + trivy all images (Docker; CI and release only)
 make check-pg-pq   # shipped PostgreSQL 18 image negotiates hybrid PQ TLS, checksums on (Docker; CI)
 make check-updates # Go toolchain / tools.lock behind upstream (daily scan)
-make verify-all    # everything above except sec-images/check-pg-pq/check-updates; CI runs it + sec-images + check-pg-pq
+make verify-all    # everything above except sec-images/check-pg-pq/check-updates/test-sandbox; CI runs those too
 ```
 A `PENDING(Mx)` line is not a pass; for a completed milestone (M0–M6) a missing suite fails.
 DB tests need PostgreSQL server binaries; `scripts/pg-test.sh` starts a throw-away cluster
