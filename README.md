@@ -178,6 +178,7 @@ Roadmap items waiting on outside standards:
 | Production runbooks | [docs/runbooks/](docs/runbooks/README.md) |
 | Compliance control map (ISO 27001, SOC 2, GDPR, DPDP) | [docs/compliance/control-map.md](docs/compliance/control-map.md) |
 | Contracts (Protobuf, JSON Schema) | [contracts/](contracts/) |
+| Roadmap and open-source adoption requirements | [ROADMAP.md](ROADMAP.md), [docs/requirements/oss-adoption.md](docs/requirements/oss-adoption.md) |
 | Repository map for contributors and agents | [CLAUDE.md](CLAUDE.md) |
 | How it was built: the prompt playbook | [docs/prompts.md](docs/prompts.md) |
 
