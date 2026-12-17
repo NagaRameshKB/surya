@@ -15,8 +15,9 @@ import (
 // probe prints the kernel the container sees, then whether it can reach the internet.
 const probe = `cat /proc/version; if curl -sS --max-time 8 -o /dev/null https://1.1.1.1; then echo EGRESS_OPEN; else echo EGRESS_BLOCKED; fi`
 
-// gvisorKernel is the synthetic kernel version gVisor's Sentry reports in /proc/version.
-const gvisorKernel = "4.4.0"
+// gvisorKernel marks the synthetic kernel gVisor's Sentry reports in /proc/version
+// ("Linux version 4.19.0-gvisor ..."); a host kernel under runc never carries it.
+const gvisorKernel = "-gvisor "
 
 // TestSandboxPodIsolated (issue #45): a sandbox built by sandbox.Build runs under the gVisor
 // RuntimeClass and its CiliumNetworkPolicy denies egress the tool manifest did not allow. The
