@@ -18,8 +18,10 @@ import (
 func TestTracePhoneNumbersRedactedAtRest(t *testing.T) {
 	db := testpg.New(t)
 	tid, envs := db.Seed(t, "acme", map[string]string{"dev": "dev"})
-	ctx := tenancy.WithPrincipal(context.Background(), tenancy.Principal{Issuer: "https://idp", Subject: "agent:triage",
-		TenantID: tid, EnvironmentID: envs["dev"], EnvKind: "dev"})
+	ctx := tenancy.WithPrincipal(context.Background(), tenancy.Principal{
+		Issuer: "https://idp", Subject: "agent:triage",
+		TenantID: tid, EnvironmentID: envs["dev"], EnvKind: "dev",
+	})
 	const run = "2e33786a-76f5-4123-9876-543210fedcba"
 	rec := &telemetry.Recorder{DB: db.App}
 	if _, err := rec.Record(ctx, telemetry.Decision{

@@ -52,8 +52,10 @@ func TestReaperPostgresOutageNoRevokeWithoutAudit(t *testing.T) {
 	be := &countingBackend{}
 	b := secrets.NewBroker(pool)
 	b.Register(tid, envs["dev"], "vault", be)
-	pctx := tenancy.WithPrincipal(ctx, tenancy.Principal{Issuer: "https://idp", Subject: "svc",
-		TenantID: tid, EnvironmentID: envs["dev"], EnvKind: "dev"})
+	pctx := tenancy.WithPrincipal(ctx, tenancy.Principal{
+		Issuer: "https://idp", Subject: "svc",
+		TenantID: tid, EnvironmentID: envs["dev"], EnvKind: "dev",
+	})
 	l, err := b.Issue(pctx, secrets.Request{Backend: "vault", TaskID: "t", Tool: "demo/read", Target: "orders", TTL: time.Minute})
 	if err != nil {
 		t.Fatal(err)

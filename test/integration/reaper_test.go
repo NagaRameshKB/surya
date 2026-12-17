@@ -31,8 +31,10 @@ func TestLeaseReaperRevokesAcrossTenants(t *testing.T) {
 	}
 	issue := func(tenant, env, kind string) string {
 		t.Helper()
-		pctx := tenancy.WithPrincipal(ctx, tenancy.Principal{Issuer: "https://idp", Subject: "svc",
-			TenantID: tenant, EnvironmentID: env, EnvKind: kind})
+		pctx := tenancy.WithPrincipal(ctx, tenancy.Principal{
+			Issuer: "https://idp", Subject: "svc",
+			TenantID: tenant, EnvironmentID: env, EnvKind: kind,
+		})
 		l, err := reapers[0].Issue(pctx, secrets.Request{Backend: "pg", TaskID: "t", Tool: "db/query", Target: "orders-ro", TTL: time.Minute})
 		if err != nil {
 			t.Fatal(err)
