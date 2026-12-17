@@ -62,7 +62,8 @@ type gwTarget struct {
 	n        atomic.Int64
 }
 
-func startGW(t *testing.T) *gwTarget {
+// startGW starts the gateway; each opt may edit its config, given the model server's URL.
+func startGW(t *testing.T, opts ...func(cfg *gwconfig.Config, modelURL string)) *gwTarget {
 	t.Helper()
 	ctx := context.Background()
 	tg := &gwTarget{t: t, db: testpg.New(t), model: &provider{}}
@@ -98,6 +99,9 @@ func startGW(t *testing.T) *gwTarget {
 		Name: "local", Provider: "openai_compatible", BaseURL: llm.URL + "/v1",
 		UpstreamModel: "local-up", Tier: "small", ContextWindow: 32000, InPerMTok: 100, OutPerMTok: 100,
 	}}
+	for _, o := range opts {
+		o(&cfg, llm.URL)
+	}
 	key := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("z", 32)))
 	tg.is = testoidc.New(t)
 	v, err := authn.New(ctx, authn.Config{IssuerURL: tg.is.URL, Audience: gwAud})

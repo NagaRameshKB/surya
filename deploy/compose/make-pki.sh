@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Issues the single-node internal PKI for deploy/compose: a local CA, server certificates for
-# NATS, PostgreSQL and Temporal, and client certificates that identify surya-gw and
-# surya-agentgw to NATS and Temporal (ECDSA P-256). Run once on the host, as root, from
+# NATS, PostgreSQL, Temporal and the Ollama TLS relay (ollama-tls), and client certificates that
+# identify surya-gw and surya-agentgw to NATS, Temporal and the relay (ECDSA P-256). Run once on the host, as root, from
 # deploy/compose:
 #
 #   sudo ./make-pki.sh [dir]        # default ./pki
@@ -38,6 +38,8 @@ issue nats nats serverAuth DNS:nats
 issue postgres postgres serverAuth DNS:postgres
 # Temporal services also call each other (and the frontend) with this certificate.
 issue temporal temporal serverAuth,clientAuth DNS:temporal
+# The Ollama TLS relay (surya tls-relay); the gateways reach it as ollama.models.svc.
+issue ollama-tls ollama-tls serverAuth DNS:ollama.models.svc
 issue surya-gw surya-gw clientAuth
 issue surya-agentgw surya-agentgw clientAuth
 chmod 0644 "$dir/ca.crt"
@@ -46,7 +48,8 @@ own() { if [[ $(id -u) -eq 0 ]]; then chown "$1" "$2"; else
   echo "warning: not root; run: sudo chown $1 $2" >&2; fi; }
 own 999:999 "$dir/postgres/tls.key"   # the postgres image's user
 own 1000:1000 "$dir/temporal/tls.key" # the temporal image's user
+own 65532:65532 "$dir/ollama-tls/tls.key"
 own 65532:65532 "$dir/surya-gw/tls.key"
 own 65532:65532 "$dir/surya-agentgw/tls.key"
 # nats/tls.key stays root-owned: the nats image runs as root.
-echo "issued: $dir/ca.crt and tls.{crt,key} for nats, postgres, temporal, surya-gw, surya-agentgw"
+echo "issued: $dir/ca.crt and tls.{crt,key} for nats, postgres, temporal, ollama-tls, surya-gw, surya-agentgw"

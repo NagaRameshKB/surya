@@ -5,6 +5,8 @@ within each section. Last updated: 2026-12-17.
 
 ## In flight
 
+- **OSS-08 (#45) part 2, by 2027-01-23:** tlspolicy and governor suites, lease reaper, sandbox
+  suite (checklist on #45; design `docs/design/oss-08-correctness-gaps.md`).
 - **v0.2 adoption-ready (P0 issues #38–#46):** plan, decisions and open questions in
   `docs/requirements/v0.2-plan.md`. OSS-09 (#46) in review: `CONTRIBUTING.md`, `GOVERNANCE.md` (licence pledge), code of conduct
   (reporting address still to be chosen by Ram), issue forms, DCO check; good first issues #63–#72.
@@ -26,15 +28,10 @@ within each section. Last updated: 2026-12-17.
   4. The halt-audit retry spool is in memory; a pod restart before the database recovers loses
      the record (the halt itself stands).
   5. No load or soak test beyond the kill-switch benchmark.
-- **TLS gaps in Compose:** local model servers over `http://` (agentgw → Temporal and
-  Temporal → PostgreSQL are TLS 1.3 now). Close it, then move `post_quantum_tls` to `required`
-  for the whole process.
 - **Secret lease reaper is not wired:** `secrets.Broker.RevokeExpired` has no caller, so expired
   leases are only revoked by a kill-switch halt or an explicit revoke (credentials still expire
   at their backend). Running it needs a cross-tenant sweep of environments with due leases,
   which the app role cannot list under RLS: a design decision (found 2026-12-14).
-- **Redaction gap:** unseparated 10-digit phone numbers (`9876543210`) are not redacted; the
-  phone rule needs separators.
 - **Test gaps recorded in `test/components.json`:** no out-of-process suite for the governor
   (anomaly → halt), the sandbox (needs a cluster) or tlspolicy (a TLS < 1.3 peer against a
   running gateway). Close them; the gate refuses new ones.
@@ -51,6 +48,7 @@ within each section. Last updated: 2026-12-17.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-17 | OSS-08 part 1 (#45): Compose model link over TLS 1.3 with hybrid groups and mutual TLS (`surya tls-relay` in Ollama's namespace, per-model `tls` block), both Compose gateways on `post_quantum_tls: required`; unseparated phone numbers redacted. Design: `docs/design/oss-08-correctness-gaps.md`. Part 2 (suites, lease reaper, sandbox) tracked on #45 | (this PR) |
 | 2026-12-14 | **v0.1.0 released** (first tag): signed multi-arch images, Helm chart with digests, SBOMs, signed air-gap bundle. Release pipeline fixes from its first runs: PostgreSQL 18 + pgvector before the test gate, skopeo copies by `name@digest`, `verify.sh` finds the pinned cosign | #31–#34 |
 | 2026-12-14 | First-install fixes found by a full `docker compose up`: no mount nested under a read-only mount, agentgw gets `SURYA_KEK`/`SURYA_CACHE_KEY`, shipped gateway configs carry `prompt_keys`, Helm `surya-gw` mounts `gateway.yaml` once; rendered-chart and compose tests in `check-deploy`. Release notes in `docs/releases/`, required for a `.0` release | (release branch) |
 | 2026-12-14 | Security fixes, pre-release audit 2026-12-14 Low findings: identifiers survive redaction in any case and beside NUL, approvals inbox needs `hitl.read` and `tools/list` needs `tool.call.read`, tool arguments forwarded exactly as validated, provider adapters without redirects, length-prefixed cache role scope, run cancel/signal scoped to the run's tenant and environment, last promotion approval re-checks the gate, `verify.sh` needs a signature check or `--unsigned`, allowed OIDC clients enforced on every token, `required` database TLS must verify the certificate, input estimate counts the system prompt | (private repo) |

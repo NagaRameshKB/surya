@@ -25,7 +25,8 @@ router:
   latency_sla_ms: 0
   max_tokens_cap: 16000
 models:
-  # Local, air-gap capable models (OpenAI-compatible servers).
+  # Local, air-gap capable models (OpenAI-compatible servers). Under post_quantum_tls: required
+  # use https:// with a tls block, e.g. behind `surya tls-relay` (deploy/compose: ollama-tls).
   - name: llama-small
     provider: openai_compatible
     base_url: http://ollama.models.svc:11434/v1

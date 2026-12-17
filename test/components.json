@@ -26,7 +26,7 @@
       "chaos": ["TestLLMGatewayPostgresOutageNoCallWithoutAudit", "TestLLMGatewayNATSOutageRefusesCalls", "TestLLMProviderOutageFailsClosed"],
       "dast": ["TestAuthenticationAttacks", "TestAuthorizationAndCrossTenantCache", "TestInputValidationAndAbuse"]
     },
-    "surya": {"integration": ["TestVerticalSlice"], "rls": ["TestCatalogInvariants"]}
+    "surya": {"integration": ["TestVerticalSlice"], "rls": ["TestCatalogInvariants"], "chaos": ["TestModelRelayOutageFailsClosed"], "dast": ["TestModelRelayAttacks"]}
   },
   "modules": {
     "a2agw": {"dast": ["TestA2AIsolationAndCards"]},

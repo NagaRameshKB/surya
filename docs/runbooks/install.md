@@ -46,6 +46,16 @@ the gateways refuse to load: it is a small-order point, against which forged sig
    ```sh
    cd deploy/compose && sudo ./make-pki.sh && cd -   # writes deploy/compose/pki (git-ignored)
    ```
+   It also issues `ollama-tls`, the certificate of the Ollama TLS relay: Ollama listens on
+   loopback only, and `surya tls-relay` (service `ollama-tls`) serves it to the two gateways
+   over TLS 1.3 with hybrid post-quantum groups and their client certificates.
+   Both shipped configs set `post_quantum_tls: required`, which also covers OIDC discovery and
+   JWKS. Check your IdP first; if it cannot negotiate a hybrid group, set
+   `post_quantum_tls: preferred` in both configs (the database link stays `required`) and note
+   that the IdP link is the one holding it back:
+   ```sh
+   surya tls check --required https://idp.example.internal:443
+   ```
    Both DSNs then use TLS: append `sslmode=verify-full sslrootcert=/etc/surya/pki/ca.crt`
    (host `postgres`) to `SURYA_DB_DSN`, and `sslmode=verify-full sslrootcert=<path>/pki/ca.crt` to
    `SURYA_ADMIN_DSN`.
@@ -81,6 +91,14 @@ the gateways refuse to load: it is a small-order point, against which forged sig
 6. Smoke test: open `https://<host>:8444/console/`, sign in, check Mission Control loads and
    `GET /v1/halts/status` reports not halted. Run the [kill-switch drill](killswitch-drill.md).
 7. Check every TLS peer with `surya tls check` ([post-quantum-tls.md](post-quantum-tls.md)).
+
+### Upgrading a compose install from before the Ollama TLS relay
+
+1. Reissue the PKI into a fresh directory so it includes `ollama-tls` (`make-pki.sh` refuses to
+   overwrite a CA): `sudo ./make-pki.sh pki.new && mv pki pki.old && mv pki.new pki`.
+2. In site-edited configs, copy the new `models:` `base_url` and `tls` lines from the shipped
+   `gateway.yaml`, and set `post_quantum_tls: required` in both configs after the IdP check above.
+3. `docker compose up -d` recreates every service with the new certificates.
 
 ### Upgrading a compose install from before service authentication
 

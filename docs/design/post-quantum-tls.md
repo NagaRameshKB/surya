@@ -43,8 +43,9 @@ reports version, group and post-quantum status, so operators can see what `requi
 refuse before turning it on.
 
 Single-node compose now runs NATS and PostgreSQL with TLS 1.3 certificates from a local CA
-(`deploy/compose/make-pki.sh`); gateways get only the CA certificate. Ollama stays plaintext on
-the internal network, which `preferred` allows.
+(`deploy/compose/make-pki.sh`); gateways get only the CA certificate. Ollama stayed plaintext on
+the internal network, which `preferred` allows; since issue #45 it is behind a TLS relay and
+Compose runs `required` ([oss-08-correctness-gaps.md](oss-08-correctness-gaps.md)).
 
 ## Threats (STRIDE)
 

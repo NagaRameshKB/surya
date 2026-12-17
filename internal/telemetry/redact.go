@@ -50,6 +50,10 @@ var digitRules = []rule{
 	{re: regexp.MustCompile(`\b\d{3}-\d{2}-\d{4}\b`), repl: RedSSN},
 	{re: regexp.MustCompile(`\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b`), repl: RedIPv4},
 	{re: regexp.MustCompile(`(?:\+\d{1,3}[ .-]?)?(?:\(\d{2,4}\)[ .-]?)?\d{2,5}(?:[ .-]\d{2,5}){0,3}`), repl: RedPhone, check: phoneDigits},
+	// Unseparated numbers (issue #45): E.164 "+" and 10-13 digits; 10 digits starting 2-9
+	// (NANP area codes and Indian mobiles); "0" trunk prefix + 10 digits starting 2-9. Runs of
+	// 10 or 13 digits starting with 1 are left alone: they are Unix timestamps (s, ms) until 2033.
+	{re: regexp.MustCompile(`(?:\+\d{10,13}|\b0?[2-9]\d{9})\b`), repl: RedPhone},
 }
 
 // Redact replaces personal data and credentials in s. It is applied to every log line and

@@ -48,11 +48,22 @@ func TestConfigRejectsUnsafeValues(t *testing.T) {
 		"hmac jwt algorithm":     {"algorithms: [RS256, ES256, EdDSA]", "algorithms: [RS256, HS256]"},
 		"none jwt algorithm":     {"algorithms: [RS256, ES256, EdDSA]", "algorithms: [none]"},
 		"empty nats ca file":     {"nats: {url:", "nats: {ca_file: \"\", url:"},
+		"model tls over http":    {"base_url: http://vllm.models.svc:8000/v1", "base_url: http://vllm.models.svc:8000/v1\n    tls: {ca_file: /ca.crt}"},
+		"model tls without ca":   {"base_url: http://vllm.models.svc:8000/v1", "base_url: https://vllm.models.svc:8443/v1\n    tls: {cert_file: /c, key_file: /k}"},
+		"model tls cert no key":  {"base_url: http://vllm.models.svc:8000/v1", "base_url: https://vllm.models.svc:8443/v1\n    tls: {ca_file: /ca.crt, cert_file: /c}"},
+		"model tls unknown key":  {"base_url: http://vllm.models.svc:8000/v1", "base_url: https://vllm.models.svc:8443/v1\n    tls: {ca_file: /ca.crt, insecure: true}"},
 	}
 	for name, c := range cases {
 		if err := mutate(t, c[0], c[1]); err == nil {
 			t.Errorf("%s accepted", name)
 		}
+	}
+}
+
+func TestConfigAcceptsModelTLS(t *testing.T) {
+	if err := mutate(t, "base_url: http://vllm.models.svc:8000/v1",
+		"base_url: https://vllm.models.svc:8443/v1\n    tls: {ca_file: /ca.crt, cert_file: /c, key_file: /k}"); err != nil {
+		t.Fatal(err)
 	}
 }
 
