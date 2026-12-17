@@ -29,6 +29,11 @@ func TestRedactCorpus(t *testing.T) {
 		{"from 10.20.30.40", "from " + RedIPv4},
 		{"call +91 98765 43210", "call " + RedPhone},
 		{"call (415) 555-0134", "call " + RedPhone},
+		{"call 9876543210 now", "call " + RedPhone + " now"}, // issue #45: no separators
+		{"call +919876543210", "call " + RedPhone},
+		{"call +14155550134.", "call " + RedPhone + "."},
+		{"call 09876543210", "call " + RedPhone},
+		{"phone=4155550134&x=1", "phone=" + RedPhone + "&x=1"},
 		{"Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345", "Authorization: Bearer " + RedSecret},
 		{"key sk-abcdefghijklmnop1234", "key " + RedSecret},
 		{"aws " + "AKIA" + "ABCDEFGHIJKLMNOP", "aws " + RedSecret}, // split so secret scanners see no literal key
@@ -48,6 +53,15 @@ func TestRedactLeavesNonPII(t *testing.T) {
 		"version 1.2.3 released",
 		"latency 250 ms at p99",
 		"ticket SR-20231 opened",
+	}
+	// Unix timestamps in seconds and milliseconds, and other long digit runs, are not phones.
+	for _, s := range []string{
+		"at 1765432100 done", "ts=1765432100123", "seq 12345678901234", "n 0123456789",
+		"id_9876543210", "sha256 9876543210987654321098765432109876543210987654321098765432109f",
+	} {
+		if got := Redact(s); got != s {
+			t.Errorf("over-redacted %q -> %q", s, got)
+		}
 	}
 	for _, s := range keep {
 		if got := Redact(s); strings.Contains(got, "[REDACTED:CARD]") || strings.Contains(got, "[REDACTED:IPV4]") {

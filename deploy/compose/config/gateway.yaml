@@ -2,7 +2,7 @@
 # from deploy/gateway/gateway.example.yaml where the site allows egress.
 apiVersion: surya.dev/v1
 kind: GatewayConfig
-post_quantum_tls: preferred   # "required" once the Temporal and model links are hybrid too (install.md)
+post_quantum_tls: required   # every link is hybrid post-quantum; check the IdP first (install.md)
 database_post_quantum_tls: required   # PostgreSQL 18 with ssl_groups: hybrid only
 listen: ":8080"
 tls: {cert_file: /etc/surya/tls/tls.crt, key_file: /etc/surya/tls/tls.key}
@@ -18,7 +18,8 @@ router: {latency_sla_ms: 0, max_tokens_cap: 16000}
 models:
   - name: llama-small
     provider: openai_compatible
-    base_url: http://ollama.models.svc:11434/v1
+    base_url: https://ollama.models.svc:11443/v1   # ollama-tls relay (compose.yaml)
+    tls: {ca_file: /etc/surya/pki/ca.crt, cert_file: /etc/surya/pki/client/tls.crt, key_file: /etc/surya/pki/client/tls.key}
     upstream_model: llama3.2:3b
     tier: small
     input_micro_usd_per_mtok: 0
@@ -27,7 +28,8 @@ models:
     p50_latency_ms: 300
   - name: bge-small
     provider: openai_compatible
-    base_url: http://ollama.models.svc:11434/v1
+    base_url: https://ollama.models.svc:11443/v1   # ollama-tls relay (compose.yaml)
+    tls: {ca_file: /etc/surya/pki/ca.crt, cert_file: /etc/surya/pki/client/tls.crt, key_file: /etc/surya/pki/client/tls.key}
     upstream_model: bge-small-en-v1.5
     tier: small
     embedding: true

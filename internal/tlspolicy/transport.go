@@ -1,6 +1,7 @@
 package tlspolicy
 
 import (
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net/http"
@@ -37,4 +38,33 @@ func (m Mode) HardenDefaultTransport() error {
 	}
 	m.HardenTransport(t)
 	return nil
+}
+
+// LinkTransport returns a new transport for one outbound link (a model server) that trusts
+// caFile instead of the system roots and, when certFile is set, presents that client
+// certificate. It follows the policy like every other transport, so the internal CA is
+// trusted for this link only and never added to the process's roots.
+func (m Mode) LinkTransport(caFile, certFile, keyFile string) (*http.Transport, error) {
+	if caFile == "" || (certFile == "") != (keyFile == "") {
+		return nil, errors.New("tlspolicy: a link needs ca_file, and cert_file and key_file go together")
+	}
+	c, err := m.Client(caFile, "")
+	if err != nil {
+		return nil, err
+	}
+	if certFile != "" {
+		cert, err := tls.LoadX509KeyPair(certFile, keyFile)
+		if err != nil {
+			return nil, fmt.Errorf("tlspolicy: client certificate: %w", err)
+		}
+		c.Certificates = []tls.Certificate{cert}
+	}
+	base, ok := http.DefaultTransport.(*http.Transport)
+	if !ok {
+		return nil, errors.New("tlspolicy: http.DefaultTransport is not an *http.Transport")
+	}
+	t := base.Clone()
+	t.TLSClientConfig = c
+	m.HardenTransport(t)
+	return t, nil
 }

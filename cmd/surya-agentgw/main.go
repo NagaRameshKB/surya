@@ -95,7 +95,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 			return err
 		}
 		gw, err := gwconfig.BuildGateway(ctx, gcfg, gwconfig.Deps{
-			DB: pool, Getenv: getenv, Log: log, Halt: p.State, Gov: p.Bus,
+			DB: pool, Getenv: getenv, Log: log, Halt: p.State, Gov: p.Bus, TLSMode: mode,
 		})
 		if err != nil {
 			return err

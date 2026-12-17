@@ -3,11 +3,13 @@ package gwconfig
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -16,6 +18,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 	"github.com/NagaRameshKB/surya/internal/testpg"
 	"github.com/NagaRameshKB/surya/internal/tlspolicy"
+	"github.com/NagaRameshKB/surya/internal/tlspolicy/tlstest"
 )
 
 var key = base64.StdEncoding.EncodeToString(make([]byte, 32))
@@ -155,3 +158,61 @@ func (openGov) Check(context.Context, suryav1.TelemetryKind, string, string, str
 	return nil
 }
 func (openGov) Spent(context.Context, int64) {}
+
+// TestModelTLSLink: a model with a tls block reaches a mutual-TLS server (the Compose Ollama
+// relay) with its own CA and client certificate; other models keep the shared client.
+func TestModelTLSLink(t *testing.T) {
+	ca := tlstest.NewCA(t)
+	srv, client := ca.Leaf(t, "ollama-tls", false), ca.Leaf(t, "surya-gw", true)
+	pool := x509.NewCertPool()
+	pem, err := os.ReadFile(ca.CertFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.AppendCertsFromPEM(pem)
+	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	s.TLS = tlspolicy.Required.Apply(&tls.Config{
+		Certificates: []tls.Certificate{srv.Cert}, ClientCAs: pool,
+		ClientAuth: tls.RequireAndVerifyClientCert,
+	})
+	s.StartTLS()
+	t.Cleanup(s.Close)
+
+	m := Model{Name: "local", BaseURL: s.URL + "/v1", TLS: &ModelTLS{CAFile: ca.CertFile, CertFile: client.CertFile, KeyFile: client.KeyFile}}
+	hc, err := modelClient(m, tlspolicy.Required, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := hc.Get(s.URL)
+	if err != nil {
+		t.Fatalf("model link: %v", err)
+	}
+	_ = resp.Body.Close()
+	shared := &http.Client{}
+	if got, _ := modelClient(Model{Name: "x"}, tlspolicy.Required, shared); got != shared {
+		t.Error("model without tls did not keep the shared client")
+	}
+	for name, edit := range map[string]func(*Model){
+		"http base url": func(m *Model) { m.BaseURL = "http://127.0.0.1:1/v1" },
+		"missing ca":    func(m *Model) { m.TLS = &ModelTLS{CAFile: "/nonexistent.pem"} },
+		"no ca":         func(m *Model) { m.TLS = &ModelTLS{CertFile: client.CertFile, KeyFile: client.KeyFile} },
+	} {
+		bad := m
+		edit(&bad)
+		if _, err := modelClient(bad, tlspolicy.Required, nil); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	// BuildGateway fails closed on a broken model tls block and on an unknown mode.
+	ok := Deps{DB: noDB{}, Getenv: env(nil), Halt: openHalt{}, Gov: openGov{}}
+	cfg := testConfig("http://127.0.0.1:1")
+	cfg.Models[0].BaseURL, cfg.Models[0].TLS = "https://127.0.0.1:1/v1", &ModelTLS{CAFile: "/nonexistent.pem"}
+	if _, err := BuildGateway(context.Background(), cfg, ok); err == nil {
+		t.Error("gateway built with an unreadable model CA")
+	}
+	cfg = testConfig("http://127.0.0.1:1")
+	cfg.PostQuantumTLS = "off"
+	if _, err := BuildGateway(context.Background(), cfg, ok); err == nil {
+		t.Error("gateway built with an unknown post_quantum_tls mode")
+	}
+}

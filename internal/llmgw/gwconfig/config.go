@@ -29,6 +29,16 @@ type Model struct {
 	ContextWindow     int64  `json:"context_window_tokens"`
 	P50LatencyMS      int64  `json:"p50_latency_ms"`
 	Effort            string `json:"effort"`
+	// TLS trusts an internal CA for this model only, and may present a client certificate
+	// (deploy/compose: the Ollama TLS relay). Needs an https:// base_url.
+	TLS *ModelTLS `json:"tls"`
+}
+
+// ModelTLS is a model link's own trust root and optional client certificate.
+type ModelTLS struct {
+	CAFile   string `json:"ca_file"`
+	CertFile string `json:"cert_file"`
+	KeyFile  string `json:"key_file"`
 }
 
 // Config mirrors gatewayconfig.v1.json.

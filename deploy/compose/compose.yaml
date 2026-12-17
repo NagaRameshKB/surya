@@ -7,7 +7,10 @@
 # (never an .env file).
 # Data services sit on an internal network with no route out; only the two gateways publish.
 # Local model servers sit on their own internal network ("models"), so a compromised model
-# server cannot reach NATS, Temporal or PostgreSQL.
+# server cannot reach NATS, Temporal or PostgreSQL. Ollama has no TLS listener: it binds to
+# loopback, and ollama-tls (surya tls-relay) terminates TLS 1.3 with hybrid post-quantum groups
+# and mutual TLS in Ollama's network namespace, so plaintext never crosses a network and both
+# gateways run post_quantum_tls: required (docs/design/oss-08-correctness-gaps.md).
 # NATS, PostgreSQL and Temporal speak TLS 1.3 with certificates from ./pki
 # (deploy/compose/make-pki.sh; docs/runbooks/install.md, "Internal TLS"). NATS and Temporal
 # also require a client certificate: each gateway gets its own, and NATS limits what each one
@@ -123,9 +126,36 @@ services:
   # Local models (MIT). Weights are loaded offline into the volume (docs/runbooks/airgap.md).
   ollama:
     image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    environment:
+      OLLAMA_HOST: 127.0.0.1:11434   # loopback only: reachable through ollama-tls alone
     volumes: [models:/root/.ollama]
     networks:
       models: {aliases: [ollama.models.svc]}
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # TLS 1.3 in front of Ollama: hybrid post-quantum groups only, client certificates from ./pki
+  # (surya-gw, surya-agentgw) only. It shares Ollama's network namespace, so its plaintext
+  # upstream is loopback; the gateways call https://ollama.models.svc:11443.
+  ollama-tls:
+    image: ${SURYA_REGISTRY:-localhost/surya}/surya:${SURYA_VERSION:-dev}
+    command:
+      - tls-relay
+      - --listen=:11443
+      - --upstream=127.0.0.1:11434
+      - --cert=/etc/surya/pki/ollama-tls/tls.crt
+      - --key=/etc/surya/pki/ollama-tls/tls.key
+      - --client-ca=/etc/surya/pki/ca.crt
+      - --allow-cn=surya-gw,surya-agentgw
+    network_mode: service:ollama
+    volumes:
+      - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
+      - ./pki/ollama-tls:/etc/surya/pki/ollama-tls:ro
+    depends_on:
+      ollama: {condition: service_started}
+    read_only: true
+    user: "65532:65532"
+    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 

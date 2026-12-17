@@ -35,6 +35,9 @@ type Deps struct {
 	Gov    llmgw.Governor                  // supervisory governor (M4, required): *governor.Bus
 	Log    *slog.Logger
 	HTTP   *http.Client // provider client; nil = default with timeout
+	// TLSMode is the process's TLS policy for model links with their own tls block. Empty
+	// parses cfg.PostQuantumTLS (surya-agentgw passes its own, which governs that process).
+	TLSMode tlspolicy.Mode
 }
 
 // PolicyVersion is the SHA-256 of the embedded authorization policy; it is part of every
@@ -67,6 +70,22 @@ func provider(m Model, getenv func(string) string, hc *http.Client) (llmgw.Provi
 		return llmgw.NewAnthropic(m.BaseURL, key, m.Effort, hc), nil
 	}
 	return nil, fmt.Errorf("gwconfig: unknown provider %q", m.Provider)
+}
+
+// modelClient returns the HTTP client for one model: its own transport when the model has a
+// tls block (internal CA, optional client certificate), else the shared client.
+func modelClient(m Model, mode tlspolicy.Mode, shared *http.Client) (*http.Client, error) {
+	if m.TLS == nil {
+		return shared, nil
+	}
+	if !strings.HasPrefix(m.BaseURL, "https://") {
+		return nil, fmt.Errorf("gwconfig: model %q has a tls block but base_url is not https://", m.Name)
+	}
+	t, err := mode.LinkTransport(m.TLS.CAFile, m.TLS.CertFile, m.TLS.KeyFile)
+	if err != nil {
+		return nil, fmt.Errorf("gwconfig: model %q: %w", m.Name, err)
+	}
+	return &http.Client{Transport: t, Timeout: 10 * time.Minute}, nil
 }
 
 // Build wires the gateway and returns its HTTP handler.
@@ -123,8 +142,18 @@ func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, erro
 		g.MaxTokensCap = 16000
 	}
 	g.DefaultMaxTokens = min(g.DefaultMaxTokens, g.MaxTokensCap)
+	mode := d.TLSMode
+	if mode == "" {
+		if mode, err = tlspolicy.Parse(cfg.PostQuantumTLS); err != nil {
+			return nil, err
+		}
+	}
 	for _, m := range cfg.Models {
-		p, err := provider(m, d.Getenv, d.HTTP)
+		hc, err := modelClient(m, mode, d.HTTP)
+		if err != nil {
+			return nil, err
+		}
+		p, err := provider(m, d.Getenv, hc)
 		if err != nil {
 			return nil, err
 		}

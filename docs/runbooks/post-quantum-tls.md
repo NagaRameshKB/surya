@@ -41,7 +41,7 @@ Each line says the TLS version, the negotiated group and whether it is post-quan
 | Temporal | frontend built with Go 1.24+ | Set `temporal.tls`; `required` refuses a plaintext Temporal link. |
 | Kubernetes API (sandbox) | Kubernetes 1.33+ (Go 1.24+) | |
 | OIDC provider | its TLS terminator supports X25519MLKEM768 | Many IdPs sit behind a CDN or load balancer: check that, not the IdP. |
-| Model providers | their edge supports X25519MLKEM768 | Check with `surya tls check`; local models over `http://` on loopback are allowed in both modes. |
+| Model providers | their edge supports X25519MLKEM768 | Check with `surya tls check`; local models over `http://` on loopback are allowed in both modes. A local model server without TLS (Ollama) goes behind `surya tls-relay` in its network namespace, as `deploy/compose` does; give the model a `tls` block (`ca_file`, client `cert_file`/`key_file`). |
 
 Login tokens themselves are still signed with classical algorithms (RS256, ES256, EdDSA):
 post-quantum JOSE signatures are not standardised yet (issue 11). `oidc.algorithms` narrows

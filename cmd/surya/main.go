@@ -7,6 +7,7 @@
 //	surya db create-tenant --name <n> --env dev=dev --env prod=prod
 //	surya keys generate [--alg ed25519|ed25519+mldsa65] | surya keys public < seed
 //	surya tls check [--required] [--ca file] postgres://db:5432 https://idp:443 ...
+//	surya tls-relay --upstream 127.0.0.1:11434 --cert f --key f --client-ca f --allow-cn a,b
 //
 // Database access uses SURYA_AUDIT_DSN (connect as surya_auditor; never pass passwords as flags).
 package main
@@ -19,6 +20,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/NagaRameshKB/surya/internal/audit"
 )
@@ -37,6 +39,9 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, env func(str
 	if len(args) >= 2 && args[0] == "tls" && args[1] == "check" {
 		return tlsCheck(ctx, args[2:], out, errOut)
 	}
+	if len(args) >= 1 && args[0] == "tls-relay" {
+		return tlsRelay(ctx, args[1:], errOut)
+	}
 	if len(args) >= 2 && args[0] == "release" && args[1] == "bundle" {
 		return releaseBundle(args[2:], out, errOut)
 	}
@@ -46,6 +51,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer, env func(str
 		fmt.Fprintln(errOut, "       surya db migrate | surya db create-tenant --name <n> --env <name>=<kind> ...")
 		fmt.Fprintln(errOut, "       surya keys generate [--alg ed25519|ed25519+mldsa65] | surya keys public < seed")
 		fmt.Fprintln(errOut, "       surya tls check [--required] [--ca file] <https|tls|postgres|nats>://host:port ...")
+		fmt.Fprintln(errOut, "       "+strings.TrimPrefix(tlsRelayUsage, "usage: "))
 		return 2
 	}
 	fs := flag.NewFlagSet("surya audit "+args[1], flag.ContinueOnError)
