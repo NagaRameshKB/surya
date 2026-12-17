@@ -180,13 +180,15 @@ func (w *writer) file(rel string, data []byte, mode os.FileMode, owner int) {
 		return
 	}
 	if filepath.Base(filepath.Dir(p)) == secretsDir {
-		w.err = os.Chmod(filepath.Dir(p), 0o700)
+		w.err = os.Chmod(filepath.Dir(p), 0o700) // #nosec G302 -- a directory: owner-only, needs x to enter
 	}
 	// Write a temporary file and rename it over p: a re-run replaces a file that was handed to
 	// another user (Dex's config) without needing to open it.
 	tmp := p + ".tmp"
 	if w.err == nil {
-		w.err = os.WriteFile(tmp, data, mode) // #nosec G306 -- certificates are public; keys get 0600
+		// #nosec G306 G703 -- certificates are public, keys get 0600; the operator names the
+		// directory and the CLI runs with the operator's own permissions (no boundary to cross).
+		w.err = os.WriteFile(tmp, data, mode)
 	}
 	if w.err == nil {
 		w.err = os.Chmod(tmp, mode)

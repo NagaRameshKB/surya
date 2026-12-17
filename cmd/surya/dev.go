@@ -83,6 +83,8 @@ func devClean(args []string, out, errOut io.Writer) int {
 	if !ok {
 		return 2
 	}
+	// #nosec G703 -- the operator names the directory; the CLI runs with the operator's own
+	// permissions, and only a directory that init wrote (it holds the release seed) is cleaned.
 	if _, err := os.Stat(filepath.Join(dir, secretsDir, "SURYA_RELEASE_SEED")); err != nil {
 		fmt.Fprintln(errOut, "dev clean: not a quick-start directory:", dir)
 		return 1
@@ -93,7 +95,7 @@ func devClean(args []string, out, errOut io.Writer) int {
 		return 1
 	}
 	for _, e := range entries {
-		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil { // #nosec G703 -- entries of that directory
 			fmt.Fprintln(errOut, "dev clean:", err)
 			return 1
 		}

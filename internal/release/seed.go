@@ -17,6 +17,8 @@ var ErrNotDevelopment = errors.New("release: seeding without GitHub is for the q
 
 // SeedBinding is the fixed binding the quick start's bundles are recorded under. No GitHub
 // delivery can match it: the repository id is not a real one and no webhook secret exists.
+//
+// #nosec G101 -- WebhookSecretEnv names an environment variable that is never set; no credential.
 var SeedBinding = Binding{
 	RepositoryID: 1, Repository: "local/quickstart", Branch: "main",
 	Workflow: ".github/workflows/quickstart.yml", PackPath: ".", WebhookSecretEnv: "SURYA_QUICKSTART_NO_WEBHOOK",

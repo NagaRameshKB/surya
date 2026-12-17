@@ -235,7 +235,7 @@ func writeDex(dir, tid, envID string, sec map[string]string) error {
 func readSecrets(dir string) (map[string]string, error) {
 	sec := map[string]string{}
 	for _, n := range devSecrets {
-		raw, err := os.ReadFile(filepath.Join(dir, secretsDir, n)) // #nosec G304 -- the quick-start dir
+		raw, err := os.ReadFile(filepath.Join(dir, secretsDir, n)) // #nosec G304 G703 -- operator-named quick-start dir, fixed names
 		if err != nil {
 			return nil, fmt.Errorf("not a quick-start directory (%w)", err)
 		}

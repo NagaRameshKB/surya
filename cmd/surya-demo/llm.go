@@ -178,7 +178,7 @@ func embed(text string) []float32 {
 	for i := 0; i < Dims; i += 8 {
 		h := sha256.Sum256(fmt.Appendf(nil, "%d:%s", i, text))
 		for j := 0; j < 8 && i+j < Dims; j++ {
-			x := float64(int32(binary.LittleEndian.Uint32(h[j*4:]))) / math.MaxInt32
+			x := float64(binary.LittleEndian.Uint32(h[j*4:]))/math.MaxUint32*2 - 1 // in [-1, 1]
 			v[i+j] = float32(x)
 			norm += x * x
 		}
