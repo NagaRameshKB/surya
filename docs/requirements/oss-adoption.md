@@ -187,6 +187,7 @@ contributors and users know what will always be free.
   decision first (a cross-tenant sweep under RLS).
 - **Acceptance.** Each item is removed from STATUS "Next" and the matching entry in
   `test/components.json` names a real suite test.
+- **Design.** [oss-08-correctness-gaps.md](../design/oss-08-correctness-gaps.md) (proposed).
 - **Boundary.** Open-source forever.
 
 ### OSS-09 Contributor on-ramp and licence pledge
