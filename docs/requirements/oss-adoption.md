@@ -1,6 +1,6 @@
 # Open-source adoption requirements
 
-Status: **approved** 2026-12-17. P0 tracked as issues #38–#46; P1 and P2 become issues when they are scheduled. Last updated: 2026-12-17.
+Status: **approved** 2026-12-17. Tracked as issues #38–#57. Last updated: 2026-12-17.
 
 SURYA v0.1.0 is secure but hard to adopt. All ten invariants hold and are tested, yet a new
 user needs an OIDC provider, a PKI, seven secrets and four services before the first governed
@@ -17,7 +17,7 @@ contributors and users know what will always be free.
   a dropped requirement is marked **withdrawn**, never renumbered.
 - **P0** blocks adoption: without it most evaluations stop. **P1** makes SURYA the better choice
   once it is being evaluated. **P2** deepens the lead and can wait.
-- Each scheduled requirement is one GitHub issue labelled
+- Each requirement is one GitHub issue labelled
   `priority:P0|P1|P2` and `edition:oss`, in the milestone for its priority (below).
 - A requirement is not a design. Work outside the milestone specs still needs a design doc in
   `docs/design/` and a human approval gate before code (CLAUDE.md, Rule 22), and every change
@@ -28,7 +28,7 @@ contributors and users know what will always be free.
 | Priority | Milestone | Target |
 |---|---|---|
 | P0 | `v0.2 adoption-ready` | by 2027-01-31 |
-| P1 | `v0.3 production-ready` (issues created when scheduled) | by 2027-03-14 |
+| P1 | `v0.3 production-ready` | by 2027-03-14 |
 | P2 | `later` | unscheduled |
 
 ## Who we are designing for
@@ -70,17 +70,17 @@ contributors and users know what will always be free.
 | [OSS-07](#oss-07-sentinel-false-positives-below-1-in-18) | Sentinel false positives below 1 in 18 | P0 | [#44](https://github.com/NagaRameshKB/surya/issues/44) |
 | [OSS-08](#oss-08-close-the-known-correctness-gaps) | Close the known correctness gaps | P0 | [#45](https://github.com/NagaRameshKB/surya/issues/45) |
 | [OSS-09](#oss-09-contributor-on-ramp-and-licence-pledge) | Contributor on-ramp and licence pledge | P0 | [#46](https://github.com/NagaRameshKB/surya/issues/46) |
-| [OSS-10](#oss-10-lite-profile) | Lite profile | P1 | later |
-| [OSS-11](#oss-11-adapters-for-crewai-google-adk-and-the-claude-agent-sdk) | Adapters for CrewAI, Google ADK and the Claude Agent SDK | P1 | later |
-| [OSS-12](#oss-12-spend-firewall) | Spend firewall | P1 | later |
-| [OSS-13](#oss-13-mcp-supply-chain-shield) | MCP supply-chain shield | P1 | later |
-| [OSS-14](#oss-14-owasp-agentic-top-10-mapping-and-red-team-report) | OWASP Agentic Top 10 mapping and red-team report | P1 | later |
-| [OSS-15](#oss-15-documentation-site-and-reference-architectures) | Documentation site and reference architectures | P1 | later |
-| [OSS-16](#oss-16-versioning-and-upgrade-promise) | Versioning and upgrade promise | P1 | later |
-| [OSS-17](#oss-17-works-alongside-existing-identity-and-security-tools) | Works alongside existing identity and security tools | P2 | later |
-| [OSS-18](#oss-18-policy-replay-single-cluster) | Policy replay (single cluster) | P2 | later |
-| [OSS-19](#oss-19-cryptographic-inventory-report) | Cryptographic inventory report | P2 | later |
-| [OSS-20](#oss-20-stable-extension-points) | Stable extension points | P2 | later |
+| [OSS-10](#oss-10-lite-profile) | Lite profile | P1 | [#47](https://github.com/NagaRameshKB/surya/issues/47) |
+| [OSS-11](#oss-11-adapters-for-crewai-google-adk-and-the-claude-agent-sdk) | Adapters for CrewAI, Google ADK and the Claude Agent SDK | P1 | [#48](https://github.com/NagaRameshKB/surya/issues/48) |
+| [OSS-12](#oss-12-spend-firewall) | Spend firewall | P1 | [#49](https://github.com/NagaRameshKB/surya/issues/49) |
+| [OSS-13](#oss-13-mcp-supply-chain-shield) | MCP supply-chain shield | P1 | [#50](https://github.com/NagaRameshKB/surya/issues/50) |
+| [OSS-14](#oss-14-owasp-agentic-top-10-mapping-and-red-team-report) | OWASP Agentic Top 10 mapping and red-team report | P1 | [#51](https://github.com/NagaRameshKB/surya/issues/51) |
+| [OSS-15](#oss-15-documentation-site-and-reference-architectures) | Documentation site and reference architectures | P1 | [#52](https://github.com/NagaRameshKB/surya/issues/52) |
+| [OSS-16](#oss-16-versioning-and-upgrade-promise) | Versioning and upgrade promise | P1 | [#53](https://github.com/NagaRameshKB/surya/issues/53) |
+| [OSS-17](#oss-17-works-alongside-existing-identity-and-security-tools) | Works alongside existing identity and security tools | P2 | [#54](https://github.com/NagaRameshKB/surya/issues/54) |
+| [OSS-18](#oss-18-policy-replay-single-cluster) | Policy replay (single cluster) | P2 | [#55](https://github.com/NagaRameshKB/surya/issues/55) |
+| [OSS-19](#oss-19-cryptographic-inventory-report) | Cryptographic inventory report | P2 | [#56](https://github.com/NagaRameshKB/surya/issues/56) |
+| [OSS-20](#oss-20-stable-extension-points) | Stable extension points | P2 | [#57](https://github.com/NagaRameshKB/surya/issues/57) |
 
 ## P0: adoption blockers (`v0.2 adoption-ready`)
 
