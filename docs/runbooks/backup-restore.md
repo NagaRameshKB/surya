@@ -40,9 +40,9 @@ NATS halt state is small and is rebuilt by a drill, so it is not backed up; see 
    pg_restore -U surya_admin --clean --if-exists -d surya surya-<date>.dump
    pg_restore -U surya_admin --clean --if-exists -d temporal temporal-<date>.dump
    ```
-   Restoring needs the role definitions (`surya_owner`, `surya_app`, `surya_auditor`); on a new
-   cluster run `surya db migrate` against an empty database first, which creates them, then
-   restore with `--clean`.
+   Restoring needs the role definitions (`surya_owner`, `surya_app`, `surya_auditor`,
+   `surya_reaper`); on a new cluster run `surya db migrate` against an empty database first,
+   which creates them, then restore with `--clean`.
 3. Verify every tenant's ledger against the recorded anchor:
    ```sh
    surya audit verify --tenant <uuid> --expect-head <seq>:<hash>

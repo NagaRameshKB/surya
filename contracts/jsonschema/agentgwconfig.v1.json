@@ -87,6 +87,7 @@
     },
     "call_timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 300},
     "hitl_ttl_seconds": {"type": "integer", "minimum": 60, "maximum": 604800},
+    "lease_reaper_interval_seconds": {"description": "How often the secret lease reaper revokes expired leases and retries unconfirmed revocations in every environment (issue 45). Default 30.", "type": "integer", "minimum": 5, "maximum": 300},
     "nats": {
       "description": "Kill-switch and governor bus (M4). Required: without it the process stays halted.",
       "type": "object", "additionalProperties": false, "required": ["url"],
