@@ -15,7 +15,7 @@ import (
 //	surya dev init --src <repo> --out <dir>         generate keys, certificates and configs
 //	surya dev env --dir <dir>                        print the exports compose needs (stdout)
 //	surya dev seed --src <repo> --dir <dir>          tenant, pack and Dex users (database up)
-//	surya dev walkthrough --dir <dir> [--auto] [--assert]   the scripted demo
+//	surya dev walkthrough --dir <dir> [--auto]   the scripted demo; non-zero if a step goes wrong
 //	surya dev users --dir <dir>                      print the sign-in users and passwords
 //	surya dev clean --dir <dir>                      delete everything init and seed wrote
 func devCommand(ctx context.Context, args []string, out, errOut io.Writer, env func(string) string) int {

@@ -7,6 +7,7 @@
 #   deploy/quickstart/quickstart.sh demo    # the scripted walkthrough (add --auto to self-approve)
 #   deploy/quickstart/quickstart.sh down    # stop, delete volumes and every generated file
 #   deploy/quickstart/quickstart.sh trust   # optional: trust the name-constrained development CA
+#   deploy/quickstart/quickstart.sh compose logs surya-agentgw   # any docker compose command
 #
 # Secrets go from the generated directory to `docker compose` through this shell's environment
 # only; nothing is written to an .env file.
@@ -114,5 +115,6 @@ case "$cmd" in
   demo) demo "$@" ;;
   down) down ;;
   trust) trust ;;
-  *) echo "usage: $0 up|demo|down|trust" >&2; exit 2 ;;
+  compose) load_env; compose "$@" ;;
+  *) echo "usage: $0 up|demo|down|trust|compose <args>" >&2; exit 2 ;;
 esac

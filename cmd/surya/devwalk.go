@@ -24,7 +24,7 @@ import (
 
 // walk drives the quick-start demo against the running stack (docs/design/quickstart.md,
 // section 10): a write blocked for approval, the human approval, a quarantined tool output and
-// a kill-switch halt. Each step waits for its outcome; with assert, a wrong one fails.
+// a kill-switch halt. Each step waits for its outcome; a wrong one fails the command.
 type walk struct {
 	agentgw, dex string
 	http         *http.Client
@@ -41,10 +41,9 @@ func devWalkthrough(ctx context.Context, args []string, out, errOut io.Writer) i
 	dir := fs.String("dir", "", "quick-start directory")
 	agentgw := fs.String("agentgw", "https://surya-agentgw:8444", "agent gateway URL")
 	auto := fs.Bool("auto", false, "approve through the API instead of waiting for you in the console")
-	assert := fs.Bool("assert", false, "exit non-zero unless every step has the expected outcome (CI)")
 	wait := fs.Duration("wait", 3*time.Minute, "how long each step may take")
 	if err := fs.Parse(args); err != nil || *dir == "" {
-		fmt.Fprintln(errOut, "usage: surya dev walkthrough --dir <dir> [--auto] [--assert] [--agentgw url]")
+		fmt.Fprintln(errOut, "usage: surya dev walkthrough --dir <dir> [--auto] [--agentgw url]")
 		return 2
 	}
 	w, err := newWalk(filepath.Clean(*dir), *agentgw, *auto, *wait, out)
@@ -53,9 +52,7 @@ func devWalkthrough(ctx context.Context, args []string, out, errOut io.Writer) i
 	}
 	if err != nil {
 		fmt.Fprintln(errOut, "walkthrough:", err)
-		if *assert {
-			return 1
-		}
+		return 1 // a step without its expected outcome fails the command (CI runs it)
 	}
 	return 0
 }

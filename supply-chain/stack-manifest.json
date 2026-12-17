@@ -133,6 +133,12 @@
    "scope": "identity"
   },
   {
+   "name": "dex",
+   "version": "2.46.1",
+   "license": "Apache-2.0",
+   "scope": "identity"
+  },
+  {
    "name": "coreos/go-oidc",
    "version": "proposed",
    "license": "Apache-2.0",
