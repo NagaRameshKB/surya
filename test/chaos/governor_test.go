@@ -4,11 +4,13 @@ package chaos
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/NagaRameshKB/surya/internal/killswitch"
+	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 )
 
@@ -24,6 +26,9 @@ func TestGovernorLoopHaltsRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(other.Close)
+	// A new process starts halted until it sees a verified RESUMED value and a heartbeat; wait
+	// for that so the checks below see the run halt and not the start-up state.
+	kstest.WaitRunning(t, other.State)
 	agent := tg.tok("agent:ops-bot", "agent_runtime")
 	const run, calm = "7f3c2a10-0000-4000-8000-0000000000a1", "7f3c2a10-0000-4000-8000-0000000000a2"
 	call := func(runID string) reply {
@@ -52,7 +57,7 @@ func TestGovernorLoopHaltsRun(t *testing.T) {
 	if looped.IsZero() {
 		t.Fatal("the governor never stopped a run repeating the same tool call")
 	}
-	waitFor(t, "the halt to reach another process", func() bool { return other.State.Check(key) != nil })
+	waitFor(t, "the halt to reach another process", func() bool { return errors.Is(other.State.Check(key), killswitch.ErrRunHalted) })
 	if d := time.Since(looped); d > 2*time.Second {
 		t.Errorf("halt reached another process after %v", d)
 	}
@@ -68,8 +73,16 @@ func TestGovernorLoopHaltsRun(t *testing.T) {
 	if r := call(calm); !ok(r) {
 		t.Fatalf("another run was refused by one run's loop: %s", r.body)
 	}
-	if other.State.Check("") != nil {
+	if err := other.State.Check(""); errors.Is(err, killswitch.ErrGlobalHalt) {
 		t.Fatal("a run loop halted the whole platform")
+	}
+	var global int
+	if err := tg.db.Admin.QueryRow(context.Background(), `SELECT count(*) FROM surya.audit_records
+		WHERE event_type = 'killswitch.halt' AND payload::jsonb->>'scope' = 'global'`).Scan(&global); err != nil {
+		t.Fatal(err)
+	}
+	if global != 0 {
+		t.Fatalf("a run loop issued %d global halts", global)
 	}
 	var n int
 	if err := tg.db.Admin.QueryRow(context.Background(), `SELECT count(*) FROM surya.audit_records

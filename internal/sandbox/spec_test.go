@@ -150,3 +150,34 @@ func TestReaper(t *testing.T) {
 		t.Fatal("delete failure hidden")
 	}
 }
+
+// TestReaperKeepsLiveSandboxPolicy: the network policy carries the sandbox's deadline, so the
+// reaper keeps a live sandbox's policy with its pod. Without it the policy read as "no
+// deadline" and was deleted, leaving a running pod with open egress (found by test/sandbox).
+func TestReaperKeepsLiveSandboxPolicy(t *testing.T) {
+	r := req()
+	s, err := Build(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var objs []Object
+	for kind, m := range map[string]map[string]any{"Pod": s.Pod, "CiliumNetworkPolicy": s.NetworkPolicy} {
+		o := Object{Kind: kind, Name: get(m, "metadata", "name").(string), Labels: map[string]string{}, Annots: map[string]string{}}
+		for k, v := range get(m, "metadata", "labels").(map[string]any) {
+			o.Labels[k] = v.(string)
+		}
+		if a, ok := get(m, "metadata", "annotations").(map[string]any); ok {
+			for k, v := range a {
+				o.Annots[k] = v.(string)
+			}
+		}
+		objs = append(objs, o)
+	}
+	c := &fakeCluster{objs: objs}
+	if n, err := Reap(context.Background(), c, r.Now.Add(time.Second), func(string) bool { return true }); err != nil || n != 0 {
+		t.Fatalf("reaper deleted %v of a live sandbox (%v)", c.deleted, err)
+	}
+	if n, err := Reap(context.Background(), c, s.Deadline.Add(time.Second), func(string) bool { return true }); err != nil || n != 2 {
+		t.Fatalf("reaper deleted %v of an expired sandbox (%v), want pod and policy", c.deleted, err)
+	}
+}
