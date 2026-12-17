@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -40,6 +41,12 @@ func TestQuickstartConfigsLoad(t *testing.T) {
 	}
 	if c.OIDC.ClaimsFromGroups == nil || c.A2A == nil || c.Console == nil {
 		t.Fatal("quick-start agentgw lost its group mapping, A2A block or console")
+	}
+	certs := c.CertFiles()
+	for _, want := range []string{"/etc/surya/tls/tls.crt", "/etc/surya/pki/client/tls.crt", "/etc/surya/pki/ca.crt"} {
+		if !slices.Contains(certs, want) {
+			t.Errorf("CertFiles %v lacks %s: -development would not cover it", certs, want)
+		}
 	}
 	if _, err := (signing.Parser{}).Keyring(c.ToolKeys); !errors.Is(err, signing.ErrDevelopmentKey) {
 		t.Fatalf("production parser on quick-start tool keys: %v, want ErrDevelopmentKey", err)

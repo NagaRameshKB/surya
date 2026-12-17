@@ -7,7 +7,8 @@
     "chaos": "test/chaos",
     "redteam": "test/redteam",
     "web": "test/web",
-    "bench": "test/bench"
+    "bench": "test/bench",
+    "quickstart": "test/quickstart"
   },
   "helpers": ["testpg", "testoidc", "testnats"],
   "dependencies": {
@@ -15,7 +16,8 @@
     "nats": {"chaos": ["TestNATSOutageHaltsToolCalls", "TestLLMGatewayNATSOutageRefusesCalls"]},
     "temporal": {"chaos": ["TestTemporalOutageRefusesNewWork"]},
     "ollama": {"chaos": ["TestLLMProviderOutageFailsClosed"]},
-    "idp": {"chaos": ["TestIdPOutageNoNewSessions"]}
+    "idp": {"chaos": ["TestIdPOutageNoNewSessions"]},
+    "dex": {"quickstart": ["TestQuickstartDexOutageFailsClosed"]}
   },
   "binaries": {
     "surya-agentgw": {
@@ -26,7 +28,8 @@
       "chaos": ["TestLLMGatewayPostgresOutageNoCallWithoutAudit", "TestLLMGatewayNATSOutageRefusesCalls", "TestLLMProviderOutageFailsClosed"],
       "dast": ["TestAuthenticationAttacks", "TestAuthorizationAndCrossTenantCache", "TestInputValidationAndAbuse"]
     },
-    "surya": {"integration": ["TestVerticalSlice"], "rls": ["TestCatalogInvariants"], "chaos": ["TestModelRelayOutageFailsClosed"], "dast": ["TestModelRelayAttacks"]}
+    "surya": {"integration": ["TestVerticalSlice"], "rls": ["TestCatalogInvariants"], "chaos": ["TestModelRelayOutageFailsClosed"], "dast": ["TestModelRelayAttacks"], "quickstart": ["TestQuickstartWalkthrough"]},
+    "surya-demo": {"quickstart": ["TestQuickstartWalkthrough", "TestQuickstartMockModelOutageFailsClosed"]}
   },
   "modules": {
     "a2agw": {"dast": ["TestA2AIsolationAndCards"]},
@@ -36,6 +39,7 @@
     "authz": {"dast": ["TestAuthorizationAndCrossTenantCache"], "integration": ["TestVerticalSlice"]},
     "console": {"dast": ["TestConsoleAPIAbuse"], "web": ["TestConsoleInBrowser"], "rls": ["TestM6RunsAndTracesIsolated"]},
     "dbmigrate": {"rls": ["TestCatalogInvariants"]},
+    "devmode": {"quickstart": ["TestQuickstartDevMaterialRefusedWithoutFlag", "TestQuickstartWalkthrough"]},
     "envmgr": {"dast": ["TestReleaseAbuse"], "integration": ["TestReleasePipeline"]},
     "governor": {"gap": "no out-of-process suite drives an anomaly through the governor to a halt; unit tests only"},
     "httpx": {"dast": ["TestInputValidationAndAbuse"]},

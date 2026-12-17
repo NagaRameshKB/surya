@@ -2,7 +2,10 @@
 # Every component is registered in test/components.json with the suites that cover it
 # (docs/design/regression-gates.md). Usage: scripts/check-components.sh [repo-root]
 #   dependencies  every third-party compose service (+ the IdP) needs >= 1 chaos test
-#   binaries      every cmd/<bin>; one that runs as a compose service needs chaos AND dast tests
+#   binaries      every cmd/<bin>; one that runs as a compose service needs chaos AND dast tests;
+#                 one whose image the quick-start overlay runs also needs quickstart tests
+#   quick start   every third-party service of deploy/compose/compose.quickstart.yaml (Dex)
+#                 needs >= 1 quickstart-suite outage test (test/quickstart, Docker)
 #   modules       every internal/<module> (helpers excepted) needs >= 1 out-of-unit suite test
 #   policies      every policy/rego/**/x.rego has a sibling x_test.rego
 # A named test must exist as `func Name(` in its suite. A "gap" entry (existing debt) is only
@@ -54,17 +57,29 @@ check() {
 }
 
 compose=deploy/compose/compose.yaml
-svc_image() { awk -v s="  $1:" '$0 == s { f = 1; next } f && /^  [a-z]/ { exit } f && /image:/ { print; exit }' "$compose"; }
-services="$(awk '/^services:/ { f = 1; next } f && /^[a-z]/ { exit } f && /^  [a-z][a-z0-9-]*:$/ { sub(":", ""); print $1 }' "$compose")"
+quick=deploy/compose/compose.quickstart.yaml
+svc_image() { awk -v s="  $1:" '$0 == s { f = 1; next } f && /^  [a-z]/ { exit } f && /image:/ { print; exit }' "${2:-$compose}"; }
+svc_names() { awk '/^services:/ { f = 1; next } f && /^[a-z]/ { exit } f && /^  [a-z][a-z0-9-]*:$/ { sub(":", ""); print $1 }' "$1"; }
+services="$(svc_names "$compose")"
 for s in $services; do
   if svc_image "$s" | grep -q SURYA_REGISTRY; then continue; fi # first-party: a binary below
   check dependencies "$s" chaos
 done
 check dependencies idp chaos
+if [[ -f "$quick" ]]; then
+  for s in $(svc_names "$quick"); do
+    img="$(svc_image "$s" "$quick")"
+    [[ -n "$img" && "$img" != *SURYA_REGISTRY* ]] || continue # first-party or an override: binaries below
+    check dependencies "$s" quickstart
+  done
+fi
 
 for b in cmd/*/; do
   b="$(basename "$b")"
-  if grep -qx "$b" <<<"$services"; then check binaries "$b" "chaos dast"; else check binaries "$b" any; fi
+  need=any
+  grep -qx "$b" <<<"$services" && need="chaos dast"
+  if [[ -f "$quick" ]] && grep -qE "/$b:\\$\\{" "$quick"; then need="${need/any/} quickstart"; fi
+  check binaries "$b" "$need"
 done
 
 helpers="$(jq -r '.helpers[]' "$m")"
