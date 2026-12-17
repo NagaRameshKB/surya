@@ -158,12 +158,16 @@ Coverage floors for `tlspolicy`, `secrets` and `telemetry` only rise.
 
 ## Delivery
 
-One code PR for all of #45, after this design is approved (one PR per issue), built in the
-order above. The cost: OSS-01 (#38) edits the same `compose.yaml` and must merge after this
-PR, so #38 cannot merge until the reaper and the sandbox suite (planned 12–23 Jan) are done.
-To keep #38 moving, its branch can be built on this PR's Compose commits and merged right after
-it. If that wait puts 31 Jan at risk, the fallback is to merge the Compose TLS and phone items
-first as a separate PR linked to #45; that is Ram's call.
+Two code PRs, both linked to #45 (Ram agreed 2026-12-17 to this exception to one PR per
+issue, so that OSS-01 (#38) is not held up by work planned for mid-January):
+
+| PR | Items | Target |
+|---|---|---|
+| 1 | Compose TLS (relay, model `tls` block, `required` in Compose) and phone redaction | before OSS-01 merges, week of 17 Dec |
+| 2 | tlspolicy and governor suites, lease reaper, sandbox suite | 12–23 Jan |
+
+Tracking: the checklist on #45 lists every item with its PR, and #45 stays open until PR 2
+merges. Each PR removes its items from STATUS "Next" and its gaps from `test/components.json`.
 
 ## Done when
 
