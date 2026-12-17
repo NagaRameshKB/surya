@@ -7,6 +7,7 @@ package sandbox
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -112,6 +113,10 @@ func (c cluster) finish(t *testing.T, name string) (string, string) {
 		_ = json.Unmarshal(raw, &pod)
 		if st == http.StatusOK && (pod.Status.Phase == "Succeeded" || pod.Status.Phase == "Failed") {
 			_, logs := c.call(t, "GET", "/api/v1/namespaces/"+c.Namespace+"/pods/"+name+"/log", nil)
+			if pod.Status.Phase == "Failed" { // keep the reason with the log for the assertion messages
+				_, ev := c.call(t, "GET", "/api/v1/namespaces/"+c.Namespace+"/events?fieldSelector=involvedObject.name%3D"+name, nil)
+				logs = append(logs, fmt.Sprintf("\npod: %s\nevents: %s", raw, ev)...)
+			}
 			return pod.Status.Phase, string(logs)
 		}
 		if time.Now().After(deadline) {
@@ -119,6 +124,34 @@ func (c cluster) finish(t *testing.T, name string) (string, string) {
 			t.Fatalf("pod %s did not finish (status %d, phase %q): %s\nevents: %s", name, st, pod.Status.Phase, raw, ev)
 		}
 		time.Sleep(2 * time.Second)
+	}
+}
+
+// kill deletes a task's sandbox objects and waits until the API no longer lists them, so the
+// next test starts from an empty namespace (a deleted pod is listed until the kubelet confirms).
+func (c cluster) kill(t *testing.T, task string) {
+	t.Helper()
+	ctx := context.Background()
+	if _, err := sandbox.Kill(ctx, c.Kube, task); err != nil {
+		t.Errorf("kill %s: %v", task, err)
+	}
+	for deadline := time.Now().Add(2 * time.Minute); ; time.Sleep(time.Second) {
+		objs, err := c.List(ctx, sandbox.LabelTask)
+		if err != nil {
+			t.Fatal(err)
+		}
+		left := 0
+		for _, o := range objs {
+			if o.Labels[sandbox.LabelTask] == task {
+				left++
+			}
+		}
+		if left == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%d objects of %s still listed after kill", left, task)
+		}
 	}
 }
 

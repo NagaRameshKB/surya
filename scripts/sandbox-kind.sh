@@ -45,11 +45,15 @@ nodes:
       - {hostPath: $work/gvisor/containerd-shim-runsc-v1, containerPath: /usr/local/bin/containerd-shim-runsc-v1, readOnly: true}
 containerdConfigPatches:
   - |-
-    [plugins."io.containerd.cri.v1.runtime".containerd.runtimes.runsc]
+    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc]
       runtime_type = "io.containerd.runsc.v1"
 YAML
 kind create cluster --name "$cluster" --image "$node_image" --config "$work/kind.yaml" --wait 120s
 kctx="kind-$cluster"
+# kind's node image keeps containerd config version 2 (images/base/files/etc/containerd/config.toml);
+# fail now, not at pod start, if the runsc handler did not register.
+docker exec "$cluster-control-plane" crictl info | grep -q '"runsc"' \
+  || { echo "containerd has no runsc runtime handler" >&2; docker exec "$cluster-control-plane" crictl info >&2; exit 1; }
 
 echo "== Cilium $cilium_version"
 helm install cilium "$cilium_chart" --version "$cilium_version" --kube-context "$kctx" -n kube-system \
@@ -92,4 +96,10 @@ kubectl --context "$kctx" config view --raw --minify -o jsonpath='{.clusters[0].
 echo "== test/sandbox"
 SURYA_SANDBOX_API="$(kubectl --context "$kctx" config view --minify -o jsonpath='{.clusters[0].cluster.server}')" \
 SURYA_SANDBOX_CA="$work/ca.crt" SURYA_SANDBOX_TOKEN="$work/token" SURYA_SANDBOX_NS="$ns" \
-  go test -tags=sandbox -count=1 -v ./test/sandbox/...
+  go test -tags=sandbox -count=1 -v ./test/sandbox/... || {
+  echo "== diagnostics" >&2
+  kubectl --context "$kctx" -n "$ns" get pods,events -o wide >&2 || true
+  kubectl --context "$kctx" -n "$ns" describe pods >&2 || true
+  docker exec "$cluster-control-plane" sh -c 'journalctl -u containerd --no-pager | grep -iE "runsc|error" | tail -60' >&2 || true
+  exit 1
+}

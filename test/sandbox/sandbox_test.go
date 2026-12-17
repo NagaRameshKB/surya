@@ -32,7 +32,7 @@ func TestSandboxPodIsolated(t *testing.T) {
 		if st, b := c.apply(t, s, withPolicy); st != http.StatusCreated {
 			t.Fatalf("pod %s: %d %s", task, st, b)
 		}
-		t.Cleanup(func() { _, _ = sandbox.Kill(context.Background(), c.Kube, task) })
+		t.Cleanup(func() { c.kill(t, task) })
 		return c.finish(t, "sbx-"+task)
 	}
 	phase, logs := run(uniq("iso"), true)
@@ -58,7 +58,7 @@ func TestSandboxRuntimeClassRequired(t *testing.T) {
 		t.Fatal(err)
 	}
 	if st, b := c.apply(t, s, false); st == http.StatusCreated {
-		_, _ = sandbox.Kill(context.Background(), c.Kube, r.TaskID)
+		c.kill(t, r.TaskID)
 		t.Fatalf("pod with a missing RuntimeClass was admitted: %s", b)
 	}
 }
@@ -68,6 +68,9 @@ func TestSandboxRuntimeClassRequired(t *testing.T) {
 func TestSandboxReaperDeletes(t *testing.T) {
 	c := connect(t)
 	ctx := context.Background()
+	if objs, err := c.List(ctx, sandbox.LabelTask); err != nil || len(objs) != 0 {
+		t.Fatalf("namespace not empty before the reaper runs (%v): %v", err, objs)
+	}
 	expired, live := uniq("old"), uniq("live")
 	for _, r := range []sandbox.Request{
 		request(expired, time.Now().Add(-10*time.Minute), 60*time.Second, "sleep 600"),
@@ -80,7 +83,7 @@ func TestSandboxReaperDeletes(t *testing.T) {
 		if st, b := c.apply(t, s, true); st != http.StatusCreated {
 			t.Fatalf("%s: %d %s", r.TaskID, st, b)
 		}
-		t.Cleanup(func() { _, _ = sandbox.Kill(ctx, c.Kube, r.TaskID) })
+		t.Cleanup(func() { c.kill(t, r.TaskID) })
 	}
 	n, err := sandbox.Reap(ctx, c.Kube, time.Now(), func(string) bool { return true })
 	if err != nil || n != 2 {
