@@ -100,6 +100,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	reg := &tools.Registry{DB: d.DB, Keys: keys}
 	broker := secrets.NewBroker(d.DB)
 	bindSecrets(cfg, broker, profiles, secretsClient)
+	go broker.RunReaper(ctx, reaperInterval(cfg), func(err error) { d.Log.Error("secret lease reaper", "err", err.Error()) })
 	b.MCP = &mcpgw.Gateway{
 		Registry: reg, Authz: az, Approvals: b.HITL,
 		Leases: broker, Audit: rec, Upstream: mcpgw.NewUpstream(up), Backends: backends,
@@ -191,4 +192,12 @@ func buildA2A(cfg Config, d Deps, az *authz.Authorizer, rec audit.Recorder) (*a2
 		AllowedTools: a.AllowedTools, ForceHITLTools: a.ForceHITLTools, Card: card, Log: d.Log,
 		Halt: d.Plane.State, Governor: d.Plane.Bus,
 	}, nil
+}
+
+// reaperInterval is lease_reaper_interval_seconds, 30 s when unset.
+func reaperInterval(cfg Config) time.Duration {
+	if cfg.LeaseReaperIntervalSeconds > 0 {
+		return time.Duration(cfg.LeaseReaperIntervalSeconds) * time.Second
+	}
+	return 30 * time.Second
 }

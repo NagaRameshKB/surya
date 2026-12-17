@@ -69,7 +69,9 @@ type Config struct {
 	} `json:"secret_backends"`
 	CallTimeoutSeconds int `json:"call_timeout_seconds"`
 	HITLTTLSeconds     int `json:"hitl_ttl_seconds"`
-	Temporal           *struct {
+	// LeaseReaperIntervalSeconds: how often expired secret leases are swept (default 30).
+	LeaseReaperIntervalSeconds int `json:"lease_reaper_interval_seconds"`
+	Temporal                   *struct {
 		HostPort           string     `json:"host_port"`
 		Namespace          string     `json:"namespace"`
 		LLMGatewayConfig   string     `json:"llm_gateway_config"`

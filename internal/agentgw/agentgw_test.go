@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
@@ -78,6 +79,15 @@ func TestParse(t *testing.T) {
 		t.Fatalf("temporal tls: %+v %v", c.Temporal, err)
 	}
 	bad["temporal tls extra"] = strings.Replace(withTLS, "server_name: temporal}", "server_name: temporal, insecure_skip_verify: true}", 1)
+	if reaperInterval(c) != 30*time.Second {
+		t.Errorf("default lease reaper interval %v, want 30s", reaperInterval(c))
+	}
+	reap := strings.Replace(string(example(t)), "post_quantum_tls: preferred", "post_quantum_tls: preferred\nlease_reaper_interval_seconds: 10", 1)
+	if c, err := Parse([]byte(reap)); err != nil || reaperInterval(c) != 10*time.Second {
+		t.Fatalf("lease_reaper_interval_seconds: %v", err)
+	}
+	bad["reaper every second"] = strings.Replace(reap, "lease_reaper_interval_seconds: 10", "lease_reaper_interval_seconds: 1", 1)
+	bad["reaper every hour"] = strings.Replace(reap, "lease_reaper_interval_seconds: 10", "lease_reaper_interval_seconds: 3600", 1)
 	for name, raw := range bad {
 		if _, err := Parse([]byte(raw)); err == nil {
 			t.Errorf("%s accepted", name)
