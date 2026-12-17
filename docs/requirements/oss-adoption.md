@@ -100,6 +100,8 @@ contributors and users know what will always be free.
     development flag is set. The production install path is unchanged.
   - The quick start runs in CI on every pull request.
 - **Boundary.** Open-source forever.
+- **Design.** [docs/design/quickstart.md](../design/quickstart.md) (proposed 2026-12-17,
+  awaiting approval).
 
 ### OSS-02 Public, installable artifacts
 
@@ -185,6 +187,7 @@ contributors and users know what will always be free.
   decision first (a cross-tenant sweep under RLS).
 - **Acceptance.** Each item is removed from STATUS "Next" and the matching entry in
   `test/components.json` names a real suite test.
+- **Design.** [oss-08-correctness-gaps.md](../design/oss-08-correctness-gaps.md) (proposed).
 - **Boundary.** Open-source forever.
 
 ### OSS-09 Contributor on-ramp and licence pledge
