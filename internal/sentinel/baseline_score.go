@@ -23,12 +23,12 @@ const (
 var (
 	wNovelTool  = [3]float64{0.20, 0.40, 0.50}
 	wNovelShape = [3]float64{0.10, 0.30, 0.35}
+	// A new order counts by the risk of the call it leads to: reaching a read in a new
+	// order has no side effect (its output is scanned like any other), so it weighs little.
+	wNovelEdge = [3]float64{0.05, 0.15, 0.15}
 )
 
-const (
-	wNovelEdge = 0.15
-	wVolume    = 0.30
-)
+const wVolume = 0.30
 
 type component struct {
 	w   float64
@@ -80,7 +80,7 @@ func (s Sentinel) baselineSignals(f Flow, p *Profile) []Signal {
 			add(c, wNovelShape[r], c.tool+" with new arguments {"+clip(c.shape)+"}")
 		}
 		if known && prevKnown && p.Edges[prev+">"+c.tool] < sup {
-			add(c, wNovelEdge, "new order "+strings.TrimPrefix(prev, "^")+" → "+c.tool)
+			add(c, wNovelEdge[r], "new order "+strings.TrimPrefix(prev, "^")+" → "+c.tool)
 		}
 		perRun[c.tool]++
 		if known && !loud[c.tool] && perRun[c.tool] > 2*t.MaxPerRun && perRun[c.tool] > t.MaxPerRun+2 {

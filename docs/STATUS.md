@@ -5,6 +5,13 @@ within each section. Last updated: 2026-12-18.
 
 ## In flight
 
+- **OSS-07 sentinel false positives (#44):** design proposed in
+  `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
+  by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37
+  legitimate runs. Baselines: 22/27 caught (none lost), 3/37 flagged (was 4/18). The three left
+  are look-alikes of attacks at flow level, so the 1-in-18 target is not met. Ram decided
+  2026-12-18: ship at 3/37; #44 stays open for a follow-up design (requester and field checks).
+
 - **v0.2 adoption-ready (P0 issues #38–#46):** plan, decisions and open questions in
   `docs/requirements/v0.2-plan.md`. OSS-09 (#46) done (PR #73); the code of conduct's reporting
   address `surya.conduct@gmail.com` is **provisional** until Ram sets up a project-domain alias.
