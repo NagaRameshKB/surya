@@ -152,8 +152,9 @@ func connect(url string, p *pki, cert, key string, errs chan<- error) (*nats.Con
 }
 
 // TestComposeNATSAuthenticatesAndScopesClients: the shipped Compose
-// NATS refuses clients without a mapped certificate, runs the kill switch for both gateways,
-// and refuses halt-state writes and heartbeats from the LLM gateway's identity.
+// NATS refuses clients without a mapped certificate, runs the kill switch (with its durable
+// audit spool) for both gateways, and refuses halt-state writes, spool messages and
+// heartbeats from the LLM gateway's identity.
 func TestComposeNATSAuthenticatesAndScopesClients(t *testing.T) {
 	p := newPKI(t)
 	url := composeNATS(t, p)
@@ -188,6 +189,7 @@ func TestComposeNATSAuthenticatesAndScopesClients(t *testing.T) {
 	}
 	ctl, err := killswitch.NewController(context.Background(), ag.NC, killswitch.Config{
 		ID: "agentgw", KeyID: kstest.KeyID, Key: key, Authz: az, Audit: nopAudit{}, Bootstrap: true,
+		SpoolKey: make([]byte, 32), // the durable audit spool's stream and consumer
 	})
 	if err != nil {
 		t.Fatalf("controller under the agentgw identity: %v", err)
@@ -196,6 +198,15 @@ func TestComposeNATSAuthenticatesAndScopesClients(t *testing.T) {
 	t.Cleanup(func() { cancel(); ctl.Close() })
 	go ctl.Heartbeat(ctx, 50*time.Millisecond)
 	kstest.WaitRunning(t, ag.State)
+	agjs, err := jetstream.New(ag.NC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pctx, pcancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer pcancel()
+	if _, err := agjs.Publish(pctx, killswitch.SubjectSpool+"t.e", []byte("x")); err != nil {
+		t.Fatalf("agentgw cannot spool halt audit events: %v", err) // the drain drops this one: it does not open
+	}
 
 	// surya-gw: its plane watches halt state and heartbeats and reaches RUNNING.
 	gwc := clientConfig(url, p, gwCert, gwKey)
@@ -208,7 +219,7 @@ func TestComposeNATSAuthenticatesAndScopesClients(t *testing.T) {
 	kstest.WaitRunning(t, gw.State)
 
 	// ... but its identity can neither write halt state nor forge heartbeats.
-	errs := make(chan error, 8)
+	errs := make(chan error, 64)
 	nc, err := connect(url, p, gwCert, gwKey, errs)
 	if err != nil {
 		t.Fatal(err)
@@ -230,18 +241,18 @@ func TestComposeNATSAuthenticatesAndScopesClients(t *testing.T) {
 	if err := kv.Delete(wctx, killswitch.KeyGlobal); err == nil {
 		t.Fatal("surya-gw deleted the global halt state")
 	}
+	// The server refuses the publish itself (not a missing stream): a core publish, so the
+	// refusal arrives as the connection's permissions violation for that subject.
+	if err := nc.Publish(killswitch.SubjectSpool+"t.e", []byte("forged audit")); err != nil {
+		t.Fatal(err)
+	}
+	_ = nc.Flush()
+	waitViolation(t, errs, killswitch.SubjectSpool)
 	if err := nc.Publish(killswitch.SubjectBeat, []byte("forged")); err != nil {
 		t.Fatal(err)
 	}
 	_ = nc.Flush()
-	select {
-	case err := <-errs:
-		if !strings.Contains(strings.ToLower(err.Error()), "permissions violation") {
-			t.Fatalf("unexpected error: %v", err)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("surya-gw published a heartbeat")
-	}
+	waitViolation(t, errs, killswitch.SubjectBeat)
 	if gw.State.Check("") != nil || ag.State.Check("") != nil {
 		t.Fatal("refused writes disturbed the running planes")
 	}
@@ -250,3 +261,19 @@ func TestComposeNATSAuthenticatesAndScopesClients(t *testing.T) {
 type nopAudit struct{}
 
 func (nopAudit) Record(context.Context, audit.Event) error { return nil }
+
+// waitViolation waits for the server's permissions violation on subject, skipping earlier ones.
+func waitViolation(t *testing.T, errs <-chan error, subject string) {
+	t.Helper()
+	deadline := time.After(2 * time.Second)
+	for {
+		select {
+		case err := <-errs:
+			if strings.Contains(strings.ToLower(err.Error()), "permissions violation") && strings.Contains(err.Error(), subject) {
+				return
+			}
+		case <-deadline:
+			t.Fatalf("no permissions violation for %s", subject)
+		}
+	}
+}

@@ -16,7 +16,9 @@ within each section. Last updated: 2026-12-18.
   (HPA + `/readyz`, stream slots in NATS KV, token revocation handle in the lease row, durable
   halt-audit spool in JetStream, soak harness), waiting for approval. Found while designing:
   a revocation on a replica without the token is recorded as confirmed (fixed: handle sealed
-  in the lease row, migration 0015, agentgw `kek_env`).
+  in the lease row, migration 0015, agentgw `kek_env`). Durable halt-audit spool: JetStream
+  `SURYA_HALT_AUDIT`, sealed under the KEK, exactly once via `audit.Recorder.RecordOnce`
+  (migration 0016); `kek_env` is now required in agentgw config.
   Ram's soak runner is needed by 12 Jan for the 2-hour dry run by 16 Jan.
 - **Open-source adoption requirements** (`docs/requirements/oss-adoption.md`, `ROADMAP.md`):
   approved 2026-12-17; issues #38–#57 in milestones `v0.2 adoption-ready` (P0),
@@ -30,8 +32,6 @@ within each section. Last updated: 2026-12-18.
 - **Scalability gaps** (from the component review on 2026-12-13):
   1. No HorizontalPodAutoscaler in the Helm chart (replica counts are fixed).
   2. The console limit of 4 streams per user is counted per replica.
-  4. The halt-audit retry spool is in memory; a pod restart before the database recovers loses
-     the record (the halt itself stands).
   5. No load or soak test beyond the kill-switch benchmark.
 - **PostgreSQL 16 → 18 `pg_upgrade` tooling:** designed in `docs/design/postgres-18-upgrade.md`.
   Build it only when an install with PostgreSQL 16 data needs to move.

@@ -189,6 +189,10 @@ stream survives any pod and lets a surviving replica write a dead replica's reco
   covers the case that exists today: the first `Record` committed but timed out. A new migration
   adds a partial expression index on `(tenant_id, (payload::jsonb->>'event_id')) WHERE
   event_type LIKE 'killswitch.%'`. No UPDATE or DELETE on the ledger.
+- Implementation note: the drain looks for an earlier record by payload `event_id` and event
+  type (`audit.Recorder.RecordOnce`), with a partial index on `payload::jsonb ? 'event_id'`, so
+  it works for any event that carries an id, not only `killswitch.*`. `kek_env` became a
+  required agentgw setting, since every agentgw runs a controller.
 - NATS permissions: agentgw may publish to `surya.halt.audit.>` and use the consumer API for
   `SURYA_HALT_AUDIT`; surya-gw gets nothing.
 

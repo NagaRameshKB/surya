@@ -44,7 +44,7 @@
     "envmgr": {"dast": ["TestReleaseAbuse"], "integration": ["TestReleasePipeline"]},
     "governor": {"chaos": ["TestGovernorLoopHaltsRun"]},
     "httpx": {"dast": ["TestInputValidationAndAbuse"]},
-    "killswitch": {"chaos": ["TestNATSOutageHaltsToolCalls"], "bench": ["TestKillSwitchLatency"], "dast": ["TestHaltAbuse"], "integration": ["TestHaltRun"]},
+    "killswitch": {"chaos": ["TestNATSOutageHaltsToolCalls", "TestHaltAuditSurvivesReplicaLoss"], "bench": ["TestKillSwitchLatency"], "dast": ["TestHaltAbuse"], "integration": ["TestHaltRun"]},
     "llmgw": {"chaos": ["TestLLMProviderOutageFailsClosed"], "dast": ["TestPromptInjectionControls", "TestBudgetDrainFailsSafely"], "integration": ["TestGatewaySlice"], "rls": ["TestLLMTablesIsolated"]},
     "mcpgw": {"dast": ["TestMCPHeaderSmugglingAndServerSpoofing", "TestRogueAnnotationsCannotDowngradeRisk"], "redteam": ["TestRedTeamCorpusThroughAgentRuns"]},
     "orchestrator": {"chaos": ["TestTemporalOutageRefusesNewWork"], "redteam": ["TestRedTeamCorpusThroughAgentRuns"], "dast": ["TestApprovalAbuse"], "integration": ["TestAgentSlice", "TestHaltRun"]},
