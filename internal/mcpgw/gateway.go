@@ -69,6 +69,12 @@ type Gateway struct {
 	Halt        Halter     // kill switch (M4); nil only in unit tests of M3 paths
 	Governor    Governor   // supervisory admission (M4); nil only in unit tests of M3 paths
 	Delegation  *Delegator // outbound A2A for a2a/<peer> tools (M5); nil refuses them
+	Runs        RunChecker // client runs (OSS-03 G1); nil refuses every client run id
+}
+
+// RunChecker is satisfied by *runs.Store: nil only for a working client run of the caller.
+type RunChecker interface {
+	Check(ctx context.Context, runID string) error
 }
 
 // Halter is satisfied by *killswitch.State.

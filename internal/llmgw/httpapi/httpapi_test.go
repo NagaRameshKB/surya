@@ -13,18 +13,20 @@ import (
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/llmgw"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
 type fakeInv struct {
 	got    llmgw.Call
+	run    string // tenancy.RunFrom of the last call
 	res    llmgw.Result
 	err    error
 	deltas []string
 	midErr error
 }
 
-func (f *fakeInv) Invoke(_ context.Context, c llmgw.Call, emit func(llmgw.Chunk) error) (llmgw.Result, error) {
-	f.got = c
+func (f *fakeInv) Invoke(ctx context.Context, c llmgw.Call, emit func(llmgw.Chunk) error) (llmgw.Result, error) {
+	f.got, f.run = c, tenancy.RunFrom(ctx)
 	if f.err != nil {
 		return llmgw.Result{}, f.err
 	}

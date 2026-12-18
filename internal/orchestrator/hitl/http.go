@@ -12,7 +12,9 @@ import (
 //	GET  /v1/approvals                 pending approvals in the caller's environment
 //	GET  /v1/approvals/{id}            one approval
 //	POST /v1/approvals/{id}/decision   {"approve": bool, "reason": "..."}
+//	GET  /v1/runs/{run}/approvals/{id} the requester's view while waiting (?wait=0..30 s)
 func (s *Store) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
+	mux.Handle("GET /v1/runs/{run}/approvals/{id}", authn(http.HandlerFunc(s.statusRoute)))
 	mux.Handle("GET /v1/approvals", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		list, err := s.Pending(r.Context())
 		if err != nil {

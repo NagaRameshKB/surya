@@ -234,3 +234,20 @@ test_strict_profile_pauses_every_write_tool if {
 	approved := with_res(with_profile(w, "strict"), "hitl_approved", true)
 	authz.decision.allow with input as approved
 }
+
+test_agent_client_registers_runs_and_calls_tools if {
+	authz.decision.allow with input as req(["agent_client"], "dev", "", "run.register")
+	authz.decision.allow with input as req(["agent_client"], "dev", "", "llm.invoke")
+	authz.decision.allow with input as req(["agent_client"], "dev", "", "tool.call.write")
+	not authz.decision.allow with input as req(["agent_client"], "dev", "", "run.start")
+	not authz.decision.allow with input as req(["agent_client"], "dev", "", "hitl.read")
+	not authz.decision.allow with input as req(["agent_client"], "dev", "", "hitl.decide")
+}
+
+test_run_register_roles if {
+	authz.decision.allow with input as req(["developer"], "prod", "pwd", "run.register")
+	authz.decision.allow with input as req(["operator"], "dev", "pwd", "run.register")
+	authz.decision.allow with input as req(["tenant_admin"], "dev", "pwd", "run.register")
+	not authz.decision.allow with input as req(["viewer"], "dev", "pwd", "run.register")
+	not authz.decision.allow with input as req(["agent_runtime"], "dev", "", "run.register")
+}

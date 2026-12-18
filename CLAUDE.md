@@ -63,6 +63,7 @@ internal/killswitch/plane  NATS conn + kill-switch State + governor Bus, built f
 internal/orchestrator/quarantine  dual-LLM extractor: tool output -> bounded JSON data
 internal/httpx       shared HTTP hardening; internal/agentgw assembles surya-agentgw from config
 internal/registry/regtest  signed pack-manifest fixtures (tests only)
+internal/runs        client runs (OSS-03): register, owner check for both gateways, finish
 internal/envmgr      org-defined environments (Rule 26 profile, budget, MCP allowlist, promote_from)
 internal/release     GitHub webhook + Actions OIDC ingest, signed bundles, promotion, rollback;
                      bundle/ (canonical bundle), github/ (HMAC + OIDC checks), eval/ (EvalRun gate)

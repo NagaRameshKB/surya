@@ -22,17 +22,33 @@ type Invoker interface {
 	Invoke(ctx context.Context, c llmgw.Call, emit func(llmgw.Chunk) error) (llmgw.Result, error)
 }
 
+// RunChecker is satisfied by *runs.Store: nil only for a working client run of the caller.
+type RunChecker interface {
+	Check(ctx context.Context, runID string) error
+}
+
+// Option configures New.
+type Option func(*chat)
+
+// WithRuns admits client run ids (header X-Surya-Run-Id) confirmed by c (OSS-03 G1).
+// Without it every request naming a run is refused.
+func WithRuns(c RunChecker) Option { return func(h *chat) { h.runs = c } }
+
 // New returns the API handler. authn must reject unauthenticated requests (authn.Middleware).
-func New(inv Invoker, authn func(http.Handler) http.Handler, log *slog.Logger) http.Handler {
+func New(inv Invoker, authn func(http.Handler) http.Handler, log *slog.Logger, opts ...Option) http.Handler {
 	if log == nil {
 		log = slog.Default()
+	}
+	c := &chat{inv: inv, log: log}
+	for _, o := range opts {
+		o(c)
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("ok\n"))
 	})
-	mux.Handle("POST /v1/chat/completions", authn(&chat{inv: inv, log: log}))
+	mux.Handle("POST /v1/chat/completions", authn(c))
 	return httpx.Harden(httpx.LogRequests(mux, log))
 }
 

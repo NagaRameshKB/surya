@@ -51,6 +51,11 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	if pr.HasRole("agent_runtime") && p.metaString(metaOnBehalfOf) != "" {
 		requester = p.metaString(metaOnBehalfOf) // the human who started the run
 		runID = p.metaString(metaRunID)
+	} else if id := p.metaString(metaRunID); id != "" { // a client run: must be the caller's own
+		if e := g.clientRun(ctx, id); e != nil {
+			return nil, e
+		}
+		runID = id
 	}
 	force := pr.HasRole("agent_runtime") && p.metaString(metaForceHITL) == "true"
 	ctx = tenancy.WithRun(ctx, runID)
