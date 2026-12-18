@@ -183,3 +183,34 @@ func TestConsoleStreamLimitAcrossReplicas(t *testing.T) {
 		t.Fatalf("stream with NATS gone: %v %v", r3, err)
 	}
 }
+
+// On shutdown (Done closed) live streams end, so the client reconnects to another replica
+// instead of being cut at the hard shutdown deadline.
+func TestStreamsEndOnShutdown(t *testing.T) {
+	e := newEnv(t)
+	e.run(t, e.tid, e.envs["dev"], "live", false)
+	done := make(chan struct{})
+	svc := &console.Service{DB: e.svc.DB, Authz: e.svc.Authz, Poll: 10 * time.Millisecond, MaxStream: time.Minute, Done: done}
+	mux := http.NewServeMux()
+	svc.Routes(mux, as(e.as(e.tid, e.envs["dev"], "vic", "viewer")))
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+	resp, err := http.Get(srv.URL + "/v1/runs/live/events")
+	if err != nil || resp.StatusCode != 200 {
+		t.Fatalf("stream %v %v", resp, err)
+	}
+	defer resp.Body.Close()
+	ended := make(chan struct{})
+	go func() {
+		sc := bufio.NewScanner(resp.Body)
+		for sc.Scan() {
+		}
+		close(ended)
+	}()
+	close(done)
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("stream kept running after shutdown began")
+	}
+}
