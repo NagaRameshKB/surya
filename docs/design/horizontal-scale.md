@@ -105,9 +105,10 @@ PostgreSQL writes.
 
 - Bucket: memory storage, replicas = `killswitch.replicas`, `TTL: 60s` (max age per entry).
 - Key: `<tenant>.<environment>.<user>.<slot>`, where `<user>` is the first 32 hex characters of
-  HMAC-SHA256(key, issuer `\0` subject). The key is derived from `SURYA_CACHE_KEY` with HKDF
+  HMAC-SHA256(key, issuer `\0` subject). The key is derived from the KEK (`kek_env`) with HKDF
   (label `surya console stream slot v1`), so user identifiers (often email addresses) never
-  appear in NATS. `<slot>` is `0 .. max_streams_per_user-1`.
+  appear in NATS. (Implementation note: the design first named `SURYA_CACHE_KEY`, which the
+  agentgw config does not reference; the KEK is already required there.) `<slot>` is `0 .. max_streams_per_user-1`.
 - **Acquire:** try `kv.Create` on slot 0, 1, … in turn; `Create` is atomic, so two replicas
   cannot take the same slot. All taken: `ErrBusy` (429, as today). NATS error: refuse with 503.
 - **Hold:** every 20 s the holder renews with `kv.Update(key, holder, lastRevision)`. A failed

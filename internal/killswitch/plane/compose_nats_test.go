@@ -23,10 +23,12 @@ import (
 
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/console"
 	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
 // pki is a throw-away CA with a NATS server certificate and named client certificates,
@@ -207,6 +209,15 @@ func TestComposeNATSAuthenticatesAndScopesClients(t *testing.T) {
 	if _, err := agjs.Publish(pctx, killswitch.SubjectSpool+"t.e", []byte("x")); err != nil {
 		t.Fatalf("agentgw cannot spool halt audit events: %v", err) // the drain drops this one: it does not open
 	}
+	slots, err := console.NewNATSSlots(pctx, ag.NC, make([]byte, 32), 1, 0)
+	if err != nil {
+		t.Fatalf("agentgw cannot create the console stream slots: %v", err)
+	}
+	slot, err := slots.Acquire(pctx, tenancy.Principal{Issuer: "i", Subject: "s", TenantID: "t", EnvironmentID: "e"}, 1)
+	if err != nil {
+		t.Fatalf("agentgw cannot take a console stream slot: %v", err)
+	}
+	slot.Release()
 
 	// surya-gw: its plane watches halt state and heartbeats and reaches RUNNING.
 	gwc := clientConfig(url, p, gwCert, gwKey)

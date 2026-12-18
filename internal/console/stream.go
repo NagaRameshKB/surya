@@ -1,42 +1,33 @@
 package console
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
 // Stream defaults: refresh every 500 ms; a stream lasts at most 10 minutes (the UI reconnects
-// with Last-Event-ID); 4 concurrent streams per user.
+// with Last-Event-ID); 4 concurrent streams per user and environment, across replicas.
 const (
 	DefaultPoll       = 500 * time.Millisecond
 	DefaultMaxStream  = 10 * time.Minute
 	DefaultMaxStreams = 4
 )
 
-// acquire reserves one live stream for the user; release with the returned func.
-func (s *Service) acquire(key string) (func(), error) {
+// acquire reserves one live stream slot for the principal; release it when the stream ends.
+func (s *Service) acquire(ctx context.Context, p tenancy.Principal) (SlotLease, error) {
 	limit := s.MaxStreams
 	if limit <= 0 {
 		limit = DefaultMaxStreams
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.streams == nil {
-		s.streams = map[string]int{}
+	if s.Slots != nil {
+		return s.Slots.Acquire(ctx, p, limit)
 	}
-	if s.streams[key] >= limit {
-		return nil, ErrBusy
-	}
-	s.streams[key]++
-	return func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if s.streams[key]--; s.streams[key] <= 0 {
-			delete(s.streams, key)
-		}
-	}, nil
+	return s.local.Acquire(ctx, p, limit)
 }
 
 // stream sends the run's state and new decision traces as server-sent events, polling the
@@ -66,11 +57,11 @@ func (s *Service) stream(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	release, err := s.acquire(p.TenantID + "\x00" + p.Issuer + "\x00" + p.Subject)
+	slot, err := s.acquire(ctx, p)
 	if err != nil {
 		return err
 	}
-	defer release()
+	defer slot.Release()
 	h := w.Header()
 	h.Set("Content-Type", "text/event-stream")
 	h.Set("X-Accel-Buffering", "no")
@@ -106,6 +97,10 @@ func (s *Service) stream(w http.ResponseWriter, r *http.Request) error {
 		case <-ctx.Done():
 			return nil
 		case <-deadline.C:
+			return nil
+		case <-slot.Lost(): // the slot could not be renewed: end rather than run uncounted
+			send(w, "error", "", errBody("stream ended"))
+			fl.Flush()
 			return nil
 		case <-tick.C:
 		}
