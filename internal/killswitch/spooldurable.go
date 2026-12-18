@@ -190,9 +190,9 @@ func (s *spool) handle(m jetstream.Msg) {
 	err = s.recordOnce(rctx, ev)
 	cancel()
 	if err != nil {
-		delay := time.Second
-		if md, e := m.Metadata(); e == nil {
-			delay = min(time.Duration(md.NumDelivered)*time.Second, spoolMaxRetry)
+		delay := spoolMaxRetry
+		if md, e := m.Metadata(); e == nil && md.NumDelivered < uint64(spoolMaxRetry/time.Second) {
+			delay = time.Duration(md.NumDelivered) * time.Second // bounded above
 		}
 		_ = m.NakWithDelay(delay)
 		return
