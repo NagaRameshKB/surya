@@ -92,6 +92,14 @@ echo "== tools.lock integrity"
 bad=$(awk '$1=="bin" && $5 !~ /^[0-9a-f]{64}$/' scripts/tools.lock)
 [[ -z "$bad" ]] && ok "every binary tool has a SHA-256 pin" || ko "tool without sha256: $bad"
 
+echo "== check-updates reads the pinned Go versions (issue #36)"
+cur=$(scripts/check-updates.sh --current)
+gm=$(sed -n 's/^go.mod //p' <<<"$cur") df=$(sed -n 's/^Dockerfile //p' <<<"$cur")
+[[ "$df" =~ ^go[0-9]+\.[0-9]+\.[0-9]+$ ]] && ok "Dockerfile build image tag parsed ($df)" ||
+  ko "Dockerfile build image tag not parsed: '$df'"
+[[ -n "$gm" && "$df" == "$gm" ]] && ok "Dockerfile build image matches go.mod toolchain" ||
+  ko "Dockerfile build image '$df' != go.mod toolchain '$gm'"
+
 echo "== tampered tool download is refused"
 mkdir -p "$tmp/mirror" "$tmp/tbin"
 printf 'not-the-real-binary' > "$tmp/mirror/opa"

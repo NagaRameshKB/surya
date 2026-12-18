@@ -2,10 +2,18 @@
 # Reports pinned components that Dependabot cannot update: the Go toolchain (go.mod `toolchain`
 # and the Dockerfile build image tag) and every tool in scripts/tools.lock. Prints one line per
 # outdated component and exits 1 if any is behind; exits 2 if a lookup fails (never silently 0).
-# Needs network (github.com, proxy.golang.org).
+# Needs network (github.com, proxy.golang.org). `--current` prints the pinned Go versions offline.
 set -uo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root" || exit 2
+gomod_go() { sed -n 's/^toolchain //p' go.mod; }
+# The build stage's FROM line may carry flags (--platform=...) and a digest; read the tag only.
+dockerfile_go() {
+  sed -En 's/^FROM[[:space:]]+(--[^[:space:]]+[[:space:]]+)*golang:([0-9]+\.[0-9]+\.[0-9]+)[-@:[:space:]].*/go\2/p' Dockerfile | head -1
+}
+if [[ "${1:-}" == --current ]]; then
+  echo "go.mod $(gomod_go)"; echo "Dockerfile $(dockerfile_go)"; exit 0
+fi
 behind=0 broken=0
 report() { echo "outdated $1: $2 -> $3"; behind=1; }
 gh_latest() { # <owner/repo> -> highest stable vX.Y.Z tag (git protocol: no API token or rate limit)
@@ -28,10 +36,11 @@ proxy_latest() { # <package path> -> latest module version (walks up to the modu
 latest_go=$(curl -fsSL https://proxy.golang.org/golang.org/toolchain/@v/list |
   sed -n 's/^v0\.0\.1-\(go[0-9]*\.[0-9]*\.[0-9]*\)\.linux-amd64$/\1/p' | sort -V | tail -1) || latest_go=
 if [[ -z "$latest_go" || "$latest_go" == null ]]; then echo "lookup failed: Go releases"; broken=1; else
-  cur=$(sed -n 's/^toolchain //p' go.mod)
+  cur=$(gomod_go)
   [[ "$cur" == "$latest_go" ]] || report "Go toolchain (go.mod)" "$cur" "$latest_go"
-  img=$(sed -n 's/^FROM golang:\([0-9.]*\)-.*/go\1/p' Dockerfile)
-  [[ "$img" == "$latest_go" ]] || report "Go build image (Dockerfile)" "$img" "$latest_go"
+  img=$(dockerfile_go)
+  if [[ -z "$img" ]]; then echo "lookup failed: no golang:X.Y.Z FROM line in Dockerfile"; broken=1
+  elif [[ "$img" != "$latest_go" ]]; then report "Go build image (Dockerfile)" "$img" "$latest_go"; fi
 fi
 
 # scripts/tools.lock
