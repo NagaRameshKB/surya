@@ -45,8 +45,8 @@ type anthText struct {
 }
 
 type anthMessage struct {
-	Role    string     `json:"role"`
-	Content []anthText `json:"content"`
+	Role    string      `json:"role"`
+	Content []anthBlock `json:"content"`
 }
 
 type anthRequest struct {
@@ -54,6 +54,8 @@ type anthRequest struct {
 	MaxTokens    int               `json:"max_tokens"`
 	System       []anthText        `json:"system,omitempty"`
 	Messages     []anthMessage     `json:"messages"`
+	Tools        []anthTool        `json:"tools,omitempty"`
+	ToolChoice   map[string]string `json:"tool_choice,omitempty"`
 	Thinking     map[string]string `json:"thinking"`
 	OutputConfig map[string]string `json:"output_config,omitempty"`
 	Stream       bool              `json:"stream,omitempty"`
@@ -65,11 +67,11 @@ type anthUsage struct {
 }
 
 type anthResponse struct {
-	Type       string     `json:"type"`
-	Model      string     `json:"model"`
-	Content    []anthText `json:"content"`
-	StopReason string     `json:"stop_reason"`
-	Usage      anthUsage  `json:"usage"`
+	Type       string      `json:"type"`
+	Model      string      `json:"model"`
+	Content    []anthBlock `json:"content"`
+	StopReason string      `json:"stop_reason"`
+	Usage      anthUsage   `json:"usage"`
 }
 
 func (a *Anthropic) body(req Request, stream bool) anthRequest {
@@ -83,12 +85,12 @@ func (a *Anthropic) body(req Request, stream bool) anthRequest {
 	if req.System != "" {
 		r.System = []anthText{{Type: "text", Text: req.System}}
 	}
-	for _, m := range req.Messages {
-		role := RoleUser
-		if m.Role == RoleAssistant {
-			role = RoleAssistant
+	r.Messages = anthMessages(req.Messages)
+	if usesTools(req) {
+		r.Thinking = map[string]string{"type": "disabled"}
+		if len(req.Tools) > 0 {
+			r.Tools, r.ToolChoice = anthTools(req.Tools), anthToolChoice(req.ToolChoice)
 		}
-		r.Messages = append(r.Messages, anthMessage{Role: role, Content: []anthText{{Type: "text", Text: m.Content}}})
 	}
 	return r
 }
@@ -143,25 +145,23 @@ func (a *Anthropic) Complete(ctx context.Context, req Request) (Response, error)
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxUpstreamBody)).Decode(&msg); err != nil {
 		return Response{}, &ProviderError{Status: resp.StatusCode, Retryable: true, Msg: "malformed response"}
 	}
-	var b strings.Builder
-	for _, c := range msg.Content {
-		if c.Type == "text" { // thinking blocks are never forwarded
-			b.WriteString(c.Text)
-		}
-	}
+	text, calls := anthOutput(msg.Content) // thinking blocks are never forwarded
 	return Response{
-		Model: msg.Model, Content: b.String(), FinishReason: anthropicFinish(msg.StopReason),
+		Model: msg.Model, Content: text, ToolCalls: calls, FinishReason: anthropicFinish(msg.StopReason),
 		Usage: Usage{InputTokens: msg.Usage.InputTokens, OutputTokens: msg.Usage.OutputTokens},
 	}, nil
 }
 
 type anthEvent struct {
-	Type    string       `json:"type"`
-	Message anthResponse `json:"message"`
-	Delta   struct {
-		Type       string `json:"type"`
-		Text       string `json:"text"`
-		StopReason string `json:"stop_reason"`
+	Type         string       `json:"type"`
+	Index        int          `json:"index"`
+	Message      anthResponse `json:"message"`
+	ContentBlock anthBlock    `json:"content_block"`
+	Delta        struct {
+		Type        string `json:"type"`
+		Text        string `json:"text"`
+		PartialJSON string `json:"partial_json"`
+		StopReason  string `json:"stop_reason"`
 	} `json:"delta"`
 	Usage anthUsage `json:"usage"`
 	Error struct {
@@ -169,7 +169,8 @@ type anthEvent struct {
 	} `json:"error"`
 }
 
-// Stream performs a streaming Messages call, emitting text deltas only.
+// Stream performs a streaming Messages call, emitting text deltas only. Tool calls are
+// assembled and returned whole in the response.
 func (a *Anthropic) Stream(ctx context.Context, req Request, emit func(Chunk) error) (Response, error) {
 	resp, err := a.post(ctx, a.body(req, true))
 	if err != nil {
@@ -177,6 +178,7 @@ func (a *Anthropic) Stream(ctx context.Context, req Request, emit func(Chunk) er
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var acc strings.Builder
+	var calls anthCallAcc
 	r := Response{FinishReason: FinishStop}
 	sc := bufio.NewScanner(io.LimitReader(resp.Body, maxUpstreamBody))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
@@ -192,7 +194,13 @@ func (a *Anthropic) Stream(ctx context.Context, req Request, emit func(Chunk) er
 		switch ev.Type {
 		case "message_start":
 			r.Model, r.Usage.InputTokens = ev.Message.Model, ev.Message.Usage.InputTokens
+		case "content_block_start":
+			calls.start(ev.Index, ev.ContentBlock)
 		case "content_block_delta":
+			if ev.Delta.Type == "input_json_delta" {
+				calls.delta(ev.Index, ev.Delta.PartialJSON)
+				continue
+			}
 			if ev.Delta.Type != "text_delta" || ev.Delta.Text == "" {
 				continue
 			}
@@ -206,7 +214,7 @@ func (a *Anthropic) Stream(ctx context.Context, req Request, emit func(Chunk) er
 				r.Usage.InputTokens = ev.Usage.InputTokens
 			}
 		case "message_stop":
-			r.Content = acc.String()
+			r.Content, r.ToolCalls = acc.String(), calls.result()
 			return r, nil
 		case "error":
 			return r, &ProviderError{Status: resp.StatusCode, Retryable: true, Msg: "stream error: " + ev.Error.Type}

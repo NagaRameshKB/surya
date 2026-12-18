@@ -11,6 +11,7 @@ import (
 	"net/http"
 
 	"github.com/NagaRameshKB/surya/internal/httpx"
+	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/llmgw"
 )
 
@@ -37,15 +38,32 @@ func New(inv Invoker, authn func(http.Handler) http.Handler, log *slog.Logger) h
 }
 
 type apiError struct {
-	Error struct {
-		Message string `json:"message"`
-		Type    string `json:"type"`
-	} `json:"error"`
+	Error errorBody `json:"error"`
+}
+
+type errorBody struct {
+	Message string `json:"message"`
+	Type    string `json:"type"`
+	// Scope is set on a halt: "run" (this run is over) or "platform" (G5).
+	Scope string `json:"scope,omitempty"`
+}
+
+// errorFor is the error body for err, without its text.
+func errorFor(err error) (int, errorBody) {
+	status, typ, msg := statusFor(err)
+	b := errorBody{Message: msg, Type: typ}
+	if errors.Is(err, llmgw.ErrHalted) {
+		b.Scope = killswitch.Scope(err)
+	}
+	return status, b
 }
 
 func writeError(w http.ResponseWriter, status int, typ, msg string) {
-	var e apiError
-	e.Error.Message, e.Error.Type = msg, typ
+	writeBody(w, status, errorBody{Message: msg, Type: typ})
+}
+
+func writeBody(w http.ResponseWriter, status int, b errorBody) {
+	e := apiError{Error: b}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(e)

@@ -11,9 +11,10 @@ import (
 )
 
 // cacheEntry derives the partitioned cache keys. Tainted requests are never cached or served
-// from cache, so poisoned content cannot be replayed to other callers.
+// from cache, so poisoned content cannot be replayed to other callers. Requests that offer
+// tools or carry tool calls are not cached either: their answers are steps of an agent loop.
 func (g *Gateway) cacheEntry(ctx context.Context, pr tenancy.Principal, p prepared) (cache.Entry, bool) {
-	if g.Cache == nil || p.tainted {
+	if g.Cache == nil || p.tainted || len(p.tools) > 0 || hasToolCalls(p.msgs) {
 		return cache.Entry{}, false
 	}
 	part, err := cache.Partition(g.CacheSecret, pr, g.Scope)
@@ -71,4 +72,13 @@ func (g *Gateway) lookup(ctx context.Context, e cache.Entry, p prepared, emit fu
 		}
 	}
 	return Result{Response: resp, Served: "cache", CacheHit: true, Semantic: hit.Semantic}, true, nil
+}
+
+func hasToolCalls(msgs []Message) bool {
+	for _, m := range msgs {
+		if len(m.ToolCalls) > 0 {
+			return true
+		}
+	}
+	return false
 }

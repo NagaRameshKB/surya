@@ -94,8 +94,10 @@ type Call struct {
 	Model       string // "auto", "" or a configured model name
 	Messages    []Message
 	MaxTokens   int
-	Tainted     bool // caller declares untrusted content; can only lower trust
-	Quarantined bool // caller treats the output as inert data
+	Tools       []ToolDef // functions offered to the model; the caller runs any call
+	ToolChoice  string    // "", auto, none, required or a tool name
+	Tainted     bool      // caller declares untrusted content; can only lower trust
+	Quarantined bool      // caller treats the output as inert data
 	// PromptSHA256 pins the agent's system prompt for a run (M4): if the deployment now
 	// resolves to another prompt, the call is refused instead of silently switching.
 	PromptSHA256 string
@@ -128,26 +130,54 @@ func envelope(source, s string) string {
 }
 
 // normalize validates roles and wraps tool output. Callers can never supply system or
-// developer turns: the trusted channel holds only verified, server-owned instructions.
+// developer turns: the trusted channel holds only verified, server-owned instructions. A tool
+// turn linked to an assistant tool call keeps its role and id (providers need the pairing);
+// an unlinked one becomes a user turn. Either way its content is enveloped as untrusted data.
 func normalize(msgs []Message) ([]Message, bool, error) {
 	if len(msgs) == 0 {
 		return nil, false, ErrBadRequest
 	}
 	out := make([]Message, 0, len(msgs))
 	tainted := false
+	var turns toolTurns
 	for _, m := range msgs {
-		switch m.Role {
-		case RoleUser, RoleAssistant:
-			out = append(out, m)
-		case RoleTool:
+		switch {
+		case m.Role == RoleAssistant:
+			am, err := turns.assistant(m)
+			if err != nil {
+				return nil, false, err
+			}
+			out = append(out, am)
+		case m.Role == RoleTool && m.ToolCallID != "":
+			if len(m.ToolCalls) > 0 {
+				return nil, false, ErrBadRequest
+			}
+			if err := turns.result(m.ToolCallID); err != nil {
+				return nil, false, err
+			}
 			tainted = true
-			out = append(out, Message{Role: RoleUser, Content: envelope("tool", m.Content)})
+			out = append(out, Message{Role: RoleTool, ToolCallID: m.ToolCallID, Content: envelope("tool", m.Content)})
+		case m.Role == RoleTool, m.Role == RoleUser:
+			if len(m.ToolCalls) > 0 || m.ToolCallID != "" {
+				return nil, false, ErrBadRequest
+			}
+			if err := turns.other(); err != nil {
+				return nil, false, err
+			}
+			if m.Role == RoleTool {
+				tainted = true
+				m = Message{Role: RoleUser, Content: envelope("tool", m.Content)}
+			}
+			out = append(out, m)
 		default:
 			return nil, false, ErrBadRequest
 		}
 	}
 	if out[len(out)-1].Role == RoleAssistant { // no assistant prefill
 		return nil, false, ErrBadRequest
+	}
+	if err := turns.other(); err != nil {
+		return nil, false, err
 	}
 	return out, tainted, nil
 }

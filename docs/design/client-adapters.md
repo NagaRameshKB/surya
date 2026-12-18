@@ -136,9 +136,18 @@ identity never needs `hitl.read`.
 translated for the Anthropic provider. Rules that keep invariants intact:
 - `tool` messages stay enveloped as untrusted data (as today); the tainted flag still flows to
   the router.
-- Tool definitions are part of the cache key input; a response with tool calls is cached under
-  the same rules as text (never for `write` calls, which do not exist on this path).
+- Tool definitions and choice are part of the request digest. As built (PR A): a request that
+  offers tools or carries tool calls is never cached, because its answers are steps of an agent
+  loop; plain chat digests are unchanged, so existing cache entries stay valid.
+- Linked tool results keep role `tool` and their call id (providers need the pairing), with the
+  content enveloped as before; unlinked tool turns become user turns as today. Every call must
+  get exactly one result before the next turn.
+- The Anthropic adapter turns adaptive thinking off on tool requests: thinking blocks would have
+  to be sent back with each tool turn, and the OpenAI-compatible API has nowhere to carry them.
+- Streamed tool calls are sent whole in one delta after the text, before the finish chunk.
 - Function names must match a registry tool (`server__tool`) or, per decision D3, are local.
+  The `strict`-profile refusal of local tools needs the registry in `surya-gw` and lands with
+  PR B.
 - `surya-demo`'s mock model learns to answer with a native tool call for the walkthrough.
 
 **G5. Halt scope** in both error bodies (F6).

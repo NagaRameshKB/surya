@@ -8,6 +8,7 @@ import (
 	"time"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
+	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -25,8 +26,11 @@ func newHalter() *halter {
 func (h *halter) Halted(ctx context.Context) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.halted["*"] || h.halted[tenancy.RunFrom(ctx)] {
-		return errors.New("halted")
+	if h.halted["*"] {
+		return killswitch.ErrGlobalHalt
+	}
+	if h.halted[tenancy.RunFrom(ctx)] {
+		return killswitch.ErrRunHalted
 	}
 	return nil
 }
@@ -46,7 +50,7 @@ func (h *halter) halt(run string) {
 	for k, cs := range h.cancels {
 		if run == "*" || k == run {
 			for _, c := range cs {
-				c(errors.New("halted"))
+				c(killswitch.ErrRunHalted)
 			}
 		}
 	}
@@ -82,15 +86,15 @@ func TestHaltedCallsAreRefused(t *testing.T) {
 	f.gw.Halt = h
 	agent := f.ctx("dev", "agent:triage", "", "agent_runtime")
 	h.halt("run-1")
-	if o := f.send(agent, "demo-ops", "tools/call", "read_metrics", agentArgs("run-1", nil), nil); o.code() != -32014 {
-		t.Fatalf("halted run called a tool: %+v", o.Error)
+	if o := f.send(agent, "demo-ops", "tools/call", "read_metrics", agentArgs("run-1", nil), nil); o.code() != -32014 || o.Error.Data["scope"] != "run" {
+		t.Fatalf("halted run called a tool or no run scope: %+v", o.Error)
 	}
 	if o := f.send(agent, "demo-ops", "tools/call", "read_metrics", agentArgs("run-2", nil), nil); o.code() != 0 {
 		t.Fatalf("other run refused: %+v", o.Error)
 	}
 	h.halt("*")
-	if o := f.send(f.ctx("dev", "alice", "pwd", "operator"), "demo-ops", "tools/call", "read_metrics", readArgs(), nil); o.code() != -32014 {
-		t.Fatalf("global halt ignored: %+v", o.Error)
+	if o := f.send(f.ctx("dev", "alice", "pwd", "operator"), "demo-ops", "tools/call", "read_metrics", readArgs(), nil); o.code() != -32014 || o.Error.Data["scope"] != "platform" {
+		t.Fatalf("global halt ignored or no platform scope: %+v", o.Error)
 	}
 	if f.up.calls != 1 {
 		t.Fatalf("upstream calls = %d, want 1", f.up.calls)
@@ -122,7 +126,7 @@ func TestHaltCancelsInFlightCallAndRevokesLease(t *testing.T) {
 	h.halt("run-9")
 	select {
 	case o := <-done:
-		if o.code() != -32014 {
+		if o.code() != -32014 || o.Error.Data["scope"] != "run" {
 			t.Fatalf("in-flight call ended with %+v", o.Error)
 		}
 		t.Logf("in-flight tool call stopped %v after the halt", time.Since(start))
