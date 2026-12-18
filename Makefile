@@ -148,7 +148,7 @@ test-redteam: ## Every red-team corpus probe through a real AgentRun: caught, ne
 eval-detection: ## Sentinel detection eval: catch rate + false positives, detectors vs + behaviour baselines
 	@mkdir -p $(BUILD)
 	SURYA_DETECTION_REPORT=$(BUILD)/detection-report.md go test -count=1 -v \
-		-run 'TestDetectionReport|TestDetectionFloors|TestBaselineNeverLosesADetection' ./internal/sentinel/deteval/
+		-run 'TestDetectionReport|TestDetectionFloors|TestBaselineNeverLosesADetection|TestLookAlikesAreTheOnlyFalsePositives' ./internal/sentinel/deteval/
 	@echo "report: $(BUILD)/detection-report.md"
 
 check-deploy: tools ## Helm lint + render + kubeconform (strict), compose config; shipped configs load (go test)
