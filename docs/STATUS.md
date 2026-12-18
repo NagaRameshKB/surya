@@ -14,7 +14,7 @@ within each section. Last updated: 2026-12-18.
   CI job. Dependabot detection of `compose.quickstart.yaml` still to be confirmed after merge.
 - **OSS-03 adapters (#40):** design proposed in `docs/design/client-adapters.md` (`surya-sdk` and
   `surya-langgraph` for v0.2.0; OpenAI Agents SDK adapter on v0.2.1), waiting for approval and
-  decisions D1–D4. Found while designing: `surya-gw` has no tool calling, outside agents have no
+  decisions D2–D4 (D1 decided 2026-12-18: error + retry on a pause, terminal halt with scope). Found while designing: `surya-gw` has no tool calling, outside agents have no
   run (run halts cannot reach them), repeated gated calls open duplicate approvals, and
   `langchain-mcp-adapters` cannot speak MCP `2026-07-28`; four gateway changes come first.
 - **OSS-05 horizontal scale (#42):** design proposed in `docs/design/horizontal-scale.md`
