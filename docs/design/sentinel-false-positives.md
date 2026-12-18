@@ -62,7 +62,9 @@ No attack is lost and no quarantine changes. The three remaining flags are the l
 
 **The target of fewer than 1 in 18 (5.6%) is not met.** It is met on this corpus only by
 diluting it with about 18 more easy runs (3/55), which would make the number say less, not
-more. The look-alikes need a decision (see the pull request).
+more. **Decision (Ram, 2026-12-18):** ship at 3 of 37 and keep #44 open for a follow-up design
+that tells the look-alikes apart with facts outside the flow (who sent the request, which
+fields a call changes, whether a verification happened), not with a content classifier.
 
 ## 6. Regression gates
 
