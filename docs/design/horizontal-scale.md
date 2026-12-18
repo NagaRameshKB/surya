@@ -1,0 +1,274 @@
+# Design: horizontal scale (OSS-05)
+
+Issue: [#42](https://github.com/NagaRameshKB/surya/issues/42). Requirement:
+[OSS-05](../requirements/oss-adoption.md#oss-05-horizontal-scale). Plan:
+[v0.2-plan.md](../requirements/v0.2-plan.md) (track D). Status: proposed; the PR review is the
+approval gate (Rule 22). No code until it is approved.
+
+## 1. Problem
+
+The component review of 2026-12-13 (STATUS "Scalability gaps") found that SURYA runs on more
+than one replica but is not correct there in four places, and is not proven there at all:
+
+1. **No HorizontalPodAutoscaler.** `deploy/helm/surya` fixes `gateway.replicas: 2` and
+   `agentgw.replicas: 3`. Both probes hit `/healthz`, which answers `ok` before the halt plane
+   has synced, so a pod added under load serves fail-closed denials until it catches up.
+2. **Console stream limit is per replica.** `console.Service.acquire` counts streams in a
+   process-local map (`internal/console/stream.go`). With three agentgw replicas a user gets
+   up to 12 streams, each polling PostgreSQL every 500 ms.
+3. **Early token-exchange revocation is per replica.** `secrets.TokenExchange` keeps
+   `lease id -> token` in memory (`internal/secrets/tokenexchange.go`). When another replica
+   (the reaper, a kill-switch `RevokeTask`, a retry sweep) or the same replica after a restart
+   revokes the lease, `Revoke` finds no token, **returns nil, and the broker records
+   `backend_revoked_at`**: the revocation is confirmed although the token was never revoked.
+   This is a silent correctness bug, not only a scale gap.
+4. **Halt-audit spool is in memory.** `killswitch.spool` (`internal/killswitch/spool.go`)
+   retries kill-switch audit events the ledger refused when the halt was issued (decision D1 of
+   M4: a halt never waits for the audit). A pod restart before PostgreSQL recovers loses the
+   record; the halt itself stands in NATS.
+5. **No soak test** beyond the kill-switch benchmark.
+
+## 2. Goals and non-goals
+
+Goals: each gap closed with a test that fails before the fix; a soak harness that runs three
+replicas of each gateway and checks for leaked leases, lost audit records and memory growth;
+code merged in time for the **2-hour dry run by 16 Jan**, so the 24-hour soak can run (and run
+again) before v0.2.0 on 31 Jan.
+
+Non-goals: cross-region replication of the halt plane or ledger and DR automation (commercial,
+per OSS-05's boundary); autoscaling on custom metrics (needs a metrics adapter; P1); the
+published latency numbers (OSS-06, #43, reuses the soak harness).
+
+## 3. Safety properties (the contract)
+
+- **Fail closed stays fail closed.** Every new shared store is a security component: if NATS or
+  PostgreSQL is unreachable, the new paths refuse (no stream, no confirmed revocation), never
+  fall back to a per-replica answer that is less strict.
+- **No new trust in shared stores.** Anything written to NATS that another replica acts on is
+  authenticated (AEAD under the KEK) and covered by NATS publish permissions for agentgw only.
+- **Invariants 1, 2, 6, 7 unchanged.** Environment id is in every new NATS key and subject;
+  new tables or columns keep RLS; audit stays append-only and hash-chained.
+- **A scaled-up pod is never ready before its halt plane has synced.**
+
+## 4. Helm autoscaling (gap 1)
+
+**Values** (per gateway, defaults shown):
+
+```yaml
+gateway:
+  replicas: 2              # used only when autoscaling.enabled is false
+  autoscaling: {enabled: true, minReplicas: 2, maxReplicas: 10, targetCPUUtilizationPercentage: 70,
+                scaleDownStabilizationSeconds: 300}
+agentgw:
+  replicas: 3
+  autoscaling: {enabled: true, minReplicas: 3, maxReplicas: 10, targetCPUUtilizationPercentage: 70,
+                scaleDownStabilizationSeconds: 300}
+```
+
+- New template `templates/hpa.yaml`: `autoscaling/v2` HPA per gateway on CPU only. Memory is
+  not a load signal for Go processes. Scale-up has no stabilization; scale-down waits 300 s and
+  removes at most one pod per minute, so console streams and in-flight activities drain.
+- With autoscaling on, the Deployment omits `spec.replicas`, so `helm upgrade` never fights the
+  HPA. The template `fail`s if `minReplicas < 2` or `maxReplicas < minReplicas` (one replica
+  is not a production install; the quick start uses Compose).
+- The PodDisruptionBudget moves from `minAvailable: 1` to `maxUnavailable: 1`, which stays
+  correct at any replica count.
+- If metrics-server is missing, the HPA reports unknown metrics and holds `minReplicas`: the
+  install behaves as today. The install runbook says so.
+- `killswitch.replicas` (NATS KV stream replicas) is unrelated to pod count; the values comment
+  says so to prevent confusion.
+
+**Readiness gate.** New `GET /readyz` on both gateways, used by the readiness probe; liveness
+stays on `/healthz`. `/readyz` answers 200 once, at startup, the halt plane has its first
+signed state and a heartbeat and the governor subscription is live; after that it stays ready.
+It deliberately does **not** go unready during a global halt or a later NATS outage: every pod
+would drop out of the Service and the console, which an operator needs to see and lift the
+halt, would become unreachable. Those states are already enforced by the plane (fail closed).
+
+**Draining.** `terminationGracePeriodSeconds: 45` and a `preStop` sleep of 5 s so the endpoint
+is removed before shutdown. On SIGTERM the console cancels live streams (the UI already
+reconnects with `Last-Event-ID`), the Temporal worker stops taking tasks (in-flight activities
+are retried by Temporal), and `httpx.Serve` keeps its 30 s shutdown.
+
+**Per-replica state reviewed and left as is:** the LLM circuit breakers (`llmgw/failover.go`;
+a per-replica breaker only fails over sooner, the safe direction), the environment-profile
+cache (`envmgr/profiles.go`, TTL-bounded, same as one replica), the governor (already shared
+over the NATS telemetry bus), and the lease reaper (every replica sweeps; `UPDATE ... WHERE
+revoked_at IS NULL` and `FOR UPDATE SKIP LOCKED` make concurrent sweeps safe; a random jitter
+of up to 20 % is added to the interval so replicas do not sweep in lock-step).
+
+## 5. Console stream limit across replicas (gap 2)
+
+**Decision: stream slots in a NATS KV bucket, `surya_console_streams`.** NATS is already on
+agentgw's hot path; PostgreSQL is what the limit protects, so the limit should not add
+PostgreSQL writes.
+
+- Bucket: memory storage, replicas = `killswitch.replicas`, `TTL: 60s` (max age per entry).
+- Key: `<tenant>.<environment>.<user>.<slot>`, where `<user>` is the first 32 hex characters of
+  HMAC-SHA256(key, issuer `\0` subject). The key is derived from `SURYA_CACHE_KEY` with HKDF
+  (label `surya console stream slot v1`), so user identifiers (often email addresses) never
+  appear in NATS. `<slot>` is `0 .. max_streams_per_user-1`.
+- **Acquire:** try `kv.Create` on slot 0, 1, … in turn; `Create` is atomic, so two replicas
+  cannot take the same slot. All taken: `ErrBusy` (429, as today). NATS error: refuse with 503.
+- **Hold:** every 20 s the holder renews with `kv.Update(key, holder, lastRevision)`. A failed
+  renewal (NATS gone, revision moved) ends the stream with the existing `error` event.
+- **Release:** `kv.Delete` with the last revision. A crashed pod's slots expire within 60 s.
+- **Scope change, on purpose:** the limit becomes per (tenant, environment, user) instead of
+  per (tenant, user), because invariant 2 puts the environment in every NATS key. A principal
+  is already scoped to one environment, so for a user in one environment nothing changes.
+- The in-process map is removed; tests use a real in-process NATS (`internal/testnats`).
+- NATS permissions: `CN=surya-agentgw` gets `$KV.surya_console_streams.>` in
+  `deploy/compose/config/nats.conf`; the Helm runbook lists the same subject for operators who
+  run their own NATS.
+
+## 6. Token-exchange revocation across replicas (gap 3)
+
+The revocation endpoint (RFC 7009) needs the token itself, so whichever replica revokes needs
+it. The requirement text says "NATS KV". **This design proposes the lease row in PostgreSQL
+instead** (decision 1, taken 2026-12-18):
+
+| | Lease row (proposed) | NATS KV |
+|---|---|---|
+| Atomic with the lease | yes: one `INSERT` writes lease and handle | no: a crash between issue and KV put leaves a lease with no handle |
+| Tenant isolation | RLS, same as the lease | key prefix only; every agentgw replica can read every tenant's keys |
+| Revocation path | already in PostgreSQL (`mark`, confirm) | adds NATS to it |
+| New permissions or buckets | none | a bucket and agentgw permissions |
+
+Design:
+
+- `secrets.Credential` gains `Handle []byte`: backend-private revocation material, never
+  returned to the caller. `secrets.Grant` gains `Handle []byte`, filled when revoking.
+- `TokenExchange.Issue` sets `Handle` to the access token **only when `RevokeURL` is set**;
+  without a revocation endpoint expiry is the revocation and nothing is stored. The in-memory
+  `issued` map is deleted.
+- A new migration adds `revocation_handle bytea` to `surya.secret_leases`. The broker seals the
+  handle with the tenant's data key (the KEK-wrapped DEK scheme of
+  `internal/llmgw/cache/crypto.go`, `surya.tenant_data_keys`), AES-256-GCM with AAD =
+  tenant `|` environment `|` lease id `|` backend, so a handle copied to another row does not
+  open. Plaintext never reaches the database.
+- The handle is set to NULL in the same statement that records `backend_revoked_at`, and by
+  the reaper once the lease is past `expires_at`. A handle lives at most the lease (60–300 s)
+  plus the retry window.
+- **The bug fix:** `TokenExchange.Revoke` with `RevokeURL` set and no handle returns an error
+  while the lease has not expired (the broker keeps it unconfirmed and retries), and confirms
+  only once `ExpiresAt` has passed, because the token is dead by then. It never confirms a
+  live token it did not revoke.
+
+## 7. Durable halt-audit spool (gap 4)
+
+**Decision (as the plan proposed): a JetStream stream, `SURYA_HALT_AUDIT`, not a local
+volume.** A volume is lost with its pod under a Deployment and would need a StatefulSet; the
+stream survives any pod and lets a surviving replica write a dead replica's records.
+
+- **Event id first.** Every kill-switch audit event gets `event_id` (UUID v4) and
+  `issued_at_unix_ms` in its payload before the first `Record` attempt. The ledger's
+  `occurred_at` is the append time, so the payload keeps the halt's own time.
+- **Write path** (in `auditFirst`, unchanged order: audit attempt, then the halt): if `Record`
+  fails, publish the sealed event to `surya.halt.audit.<tenant>.<environment>` (environment
+  `_` for tenant-level and global events) with `Nats-Msg-Id = event_id` and a 500 ms timeout.
+  If that publish also fails, keep today's in-memory queue as the last resort; it retries the
+  publish and the ledger, and logs at error level. The halt proceeds in every case (D1).
+- **Stream:** subjects `surya.halt.audit.>`, work-queue retention, file storage, replicas =
+  `killswitch.replicas`, `MaxAge` 30 days, `MaxMsgs` 100 000, discard new (a refused publish
+  falls back to memory and logs), duplicate window 2 min.
+- **Message:** JSON {event_id, principal (issuer, subject, tenant, environment, kind), event},
+  sealed with AES-256-GCM under a key derived from `SURYA_KEK` (HKDF label `surya halt audit
+  spool v1`), AAD = subject + event_id. Halt reasons are free text and may hold personal data,
+  so they are not stored in NATS in the clear; and a message nobody with the KEK wrote does not
+  open, so NATS write access alone cannot forge ledger records.
+- **Drain:** every agentgw replica runs a pull consumer on one durable consumer
+  (`halt-audit-drain`, ack wait 30 s, unlimited redelivery with back-off 1 s to 60 s). For
+  each message: open it (failure: terminate the message, log at error level, count it), rebuild
+  the principal context, call `RecordOnce`, ack.
+- **Exactly once in the ledger.** New `audit.Store.RecordOnce(ctx, ev, eventID)`: in one
+  `tenancy.WithTx` it takes the tenant's chain lock (`pg_advisory_xact_lock` on
+  `'surya.audit:' || tenant`, the lock `surya.audit_chain()` already takes), checks for a
+  `killswitch.*` record with that `event_id`, and appends only if there is none. This also
+  covers the case that exists today: the first `Record` committed but timed out. A new migration
+  adds a partial expression index on `(tenant_id, (payload::jsonb->>'event_id')) WHERE
+  event_type LIKE 'killswitch.%'`. No UPDATE or DELETE on the ledger.
+- NATS permissions: agentgw may publish to `surya.halt.audit.>` and use the consumer API for
+  `SURYA_HALT_AUDIT`; surya-gw gets nothing.
+
+## 8. Soak harness (gap 5)
+
+- `test/soak/` (build tag `soak`), Go only. k6 is AGPL and fails the licence gate; a small Go
+  load driver avoids a new dependency.
+- Target: kind on the soak machine, the Helm chart with three replicas of each gateway
+  (autoscaling `minReplicas = maxReplicas = 3` for the measured run, so memory is compared at a
+  fixed size), PostgreSQL 18, NATS, Temporal, Dex and `surya-demo` as model and MCP server.
+- Load, mixed: governed chat completions, MCP tool calls (reads, HITL-gated writes approved by
+  the driver), console streams up to the per-user limit, a run halt every 5 min, a global
+  halt and lift every hour, a random pod deleted every 30 min, and a 2-minute PostgreSQL outage
+  every 3 hours (spool and revocation retries under real failure).
+- Checks at the end (fail the run): no lease past `expires_at + RetryGrace` without
+  `revoked_at` and `backend_revoked_at`; every halt the driver issued has exactly one ledger
+  record by `event_id`; `surya audit verify` passes for every tenant; working-set memory per
+  pod, sampled each minute, grows less than 10 % between the end of the first hour and the end
+  of the run; `SURYA_HALT_AUDIT` empty; no stream slot left after the driver stops.
+- Workflow `.github/workflows/soak.yml`: `workflow_dispatch` only, input `hours` (2 or 24),
+  `runs-on: [self-hosted, surya-soak]`. Never triggered by a pull request, because a
+  self-hosted runner on a public repository must not run untrusted code. The report (results,
+  versions, hardware, command) is uploaded as an artifact and reused by OSS-06.
+- Runner (Ram, per open question 5): a VM torn down after each run, about 8 vCPU and 32 GB,
+  Docker, labelled `surya-soak`, needed by **12 Jan** for the dry run.
+
+## 9. Tests (each fails before its fix)
+
+| Gap | Test | Where |
+|---|---|---|
+| 1 | rendered chart: HPA present, Deployment has no `replicas`, PDB `maxUnavailable: 1`, render fails with `minReplicas: 1` | `check-deploy` rendered-chart tests |
+| 1 | `/readyz` is 503 until the plane has state + heartbeat, then stays 200 through a global halt | `internal/agentgw`, `internal/llmgw/httpapi` |
+| 2 | `TestStreamLimitAcrossReplicas`: two console services on one NATS, 4 streams on A, the 5th on B is refused; a slot frees after its holder dies (TTL) | `internal/console` |
+| 2 | NATS down: stream refused with 503 | `test/chaos` |
+| 3 | `TestTokenRevokedByOtherReplica`: issue via one `TokenExchange`, revoke via a fresh one; the revocation endpoint gets the token (today it is never called and the lease is confirmed) | `internal/secrets` |
+| 3 | live lease with no handle is not confirmed; handle sealed and bound to its row | `internal/secrets` |
+| 4 | `TestHaltAuditSurvivesRestart`: ledger down, halt on controller A, A closed, ledger up, controller B drains: exactly one record | `internal/killswitch` |
+| 4 | `TestHaltAuditRecordOnce`: a committed-but-timed-out append is not duplicated; a forged spool message is dropped | `internal/killswitch`, `internal/audit` |
+| 4 | agentgw pod killed during a PostgreSQL outage, record appears after recovery | `test/chaos` |
+| 5 | the soak itself; `make test-soak HOURS=2` | `test/soak` |
+
+`test/components.json` gets the soak suite and the new chaos tests under agentgw; coverage
+floors for `console`, `secrets`, `killswitch` and `audit` only rise.
+
+## 10. Threats (STRIDE)
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Spoofing: forged spool message writes a fake halt record | AEAD under the KEK; publish only by agentgw | `TestHaltAuditRecordOnce` (forged case) |
+| Tampering: handle moved to another lease | AAD binds tenant, environment, lease, backend | handle binding test |
+| Repudiation: halt with no ledger record after a restart | durable stream + drain by any replica | `TestHaltAuditSurvivesRestart`, chaos |
+| Disclosure: tokens or halt reasons at rest | sealed in PostgreSQL and NATS; handle cleared on confirm; user ids HMAC'd in KV keys | unit tests |
+| Denial of service: user opens streams on many replicas | shared slots; NATS down refuses | `TestStreamLimitAcrossReplicas`, chaos |
+| Denial of service: autoscaler runs away | `maxReplicas`, scale-down stabilization | rendered-chart test |
+| Elevation: pull request runs code on the self-hosted runner | soak workflow is `workflow_dispatch` only | `make test-tooling` check on `soak.yml` triggers |
+
+## 11. Delivery
+
+Five PRs, all linked to #42. PRs 2–4 do not depend on each other and can land in any order.
+
+| PR | Contents | Size | Target |
+|---|---|---|---|
+| 1 | Helm HPA, PDB, `/readyz`, draining, reaper jitter | S | 29–31 Dec |
+| 2 | Durable halt-audit spool, `event_id`, `RecordOnce`, index migration | M | 2–7 Jan |
+| 3 | Revocation handle in the lease row (migration), the confirm-without-revoke fix | S | 5–8 Jan |
+| 4 | Console stream slots in NATS KV | S | 7–9 Jan |
+| 5 | Soak harness, `soak.yml`, `make test-soak` | M | 12–15 Jan |
+| — | 2-hour dry run on Ram's runner | — | by 16 Jan |
+| — | 24-hour soak, results in the v0.2.0 release notes | — | 26–29 Jan |
+
+If PR 5 slips, the dry run can still start on 16 Jan with a reduced driver (completions and
+halts only), because the four code gaps are already merged.
+
+## 12. Open decisions
+
+1. **Token handles in the lease row (PostgreSQL) instead of NATS KV,** as section 6 argues.
+   **Decided (Ram, 2026-12-18): lease row.** OSS-05's requirement wording is updated to match.
+2. **Autoscaling on by default** with today's replica counts as the minimum. Recommended: with
+   no metrics-server it simply holds the minimum.
+3. **Stream limit scope** becomes per (tenant, environment, user). Recommended (invariant 2).
+
+## 13. Done when
+
+STATUS "Scalability gaps" is empty; each test in section 9 passes and fails on `main`; the
+2-hour dry run and the 24-hour soak pass on three replicas; `make verify-all` is green.

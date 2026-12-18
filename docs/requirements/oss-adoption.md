@@ -147,7 +147,8 @@ contributors and users know what will always be free.
 - **Problem.** The component review of 2026-12-13 found five gaps that stop SURYA running on
   more than one replica (STATUS "Scalability gaps").
 - **Requirement.** HorizontalPodAutoscaler support in the Helm chart; the console stream limit
-  counted across replicas; early token-exchange revocation shared across replicas (NATS KV);
+  counted across replicas; early token-exchange revocation shared across replicas (sealed handle in the lease row,
+  decided 2026-12-18 in [horizontal-scale.md](../design/horizontal-scale.md));
   a durable halt-audit retry spool that survives a pod restart; a 24-hour soak test.
 - **Acceptance.** Each gap has a test that fails before the fix; the soak test runs three
   replicas for 24 hours with no leaked leases, no lost audit records and stable memory.
