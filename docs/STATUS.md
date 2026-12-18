@@ -12,6 +12,11 @@ within each section. Last updated: 2026-12-18.
   `docs/runbooks/quickstart.md`): `make quickstart` with Dex and `surya-demo`, `-development`
   flag and dev-marked material refused without it, `surya dev` commands, `make test-quickstart`
   CI job. Dependabot detection of `compose.quickstart.yaml` still to be confirmed after merge.
+- **OSS-03 adapters (#40):** design proposed in `docs/design/client-adapters.md` (`surya-sdk` and
+  `surya-langgraph` for v0.2.0; OpenAI Agents SDK adapter on v0.2.1), waiting for approval and
+  decisions D1–D4. Found while designing: `surya-gw` has no tool calling, outside agents have no
+  run (run halts cannot reach them), repeated gated calls open duplicate approvals, and
+  `langchain-mcp-adapters` cannot speak MCP `2026-07-28`; four gateway changes come first.
 - **OSS-05 horizontal scale (#42):** design proposed in `docs/design/horizontal-scale.md`
   (HPA + `/readyz`, stream slots in NATS KV, token revocation handle in the lease row, durable
   halt-audit spool in JetStream, soak harness), waiting for approval. Found while designing:
