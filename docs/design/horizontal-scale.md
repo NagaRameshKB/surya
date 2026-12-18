@@ -125,7 +125,7 @@ PostgreSQL writes.
 
 The revocation endpoint (RFC 7009) needs the token itself, so whichever replica revokes needs
 it. The requirement text says "NATS KV". **This design proposes the lease row in PostgreSQL
-instead** (open decision 1):
+instead** (decision 1, taken 2026-12-18):
 
 | | Lease row (proposed) | NATS KV |
 |---|---|---|
@@ -263,7 +263,7 @@ halts only), because the four code gaps are already merged.
 ## 12. Open decisions
 
 1. **Token handles in the lease row (PostgreSQL) instead of NATS KV,** as section 6 argues.
-   Recommended. It changes the wording of OSS-05's requirement, which this PR would update.
+   **Decided (Ram, 2026-12-18): lease row.** OSS-05's requirement wording is updated to match.
 2. **Autoscaling on by default** with today's replica counts as the minimum. Recommended: with
    no metrics-server it simply holds the minimum.
 3. **Stream limit scope** becomes per (tenant, environment, user). Recommended (invariant 2).
