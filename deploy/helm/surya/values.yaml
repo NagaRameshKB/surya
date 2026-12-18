@@ -64,6 +64,7 @@ agentgw:
     tls: {cert_file: /etc/surya/tls/tls.crt, key_file: /etc/surya/tls/tls.key}
     oidc: {issuer: "https://idp.example.internal/realms/surya", audience: surya-agentgw}
     database_dsn_env: SURYA_DB_DSN
+    kek_env: SURYA_KEK   # seals revocation handles so any replica can revoke early
     # Placeholder keys below are refused at startup (the all-zero key is a small-order point):
     # replace each with your public key from `surya keys generate`.
     tool_keys: {"release:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}

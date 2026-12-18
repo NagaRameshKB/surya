@@ -63,6 +63,10 @@
         }
       }
     },
+    "kek_env": {
+      "description": "Environment variable holding the 32-byte key-encryption key (base64). Required when a secret backend has a revoke_endpoint: revocation handles are sealed under it in the lease row.",
+      "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+    },
     "secret_backends": {
       "type": "array", "maxItems": 64,
       "description": "M6: platform-defined secret backends; an environment uses the one its secret_backend names.",

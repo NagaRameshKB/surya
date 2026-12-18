@@ -12,6 +12,8 @@ oidc:
   audience: surya-agentgw
   algorithms: [RS256, ES256, EdDSA]   # asymmetric only; HS* and none are never accepted
 database_dsn_env: SURYA_DB_DSN
+# Seals secret-lease revocation handles in PostgreSQL so any replica can revoke early.
+kek_env: SURYA_KEK
 # Trusted tool-manifest publishers (key id -> base64 Ed25519 public key).
 # Placeholder keys below are refused at startup (the all-zero key is a small-order point):
 # replace each with your public key from `surya keys generate`.
