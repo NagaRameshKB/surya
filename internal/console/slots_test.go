@@ -140,8 +140,7 @@ func TestConsoleStreamLimitAcrossReplicas(t *testing.T) {
 	srv := testnats.Server(t)
 	who := as(e.as(e.tid, e.envs["dev"], "vic", "viewer"))
 	serve := func(s console.Slots) string {
-		svc := *e.svc
-		svc.Slots = s
+		svc := &console.Service{DB: e.svc.DB, Authz: e.svc.Authz, Poll: e.svc.Poll, MaxStreams: e.svc.MaxStreams, Slots: s}
 		mux := http.NewServeMux()
 		svc.Routes(mux, who)
 		h := httptest.NewServer(mux)

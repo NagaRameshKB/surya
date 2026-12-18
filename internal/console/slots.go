@@ -99,8 +99,10 @@ func (n *NATSSlots) Acquire(ctx context.Context, p tenancy.Principal, limit int)
 		if err != nil {
 			return nil, fmt.Errorf("console: stream slot: %w", err)
 		}
-		l := &natsLease{kv: n.kv, key: key, holder: holder, rev: rev, lost: make(chan struct{}), stop: make(chan struct{})}
-		go l.renew(n.ttl / 3)
+		// Renewals outlive the request that acquired the slot, until Release.
+		rctx, stop := context.WithCancel(context.WithoutCancel(ctx))
+		l := &natsLease{kv: n.kv, key: key, holder: holder, rev: rev, lost: make(chan struct{}), stop: stop}
+		go l.renew(rctx, n.ttl/3)
 		return l, nil
 	}
 	return nil, ErrBusy
@@ -113,22 +115,22 @@ type natsLease struct {
 	mu     sync.Mutex
 	rev    uint64
 	lost   chan struct{}
-	stop   chan struct{}
+	stop   context.CancelFunc
 	once   sync.Once
 }
 
 func (l *natsLease) Lost() <-chan struct{} { return l.lost }
 
-func (l *natsLease) renew(every time.Duration) {
+func (l *natsLease) renew(rctx context.Context, every time.Duration) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
 		select {
-		case <-l.stop:
+		case <-rctx.Done():
 			return
 		case <-t.C:
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), every)
+		ctx, cancel := context.WithTimeout(rctx, every)
 		l.mu.Lock()
 		rev, err := l.kv.Update(ctx, l.key, l.holder, l.rev)
 		if err == nil {
@@ -137,7 +139,9 @@ func (l *natsLease) renew(every time.Duration) {
 		l.mu.Unlock()
 		cancel()
 		if err != nil {
-			close(l.lost)
+			if rctx.Err() == nil { // not a renewal cut short by Release
+				close(l.lost)
+			}
 			return
 		}
 	}
@@ -146,7 +150,7 @@ func (l *natsLease) renew(every time.Duration) {
 // Release frees the slot (only if this lease still holds it).
 func (l *natsLease) Release() {
 	l.once.Do(func() {
-		close(l.stop)
+		l.stop()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		l.mu.Lock()
