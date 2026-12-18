@@ -92,6 +92,9 @@ echo "== tools.lock integrity"
 bad=$(awk '$1=="bin" && $5 !~ /^[0-9a-f]{64}$/' scripts/tools.lock)
 [[ -z "$bad" ]] && ok "every binary tool has a SHA-256 pin" || ko "tool without sha256: $bad"
 
+echo "== check-updates (scripts/test-check-updates.sh)"
+scripts/test-check-updates.sh && ok "check-updates tests pass" || ko "check-updates tests fail"
+
 echo "== tampered tool download is refused"
 mkdir -p "$tmp/mirror" "$tmp/tbin"
 printf 'not-the-real-binary' > "$tmp/mirror/opa"
