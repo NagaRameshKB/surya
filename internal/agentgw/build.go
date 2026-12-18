@@ -123,10 +123,12 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	mux := http.NewServeMux()
 	b.Halts.Routes(mux, d.Authn, d.Plane.State)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
+	// Ready once the halt plane has synced, until shutdown starts (draining).
+	mux.HandleFunc("GET /readyz", httpx.Ready(func() bool { return ctx.Err() == nil && d.Plane.State.Synced() }))
 	mux.Handle("POST /mcp/{server}", d.Authn(b.MCP))
 	b.HITL.Routes(mux, d.Authn)
 	(&envmgr.Manager{DB: d.DB, Authz: az, BackendAllowed: grantsOf(cfg).check}).Routes(mux, d.Authn)
-	b.Console = &console.Service{DB: d.DB, Authz: az, Issuer: cfg.OIDC.Issuer, Development: cfg.Development}
+	b.Console = &console.Service{DB: d.DB, Authz: az, Issuer: cfg.OIDC.Issuer, Development: cfg.Development, Done: ctx.Done()}
 	if c := cfg.Console; c != nil {
 		b.Console.Static, b.Console.ClientID, b.Console.MaxStreams = d.ConsoleUI, c.ClientID, c.MaxStreamsPerUser
 		b.Console.Scopes = c.Scopes

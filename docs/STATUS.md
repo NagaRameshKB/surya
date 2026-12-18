@@ -19,7 +19,9 @@ within each section. Last updated: 2026-12-18.
   in the lease row, migration 0015, agentgw `kek_env`). Durable halt-audit spool: JetStream
   `SURYA_HALT_AUDIT`, sealed under the KEK, exactly once via `audit.Recorder.RecordOnce`
   (migration 0016); `kek_env` is now required in agentgw config. Console stream limit counted
-  across replicas in NATS KV `surya_console_streams` (per user and environment).
+  across replicas in NATS KV `surya_console_streams` (per user and environment). Helm HPA on
+  CPU for both gateways (min 2/3, max 10), `/readyz` once the halt plane has synced, 5 s drain
+  before shutdown, reaper jitter. Left: the soak harness (waits for the EC2 spot runner).
   Ram's soak runner is needed by 12 Jan for the 2-hour dry run by 16 Jan.
 - **Open-source adoption requirements** (`docs/requirements/oss-adoption.md`, `ROADMAP.md`):
   approved 2026-12-17; issues #38–#57 in milestones `v0.2 adoption-ready` (P0),
@@ -31,7 +33,6 @@ within each section. Last updated: 2026-12-18.
 - **Real-world testing:** real model providers and third-party MCP servers. Publish the results
   in the README.
 - **Scalability gaps** (from the component review on 2026-12-13):
-  1. No HorizontalPodAutoscaler in the Helm chart (replica counts are fixed).
   5. No load or soak test beyond the kill-switch benchmark.
 - **PostgreSQL 16 → 18 `pg_upgrade` tooling:** designed in `docs/design/postgres-18-upgrade.md`.
   Build it only when an install with PostgreSQL 16 data needs to move.

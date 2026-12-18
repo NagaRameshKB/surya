@@ -96,6 +96,8 @@ func (s *Service) stream(w http.ResponseWriter, r *http.Request) error {
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-s.Done: // shutting down: the client reconnects elsewhere
+			return nil
 		case <-deadline.C:
 			return nil
 		case <-slot.Lost(): // the slot could not be renewed: end rather than run uncounted
