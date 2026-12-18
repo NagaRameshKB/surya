@@ -67,8 +67,12 @@ type Config struct {
 		Audiences        map[string]string `json:"audiences"`
 		Allow            []BackendGrant    `json:"allow"`
 	} `json:"secret_backends"`
-	CallTimeoutSeconds int `json:"call_timeout_seconds"`
-	HITLTTLSeconds     int `json:"hitl_ttl_seconds"`
+	// KEKEnv names the environment variable holding the 32-byte key-encryption key (base64).
+	// Required when a secret backend has a revoke_endpoint: the broker seals revocation
+	// handles under it (docs/design/horizontal-scale.md, section 6).
+	KEKEnv             string `json:"kek_env"`
+	CallTimeoutSeconds int    `json:"call_timeout_seconds"`
+	HITLTTLSeconds     int    `json:"hitl_ttl_seconds"`
 	// LeaseReaperIntervalSeconds: how often expired secret leases are swept (default 30).
 	LeaseReaperIntervalSeconds int `json:"lease_reaper_interval_seconds"`
 	Temporal                   *struct {
@@ -180,6 +184,9 @@ func Parse(raw []byte) (Config, error) {
 			return Config{}, fmt.Errorf("agentgw: duplicate secret backend %q", b.Name)
 		}
 		names[b.Name] = true
+		if b.RevokeEndpoint != "" && c.KEKEnv == "" {
+			return Config{}, fmt.Errorf("agentgw: secret backend %q has a revoke_endpoint, so kek_env is required", b.Name)
+		}
 	}
 	if c.A2A != nil {
 		for _, t := range c.A2A.ForceHITLTools {

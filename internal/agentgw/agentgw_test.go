@@ -113,6 +113,7 @@ func TestBuild(t *testing.T) {
 	env := map[string]string{
 		"SURYA_A2A_CARD_KEY": base64.StdEncoding.EncodeToString(seed), "SURYA_HALT_KEY": rig.Seed,
 		"SURYA_RELEASE_KEY": base64.StdEncoding.EncodeToString(relSeed),
+		"SURYA_KEK":         base64.StdEncoding.EncodeToString(make([]byte, 32)),
 	}
 	pass := func(h http.Handler) http.Handler { return h }
 	ctx, cancel := context.WithCancel(context.Background())

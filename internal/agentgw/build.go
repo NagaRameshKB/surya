@@ -99,6 +99,9 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	}
 	reg := &tools.Registry{DB: d.DB, Keys: keys}
 	broker := secrets.NewBroker(d.DB)
+	if broker.Sealer, err = handleSealer(cfg, d.Getenv); err != nil {
+		return nil, err
+	}
 	bindSecrets(cfg, broker, profiles, secretsClient)
 	go broker.RunReaper(ctx, reaperInterval(cfg), func(err error) { d.Log.Error("secret lease reaper", "err", err.Error()) })
 	b.MCP = &mcpgw.Gateway{

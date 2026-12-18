@@ -141,11 +141,13 @@ Design:
 - `TokenExchange.Issue` sets `Handle` to the access token **only when `RevokeURL` is set**;
   without a revocation endpoint expiry is the revocation and nothing is stored. The in-memory
   `issued` map is deleted.
-- A new migration adds `revocation_handle bytea` to `surya.secret_leases`. The broker seals the
-  handle with the tenant's data key (the KEK-wrapped DEK scheme of
-  `internal/llmgw/cache/crypto.go`, `surya.tenant_data_keys`), AES-256-GCM with AAD =
-  tenant `|` environment `|` lease id `|` backend, so a handle copied to another row does not
-  open. Plaintext never reaches the database.
+- Migration 0015 adds `revocation_handle bytea` to `surya.secret_leases`. The broker seals the
+  handle with AES-256-GCM under a key derived from the KEK (HKDF, label `surya secret
+  revocation handle v1`; agentgw config `kek_env`), with AAD = tenant `|` environment `|` lease
+  id `|` backend, so a handle copied to another row does not open. Plaintext never reaches the
+  database. (Implementation note: the design first named the cache's per-tenant data keys;
+  those live in `llmgw/cache`, which `secrets` must not import, and the AAD already binds each
+  handle to its tenant and environment.)
 - The handle is set to NULL in the same statement that records `backend_revoked_at`, and by
   the reaper once the lease is past `expires_at`. A handle lives at most the lease (60–300 s)
   plus the retry window.

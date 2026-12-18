@@ -2,12 +2,15 @@ package agentgw
 
 import (
 	"context"
+	"encoding/base64"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/NagaRameshKB/surya/internal/devmode"
 	"github.com/NagaRameshKB/surya/internal/envmgr"
 	"github.com/NagaRameshKB/surya/internal/secrets"
 )
@@ -41,3 +44,20 @@ func bindSecrets(cfg Config, broker *secrets.Broker, profiles *envmgr.Profiles, 
 }
 
 var secretsClient = &http.Client{Timeout: 10 * time.Second}
+
+// handleSealer builds the sealer for revocation handles from kek_env, when it is set. Parse
+// already requires kek_env for any backend with a revoke_endpoint.
+func handleSealer(cfg Config, getenv func(string) string) (*secrets.Sealer, error) {
+	if cfg.KEKEnv == "" {
+		return nil, nil
+	}
+	raw, err := devmode.Secret(cfg.KEKEnv, getenv(cfg.KEKEnv), cfg.Development)
+	if err != nil {
+		return nil, fmt.Errorf("agentgw: %w", err)
+	}
+	kek, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil || len(kek) != 32 {
+		return nil, fmt.Errorf("agentgw: %s must be 32 bytes, base64-encoded", cfg.KEKEnv)
+	}
+	return secrets.NewSealer(kek)
+}
