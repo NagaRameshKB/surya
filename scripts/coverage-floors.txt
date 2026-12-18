@@ -3,6 +3,7 @@
 # Optional third column: noise band in points (default 1), set from measured run-to-run variance.
 github.com/NagaRameshKB/surya/cmd/surya 89
 github.com/NagaRameshKB/surya/cmd/surya-agentgw 35
+github.com/NagaRameshKB/surya/cmd/surya-demo 92
 github.com/NagaRameshKB/surya/cmd/surya-gw 60
 github.com/NagaRameshKB/surya/contracts 86
 github.com/NagaRameshKB/surya/internal/a2agw 93
@@ -12,6 +13,7 @@ github.com/NagaRameshKB/surya/internal/authn 98
 github.com/NagaRameshKB/surya/internal/authz 100
 github.com/NagaRameshKB/surya/internal/console 88
 github.com/NagaRameshKB/surya/internal/dbmigrate 79
+github.com/NagaRameshKB/surya/internal/devmode 90
 github.com/NagaRameshKB/surya/internal/envmgr 93
 github.com/NagaRameshKB/surya/internal/governor 93
 github.com/NagaRameshKB/surya/internal/httpx 95

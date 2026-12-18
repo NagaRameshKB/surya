@@ -1,0 +1,99 @@
+# Quick start overlay: DEVELOPMENT ONLY (docs/design/quickstart.md, docs/runbooks/quickstart.md).
+# Run it through `make quickstart` (deploy/quickstart/quickstart.sh), which uses the generated
+# directory deploy/compose/.quickstart as the project directory, so compose.yaml's ./pki,
+# ./config and ./initdb are the generated development ones and compose.yaml runs unchanged.
+#
+# It adds Dex (the bundled identity provider) and surya-demo (a mock model and the demo-ops MCP
+# server), starts both gateways with -development, and publishes every port on 127.0.0.1 only.
+# None of this is in the Helm chart, the production Compose file or the air-gap bundle.
+
+x-demo: &demo
+  image: ${SURYA_REGISTRY:-localhost/surya}/surya-demo:${SURYA_VERSION:-dev}
+  read_only: true
+  user: "65532:65532"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+x-tool: &tool
+  image: ${SURYA_REGISTRY:-localhost/surya}/surya:${SURYA_VERSION:-dev}
+  profiles: [tools]
+  read_only: true
+  user: "0:0"   # reads the root-owned secrets/ directory; no other capability
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  surya-gw:
+    command: !override ["-config", "/etc/surya/gateway.yaml", "-development"]
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}   # only for the optional real model
+    ports: !override ["127.0.0.1:8080:8080"]
+
+  surya-agentgw:
+    command: !override ["-config", "/etc/surya/agentgw.yaml", "-development"]
+    environment:
+      SURYA_A2A_CARD_KEY: ${SURYA_A2A_CARD_KEY:?export SURYA_A2A_CARD_KEY}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports: !override ["127.0.0.1:8444:8444"]
+
+  # The quick start's OpenID provider (Apache-2.0). Users and their SURYA scope as groups come
+  # from `surya dev seed` (./dex/config.yaml). The issuer is https://dex.localhost:5556/dex:
+  # browsers resolve *.localhost to this machine, the gateways reach it by this alias.
+  dex:
+    image: dexidp/dex:v2.46.1@sha256:65b72ca0f4b0bf6d4ada84ec21da8851782563404ac7b8f926923d27ceced9ab
+    entrypoint: ["dex"]
+    command: ["serve", "/etc/dex/config.yaml"]
+    volumes:
+      - ./dex/config.yaml:/etc/dex/config.yaml:ro
+      - ./pki/dex:/etc/dex/tls:ro
+    networks:
+      edge: {aliases: [dex.localhost]}
+    ports: ["127.0.0.1:5556:5556"]
+    read_only: true
+    user: "1001:1001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  # Mock model: TLS 1.3 hybrid-only, client certificates of the two gateways only.
+  demo-llm:
+    <<: *demo
+    command: ["llm", "-listen", ":8443", "-cert", "/etc/surya/tls/tls.crt", "-key", "/etc/surya/tls/tls.key",
+              "-client-ca", "/etc/surya/pki/ca.crt", "-allow-cn", "surya-gw,surya-agentgw"]
+    volumes:
+      - ./pki/demo-llm:/etc/surya/tls:ro
+      - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
+    networks:
+      models: {aliases: [llm.models.internal]}
+
+  # demo-ops MCP server named by the signed core-ops-demo manifests (mcp.demo-ops.internal).
+  demo-mcp:
+    <<: *demo
+    command: ["mcp", "-listen", ":443", "-cert", "/etc/surya/tls/tls.crt", "-key", "/etc/surya/tls/tls.key"]
+    volumes:
+      - ./pki/demo-mcp:/etc/surya/tls:ro
+    networks:
+      models: {aliases: [mcp.demo-ops.internal]}
+
+  # One-shot tools (profile "tools"): `docker compose run --rm quickstart-seed|quickstart-demo`.
+  quickstart-seed:
+    <<: *tool
+    command: ["dev", "seed", "--src", "/src", "--dir", "/q"]
+    cap_add: [CHOWN]   # ./dex/config.yaml goes to Dex's user
+    environment:
+      SURYA_ADMIN_DSN: ${SURYA_ADMIN_DSN:?export SURYA_ADMIN_DSN}
+      SURYA_DB_DSN: ${SURYA_DB_DSN:?export SURYA_DB_DSN}
+      SURYA_POST_QUANTUM_TLS: required
+    volumes:
+      - ../../..:/src:ro
+      - .:/q
+      - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
+    networks: [data]
+
+  quickstart-demo:
+    <<: *tool
+    command: ["dev", "walkthrough", "--dir", "/q"]
+    volumes:
+      - .:/q:ro
+    networks: [edge]

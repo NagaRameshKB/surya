@@ -1,0 +1,7 @@
+apiVersion: surya.dev/v1
+kind: Agent
+name: surya-quarantine
+description: The dual-LLM extractor's verified system prompt (internal/orchestrator/quarantine). Quick start only; added to core-ops-demo by `surya dev seed`.
+system_prompt:
+  ref: prompts/surya-quarantine.md
+tools: []

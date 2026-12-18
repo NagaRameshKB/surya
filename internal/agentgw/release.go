@@ -2,6 +2,7 @@ package agentgw
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -22,7 +23,10 @@ func buildRelease(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer,
 	if rc == nil {
 		return nil, nil
 	}
-	key, err := signing.ParsePrivateKey(d.Getenv(rc.SigningKeyEnv))
+	key, err := signing.Parser{AllowDevelopment: cfg.Development}.PrivateKey(d.Getenv(rc.SigningKeyEnv))
+	if errors.Is(err, signing.ErrDevelopmentKey) {
+		return nil, fmt.Errorf("agentgw: %s: %w", rc.SigningKeyEnv, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("agentgw: %s must hold a signing seed (base64 Ed25519, or ed25519+mldsa65:...)", rc.SigningKeyEnv)
 	}

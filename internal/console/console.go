@@ -43,7 +43,11 @@ type Service struct {
 	Poll, MaxStream time.Duration
 	// ClientID and Issuer are published to the UI as its OIDC public-client settings.
 	ClientID, Issuer string
-	Now              func() time.Time
+	// Scopes are requested at sign-in after "openid" (the quick start's Dex asks for groups
+	// and the gateway audience). Development shows the development-mode banner (quick start).
+	Scopes      []string
+	Development bool
+	Now         func() time.Time
 
 	mu      sync.Mutex
 	streams map[string]int

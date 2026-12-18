@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 
 	"github.com/NagaRameshKB/surya/contracts"
+	"github.com/NagaRameshKB/surya/internal/authn"
+	"github.com/NagaRameshKB/surya/internal/devmode"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 )
 
@@ -55,6 +57,8 @@ type Config struct {
 		Audience       string   `json:"audience"`
 		AllowedClients []string `json:"allowed_clients"`
 		Algorithms     []string `json:"algorithms"`
+		// ClaimsFromGroups: quick start only; refused without -development (CheckDevelopment).
+		ClaimsFromGroups *authn.GroupClaims `json:"claims_from_groups"`
 	} `json:"oidc"`
 	DatabaseDSNEnv string            `json:"database_dsn_env"`
 	KEKEnv         string            `json:"kek_env"`
@@ -72,6 +76,20 @@ type Config struct {
 		MaxTokensCap int   `json:"max_tokens_cap"`
 	} `json:"router"`
 	Models []Model `json:"models"`
+}
+
+// CertFiles lists every certificate file the gateway loads (devmode.CheckCertFiles).
+func (c Config) CertFiles() []string {
+	files := c.Config.CertFiles()
+	if c.TLS != nil {
+		files = append(files, c.TLS.CertFile)
+	}
+	for _, m := range c.Models {
+		if m.TLS != nil {
+			files = append(files, m.TLS.CAFile, m.TLS.CertFile)
+		}
+	}
+	return files
 }
 
 // Load reads and schema-validates a YAML configuration file.
@@ -113,11 +131,16 @@ func Parse(raw []byte) (Config, error) {
 	return c, nil
 }
 
-// key32 decodes a base64 32-byte secret from the named environment variable.
-func key32(getenv func(string) string, name string) ([]byte, error) {
+// key32 decodes a base64 32-byte secret from the named environment variable. A development
+// value ("dev:" prefix) is refused unless dev is set (-development).
+func key32(getenv func(string) string, name string, dev bool) ([]byte, error) {
 	v := getenv(name)
 	if v == "" {
 		return nil, fmt.Errorf("gwconfig: %s is not set", name)
+	}
+	v, err := devmode.Secret(name, v, dev)
+	if err != nil {
+		return nil, fmt.Errorf("gwconfig: %w", err)
 	}
 	b, err := base64.StdEncoding.DecodeString(v)
 	if err != nil || len(b) != 32 {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -28,7 +29,10 @@ func startHalts(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer, r
 	broker *secrets.Broker,
 ) (*killswitch.Controller, error) {
 	ks := cfg.Killswitch
-	key, err := signing.ParsePrivateKey(d.Getenv(ks.SigningKeyEnv))
+	key, err := signing.Parser{AllowDevelopment: cfg.Development}.PrivateKey(d.Getenv(ks.SigningKeyEnv))
+	if errors.Is(err, signing.ErrDevelopmentKey) {
+		return nil, fmt.Errorf("agentgw: %s: %w", ks.SigningKeyEnv, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("agentgw: %s must hold a signing seed (base64 Ed25519, or ed25519+mldsa65:...)", ks.SigningKeyEnv)
 	}

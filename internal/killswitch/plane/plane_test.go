@@ -1,11 +1,13 @@
 package plane_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/governor"
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
 )
 
 func TestStartFailsClosedOnBadConfig(t *testing.T) {
@@ -18,6 +20,22 @@ func TestStartFailsClosedOnBadConfig(t *testing.T) {
 	c.Killswitch.PublicKeys = map[string]string{"k": "!!"}
 	if _, err := plane.Start(c, nil); err == nil {
 		t.Error("malformed key accepted")
+	}
+	// A development key (the quick start's) is refused unless the process runs -development.
+	dev, err := signing.GenerateDevKey(signing.HybridMLDSA65)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c = rig.Cfg
+	c.Killswitch.PublicKeys = map[string]string{"halt:dev": dev.Public().String()}
+	if _, err := plane.Start(c, nil); !errors.Is(err, signing.ErrDevelopmentKey) {
+		t.Errorf("development key accepted without -development: %v", err)
+	}
+	c.Development = true
+	if p, err := plane.Start(c, nil); err != nil {
+		t.Errorf("development key refused with -development: %v", err)
+	} else {
+		p.Close()
 	}
 	c = rig.Cfg
 	c.NATS.URL = "nats://127.0.0.1:1"

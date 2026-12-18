@@ -19,7 +19,17 @@ type Config struct {
 	Algorithms     []string // token signature algorithms; empty = AllowedAlgs (see Algs)
 	// Claim names; defaults are used when empty.
 	TenantClaim, EnvClaim, EnvKindClaim, RolesClaim string
+	// ClaimsFromGroups, when set, reads tenant, environment, environment kind and roles from
+	// prefixed entries of the groups claim instead (an IdP that cannot add custom claims:
+	// the quick start's Dex). Only a process started with -development may set it.
+	ClaimsFromGroups *GroupClaims
+	// Development is the process's -development flag; New refuses ClaimsFromGroups without it.
+	Development bool
 }
+
+// ErrGroupsNeedDevelopment: claims_from_groups is configured in a production process.
+var ErrGroupsNeedDevelopment = errors.New("authn: oidc.claims_from_groups is for the quick start only " +
+	"and needs -development")
 
 // AllowedAlgs is the default asymmetric signature allowlist; "none" and HMAC are never accepted.
 var AllowedAlgs = []string{oidc.RS256, oidc.ES256, oidc.EdDSA}
@@ -58,6 +68,9 @@ type Verifier struct {
 func New(ctx context.Context, cfg Config) (*Verifier, error) {
 	if cfg.IssuerURL == "" || cfg.Audience == "" {
 		return nil, errors.New("authn: issuer and audience are required")
+	}
+	if cfg.ClaimsFromGroups != nil && !cfg.Development {
+		return nil, ErrGroupsNeedDevelopment
 	}
 	algs, err := Algs(cfg.Algorithms)
 	if err != nil {
@@ -114,6 +127,11 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (tenancy.Principal, e
 		EnvKind:       str(claims, v.cfg.EnvKindClaim),
 		Roles:         strs(claims, v.cfg.RolesClaim),
 		ACR:           str(claims, "acr"),
+	}
+	if g := v.cfg.ClaimsFromGroups; g != nil {
+		if err := g.apply(claims, &p, v.cfg); err != nil {
+			return tenancy.Principal{}, fmt.Errorf("%w: %v", ErrUnauthenticated, err)
+		}
 	}
 	if err := p.Validate(); err != nil {
 		return tenancy.Principal{}, fmt.Errorf("%w: %v", ErrUnauthenticated, err)

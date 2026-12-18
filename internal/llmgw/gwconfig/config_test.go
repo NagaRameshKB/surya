@@ -1,9 +1,12 @@
 package gwconfig
 
 import (
+	"errors"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/NagaRameshKB/surya/internal/devmode"
 )
 
 func TestExampleConfigParses(t *testing.T) {
@@ -68,14 +71,24 @@ func TestConfigAcceptsModelTLS(t *testing.T) {
 }
 
 func TestKey32(t *testing.T) {
-	env := map[string]string{"OK": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "SHORT": "AAAA", "BAD": "!!"}
+	env := map[string]string{
+		"OK": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "SHORT": "AAAA", "BAD": "!!",
+		"DEV": "dev:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+	}
 	get := func(k string) string { return env[k] }
-	if k, err := key32(get, "OK"); err != nil || len(k) != 32 {
+	if k, err := key32(get, "OK", false); err != nil || len(k) != 32 {
 		t.Fatal(err)
 	}
 	for _, n := range []string{"SHORT", "BAD", "MISSING"} {
-		if _, err := key32(get, n); err == nil {
+		if _, err := key32(get, n, false); err == nil {
 			t.Errorf("%s accepted", n)
 		}
+	}
+	// Development secrets (quick start): refused unless the process runs with -development.
+	if _, err := key32(get, "DEV", false); !errors.Is(err, devmode.ErrRefused) {
+		t.Errorf("development key accepted without the flag: %v", err)
+	}
+	if k, err := key32(get, "DEV", true); err != nil || len(k) != 32 {
+		t.Errorf("development key with the flag: %v", err)
 	}
 }

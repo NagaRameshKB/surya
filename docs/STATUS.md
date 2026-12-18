@@ -8,8 +8,10 @@ within each section. Last updated: 2026-12-17.
 - **v0.2 adoption-ready (P0 issues #38–#46):** plan, decisions and open questions in
   `docs/requirements/v0.2-plan.md`. OSS-09 (#46) done (PR #73); the code of conduct's reporting
   address `surya.conduct@gmail.com` is **provisional** until Ram sets up a project-domain alias.
-  OSS-01 (#38) design proposed in `docs/design/quickstart.md`, awaiting approval; its code
-  merges after the OSS-08 Compose TLS change (its own PR).
+  OSS-01 (#38) quick start in review (design approved, `docs/design/quickstart.md`; runbook
+  `docs/runbooks/quickstart.md`): `make quickstart` with Dex and `surya-demo`, `-development`
+  flag and dev-marked material refused without it, `surya dev` commands, `make test-quickstart`
+  CI job. Dependabot detection of `compose.quickstart.yaml` still to be confirmed after merge.
 - **Open-source adoption requirements** (`docs/requirements/oss-adoption.md`, `ROADMAP.md`):
   approved 2026-12-17; issues #38–#57 in milestones `v0.2 adoption-ready` (P0),
   `v0.3 production-ready` (P1) and `later` (P2). Each needs a design doc before code.

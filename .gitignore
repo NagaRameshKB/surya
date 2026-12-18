@@ -9,3 +9,5 @@ node_modules/
 
 # compose internal PKI (deploy/compose/make-pki.sh): private keys never enter git
 deploy/compose/pki/
+# quick start (deploy/quickstart): generated development keys, certificates and secrets
+deploy/compose/.quickstart/

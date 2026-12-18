@@ -4,16 +4,18 @@
 
 export type Claims = {
   sub?: string;
+  email?: string;
   exp?: number;
   surya_tenant?: string;
   surya_env?: string;
   surya_env_kind?: string;
   surya_roles?: string[];
   acr?: string;
+  groups?: string[];
 };
 
 type Discovery = { issuer: string; authorization_endpoint: string; token_endpoint: string };
-type Config = { issuer: string; client_id: string };
+export type Config = { issuer: string; client_id: string; scopes?: string[]; development?: boolean };
 
 let token = "";
 let claims: Claims = {};
@@ -49,8 +51,45 @@ export function decodeClaims(jwt: string): Claims {
   }
 }
 
+// scopeParam is the sign-in scope: openid plus the configured extras (the quick start's Dex
+// needs groups and the gateway audience), without duplicates.
+export function scopeParam(cfg: Config): string {
+  return [...new Set(["openid", ...(cfg.scopes ?? [])])].join(" ");
+}
+
+// displayClaims fills the SURYA claims from "surya:" groups when the token carries only groups
+// (the quick start's Dex). Display only: the gateway maps and verifies them itself.
+export function displayClaims(c: Claims): Claims {
+  if (c.surya_tenant || !c.groups) return c;
+  const out: Claims = { ...c, surya_roles: [] };
+  for (const g of c.groups) {
+    const [prefix, kind, ...rest] = g.split(":");
+    const v = rest.join(":");
+    if (prefix !== "surya" || !v) continue;
+    if (kind === "tenant") out.surya_tenant = v;
+    else if (kind === "env") out.surya_env = v;
+    else if (kind === "env-kind") out.surya_env_kind = v;
+    else if (kind === "role") out.surya_roles!.push(v);
+  }
+  return out;
+}
+
+// userLabel names the signed-in user: the email when the token has one (Dex's subject is an
+// opaque encoding), else the subject.
+export function userLabel(c: Claims): string {
+  return c.email || c.sub || "?";
+}
+
+let uiConfigOnce: Promise<Config> | undefined;
+
+// uiConfig is the gateway's /console/config.json, fetched once.
+export function uiConfig(): Promise<Config> {
+  uiConfigOnce ??= fetch("/console/config.json").then((r) => r.json() as Promise<Config>);
+  return uiConfigOnce;
+}
+
 async function config(): Promise<{ cfg: Config; disc: Discovery }> {
-  const cfg = (await (await fetch("/console/config.json")).json()) as Config;
+  const cfg = await uiConfig();
   const res = await fetch(cfg.issuer.replace(/\/$/, "") + "/.well-known/openid-configuration");
   const disc = (await res.json()) as Discovery;
   if (disc.issuer !== cfg.issuer) throw new Error("issuer mismatch in discovery");
@@ -70,7 +109,7 @@ export async function login(): Promise<void> {
     response_type: "code",
     client_id: cfg.client_id,
     redirect_uri: redirectURI(),
-    scope: "openid",
+    scope: scopeParam(cfg),
     state,
     code_challenge: await challenge(verifier),
     code_challenge_method: "S256",

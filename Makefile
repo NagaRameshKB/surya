@@ -22,7 +22,8 @@ PG := scripts/pg-test.sh
         sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean \
         web-deps web-build check-web test-web test-chaos test-redteam test-sandbox check-deploy airgap-bundle \
         images sec-images sec-images-third-party scan-images check-updates check-pg-pq \
-        check-tests coverage-floors eval-detection
+        check-tests coverage-floors eval-detection quickstart quickstart-demo quickstart-down quickstart-trust \
+        test-quickstart
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -46,7 +47,7 @@ lint: tools check-limits check-gen ## gofumpt, vet, staticcheck, buf lint/breaki
 	@test -z "$$(gofumpt -l $(GO_SRC))" || { gofumpt -l $(GO_SRC); echo "run make fmt"; exit 1; }
 	go vet $(GO_PKGS)
 	staticcheck $(GO_PKGS)
-	go vet -tags=rls,integration,dast,bench,web,chaos,redteam,sandbox ./test/...
+	go vet -tags=rls,integration,dast,bench,web,chaos,redteam,sandbox,quickstart ./test/...
 	buf lint
 	@scripts/buf-breaking.sh
 	opa fmt --fail -l policy/rego
@@ -157,26 +158,48 @@ check-deploy: tools ## Helm lint + render + kubeconform (strict), compose config
 	kubeconform -strict -summary -kubernetes-version 1.31.0 $(BUILD)/helm-rendered.yaml
 	POSTGRES_PASSWORD=x TEMPORAL_DB_PASSWORD=x SURYA_ADMIN_DSN=x SURYA_DB_DSN=x SURYA_HALT_SEED=x SURYA_KEK=x SURYA_CACHE_KEY=x \
 	  docker compose -f deploy/compose/compose.yaml config -q
+	POSTGRES_PASSWORD=x TEMPORAL_DB_PASSWORD=x SURYA_ADMIN_DSN=x SURYA_DB_DSN=x SURYA_HALT_SEED=x SURYA_KEK=x SURYA_CACHE_KEY=x \
+	  SURYA_A2A_CARD_KEY=x docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.quickstart.yaml config -q
 	SURYA_HELM_RENDERED=$(abspath $(BUILD))/helm-rendered.yaml go test -count=1 \
-	  -run 'TestDeployConfigsLoad|TestHelmValuesConfigsLoad|TestShippedTrustKeysArePlaceholders|TestShippedGatewayConfigsTrustPromptKeys|TestCompose|TestHelmRenderedGatewaysStart' ./internal/agentgw/
+	  -run 'TestDeployConfigsLoad|TestHelmValuesConfigsLoad|TestShippedTrustKeysArePlaceholders|TestShippedGatewayConfigsTrustPromptKeys|TestCompose|TestHelmRenderedGatewaysStart|TestQuickstart' ./internal/agentgw/
 	@echo "check-deploy: ok"
+
+quickstart: ## DEVELOPMENT ONLY: SURYA on this machine with Dex, a mock model and the demo pack (docs/runbooks/quickstart.md)
+	deploy/quickstart/quickstart.sh up
+
+quickstart-demo: ## The scripted walkthrough against the quick start (AUTO=1: approve through the API)
+	deploy/quickstart/quickstart.sh demo $(if $(AUTO),--auto)
+
+quickstart-down: ## Stop the quick start and delete its volumes and every generated key, certificate and password
+	deploy/quickstart/quickstart.sh down
+
+quickstart-trust: ## Optional: trust the quick start's name-constrained development CA (sudo)
+	deploy/quickstart/quickstart.sh trust
+
+test-quickstart: ## Quick start end to end: up within 10 minutes, walkthrough, Dex and model outages, down (Docker; CI)
+	@budget=$${QUICKSTART_BUDGET_SECONDS:-600}; rc=0; start=$$(date +%s); \
+	  deploy/quickstart/quickstart.sh up || rc=1; took=$$(( $$(date +%s) - start )); \
+	  (( took <= budget )) || { echo "FAIL quick start took $${took}s (budget $${budget}s)"; rc=1; }; \
+	  (( rc != 0 )) || go test -tags=quickstart -count=1 -v ./test/quickstart/... || rc=1; \
+	  (( rc == 0 )) || deploy/quickstart/quickstart.sh compose logs --no-color --tail 80 || true; \
+	  deploy/quickstart/quickstart.sh down; exit $$rc
 
 airgap-bundle: tools ## Offline install bundle into OUT=<dir> (see docs/runbooks/airgap.md)
 	deploy/airgap/bundle.sh $(OUT) $(BUNDLE_FLAGS)
 
 IMAGE_PREFIX ?= localhost/surya
-images: ## Build the three first-party images locally (needs a Docker daemon; CI and release)
-	for b in surya surya-gw surya-agentgw; do \
+images: ## Build the first-party images locally, surya-demo included (needs a Docker daemon; CI and release)
+	for b in surya surya-gw surya-agentgw surya-demo; do \
 	  docker build --build-arg BIN=$$b -t $(IMAGE_PREFIX)/$$b:local . || exit 1; done
 
 sec-images: images tools ## Fixable HIGH/CRITICAL CVEs in SURYA's own images fail (CI gate)
-	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$(IMAGE_PREFIX)/surya:local $(IMAGE_PREFIX)/surya-gw:local $(IMAGE_PREFIX)/surya-agentgw:local"
+	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$(IMAGE_PREFIX)/surya:local $(IMAGE_PREFIX)/surya-gw:local $(IMAGE_PREFIX)/surya-agentgw:local $(IMAGE_PREFIX)/surya-demo:local"
 
 check-pg-pq: ## Shipped PostgreSQL image + compose command negotiate hybrid PQ TLS, checksums on (Docker; CI)
 	@scripts/check-pg-pq.sh
 
-sec-images-third-party: tools ## Same scan over the pinned third-party images (daily scan; patched by Dependabot bumps)
-	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$$(deploy/airgap/third-party-images.sh)"
+sec-images-third-party: tools ## Same scan over the pinned third-party images, the quick start's Dex too (daily scan; Dependabot bumps)
+	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$$(deploy/airgap/third-party-images.sh; deploy/airgap/third-party-images.sh deploy/compose/compose.quickstart.yaml)"
 
 scan-images:
 	@fail=0; for r in $(SCAN_IMAGES); do \

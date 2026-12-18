@@ -1,7 +1,10 @@
 // Command surya-gw is the SURYA LLM gateway: an OpenAI-compatible API in front of local and
 // cloud model providers, governed by OIDC, OPA, FinOps budgets and the hash-chained audit log.
 //
-//	surya-gw -config /etc/surya/gateway.yaml
+//	surya-gw -config /etc/surya/gateway.yaml [-development]
+//
+// -development accepts the quick start's development keys and certificates (never in
+// production; docs/design/quickstart.md). It relaxes nothing else.
 package main
 
 import (
@@ -15,6 +18,7 @@ import (
 	"syscall"
 
 	"github.com/NagaRameshKB/surya/internal/authn"
+	"github.com/NagaRameshKB/surya/internal/devmode"
 	"github.com/NagaRameshKB/surya/internal/httpx"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
 	"github.com/NagaRameshKB/surya/internal/llmgw/gwconfig"
@@ -34,6 +38,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	fs := flag.NewFlagSet("surya-gw", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	path := fs.String("config", "/etc/surya/gateway.yaml", "gateway configuration file")
+	dev := fs.Bool("development", false, "accept the quick start's development keys and certificates (never in production)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -41,10 +46,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if err != nil {
 		return err
 	}
+	cfg.Development = *dev
 	log := slog.New(slog.NewJSONHandler(stderr, nil))
 	dsn := getenv(cfg.DatabaseDSNEnv)
 	if dsn == "" {
 		return fmt.Errorf("%s is not set", cfg.DatabaseDSNEnv)
+	}
+	if err := devmode.Preflight(*dev, log, "surya-gw", getenv, dsn, cfg.CertFiles()...); err != nil {
+		return err
 	}
 	mode, err := tlspolicy.Parse(cfg.PostQuantumTLS)
 	if err != nil {
@@ -67,7 +76,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	defer pool.Close()
 	v, err := authn.New(ctx, authn.Config{
 		IssuerURL: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience, AllowedClients: cfg.OIDC.AllowedClients,
-		Algorithms: cfg.OIDC.Algorithms,
+		Algorithms: cfg.OIDC.Algorithms, ClaimsFromGroups: cfg.OIDC.ClaimsFromGroups, Development: *dev,
 	})
 	if err != nil {
 		return err
@@ -87,5 +96,5 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if cfg.TLS != nil {
 		cert, key = cfg.TLS.CertFile, cfg.TLS.KeyFile
 	}
-	return httpx.Serve(ctx, gwconfig.Server(cfg.Listen, h, mode), cert, key, log)
+	return httpx.Serve(ctx, gwconfig.Server(cfg.Listen, devmode.Mark(*dev, h), mode), cert, key, log)
 }
