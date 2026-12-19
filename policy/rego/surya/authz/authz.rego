@@ -12,11 +12,11 @@ import rego.v1
 permissions := {
 	"viewer": {"agent.read", "run.read", "audit.read", "release.read"},
 	"developer": {
-		"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "tool.call.read",
-		"llm.invoke", "release.read", "release.evaluate",
+		"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "run.register",
+		"tool.call.read", "llm.invoke", "release.read", "release.evaluate",
 	},
 	"operator": {
-		"agent.read", "run.read", "audit.read", "run.start", "run.halt",
+		"agent.read", "run.read", "audit.read", "run.start", "run.register", "run.halt",
 		"tool.call.read", "tool.call.write", "llm.invoke", "hitl.read",
 	},
 	# hitl.read: the approvals inbox (pending gated calls and their arguments).
@@ -30,7 +30,7 @@ permissions := {
 	},
 	"release_approver": {"release.read", "release.approve"},
 	"tenant_admin": {
-		"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "run.halt",
+		"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "run.register", "run.halt",
 		"tool.call.read", "tool.call.write", "hitl.read", "hitl.decide", "environment.manage",
 		"secret.lease", "audit.verify", "llm.invoke", "release.read", "release.evaluate",
 		"release.promote", "release.rollback", "release.approve", "github.bind",
@@ -38,6 +38,10 @@ permissions := {
 	# Workload identity of agent runs (M3 orchestrator). Every write it makes is paused for a
 	# human approval by the MCP gateway (invariant 5).
 	"agent_runtime": {"llm.invoke", "tool.call.read", "tool.call.write"},
+	# Workload identity of an agent outside the orchestrator (OSS-03 client adapters). It
+	# registers its own runs, but unlike agent_runtime it can never act on behalf of a human
+	# (the MCP gateway honours dev.surya/onBehalfOf only from agent_runtime).
+	"agent_client": {"llm.invoke", "tool.call.read", "tool.call.write", "run.register"},
 	# Platform staff who may stop the whole platform (M4). Lifting needs two of them.
 	"platform_operator": {"run.halt", "killswitch.halt_global", "killswitch.lift_global"},
 }

@@ -19,8 +19,9 @@ import (
 )
 
 type chat struct {
-	inv Invoker
-	log *slog.Logger
+	inv  Invoker
+	log  *slog.Logger
+	runs RunChecker
 }
 
 type chatMessage struct {
@@ -143,6 +144,14 @@ func (h *chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		writeError(w, http.StatusBadRequest, "invalid_request_error", "malformed request body")
 		return
+	}
+	if id := r.Header.Get(RunHeader); id != "" {
+		ctx, err := h.clientRun(r.Context(), id)
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		r = r.WithContext(ctx)
 	}
 	if req.Stream {
 		h.stream(w, r, req, call)

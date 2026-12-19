@@ -22,6 +22,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/llmgw/router"
 	"github.com/NagaRameshKB/surya/internal/registry/prompts"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
+	"github.com/NagaRameshKB/surya/internal/runs"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 	"github.com/NagaRameshKB/surya/internal/tlspolicy"
 	"github.com/NagaRameshKB/surya/policy"
@@ -98,7 +99,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	api := httpapi.New(g, d.Authn, d.Log)
+	api := httpapi.New(g, d.Authn, d.Log, httpapi.WithRuns(&runs.Store{DB: d.DB}))
 	// Ready once the halt plane has synced, until shutdown starts (draining).
 	synced, _ := d.Halt.(interface{ Synced() bool })
 	mux := http.NewServeMux()

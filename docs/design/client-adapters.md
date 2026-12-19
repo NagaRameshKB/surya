@@ -107,7 +107,9 @@ Error mapping in the SDK (one table, shared by every adapter):
 ## 6. Gateway changes (Go, before the SDK)
 
 **G1. Client runs.** `POST /v1/runs` on `surya-agentgw` (new action `run.register`, granted to
-`agent_runtime` and `developer`; strict profile may deny it) inserts a row in
+a new role `agent_client` and to `developer`, `operator` and `tenant_admin`; not to
+`agent_runtime`, the orchestrator's identity, which may act on behalf of a human and so must
+never be handed to an outside agent) inserts a row in
 `surya.agent_runs` with `kind = 'client'`, `agent` from the request, `requested_by` = caller
 subject, state `RUNNING`, a server-generated UUID, and an audit event `run.register` first
 (invariant 7). Migration adds `kind text NOT NULL DEFAULT 'workflow' CHECK (kind IN
@@ -121,6 +123,10 @@ profile can require one (`require_run: true`, Rego). The console shows client ru
 "client" badge and its existing halt button works on them. `finish` sets the state; a halt sets
 `HALTED` from the gateway that refuses the next call. `hitl.Store.OnDecision` skips client runs
 (no workflow to signal).
+
+As built (PR B): the run registry is `internal/runs`; the halt-to-`HALTED` state update, the
+console badge (the API already returns `kind`) and the strict-profile rules (`require_run`,
+refusing local tools) move to a follow-up PR C, so PR B changes no policy profile.
 
 **G2. Approval dedupe.** `hitl.Store.Request` returns the existing pending approval when one
 matches (tenant, environment, run, requester, tool, args digest), instead of inserting a new
@@ -175,7 +181,7 @@ with surya.run(agent="ops-assistant") as run:             # POST /v1/runs ... fi
   instance; TLS 1.3 minimum, verification always on (custom CA bundle allowed, never `verify=False`).
 - Token providers: static token, a callable, OAuth2 client credentials with caching and early
   refresh. The quick start adds `surya dev token agent`, a Dex static user `agent` with groups
-  `surya:role:agent_runtime` (password grant on the existing `surya-quickstart-cli` client).
+  `surya:role:agent_client` (password grant on the existing `surya-quickstart-cli` client).
 - A small MCP client of its own (tools/list, tools/call, the `Mcp-Method`/`Mcp-Name`/version
   headers) on `httpx`. Decision D2 compares this with depending on `mcp>=2.3`.
 - `run.wait_for_approval(e, timeout)` long-polls G3; `run.call_tool(..., approval_id=...)`

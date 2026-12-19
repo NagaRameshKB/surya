@@ -27,6 +27,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/release"
 	"github.com/NagaRameshKB/surya/internal/release/eval"
+	"github.com/NagaRameshKB/surya/internal/runs"
 	"github.com/NagaRameshKB/surya/internal/secrets"
 	"github.com/NagaRameshKB/surya/internal/sentinel"
 	"github.com/NagaRameshKB/surya/internal/sentinel/baseline"
@@ -59,6 +60,7 @@ type Built struct {
 	Handler http.Handler
 	MCP     *mcpgw.Gateway
 	HITL    *hitl.Store
+	Runs    *runs.Store // client runs (OSS-03 G1)
 	A2A     *a2agw.Server
 	Halts   *killswitch.Controller
 	Release *release.Service // nil unless configured (M5)
@@ -108,8 +110,9 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	}
 	bindSecrets(cfg, broker, profiles, secretsClient)
 	go broker.RunReaper(ctx, reaperInterval(cfg), func(err error) { d.Log.Error("secret lease reaper", "err", err.Error()) })
+	b.Runs = &runs.Store{DB: d.DB, Authz: az}
 	b.MCP = &mcpgw.Gateway{
-		Registry: reg, Authz: az, Approvals: b.HITL,
+		Registry: reg, Authz: az, Approvals: b.HITL, Runs: b.Runs,
 		Leases: broker, Audit: rec, Upstream: mcpgw.NewUpstream(up), Backends: backends,
 		CallTimeout: time.Duration(cfg.CallTimeoutSeconds) * time.Second, Log: d.Log,
 		Halt: d.Plane.State, Governor: d.Plane.Bus,
@@ -127,6 +130,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	mux.HandleFunc("GET /readyz", httpx.Ready(func() bool { return ctx.Err() == nil && d.Plane.State.Synced() }))
 	mux.Handle("POST /mcp/{server}", d.Authn(b.MCP))
 	b.HITL.Routes(mux, d.Authn)
+	b.Runs.Routes(mux, d.Authn)
 	(&envmgr.Manager{DB: d.DB, Authz: az, BackendAllowed: grantsOf(cfg).check}).Routes(mux, d.Authn)
 	b.Console = &console.Service{DB: d.DB, Authz: az, Issuer: cfg.OIDC.Issuer, Development: cfg.Development, Done: ctx.Done()}
 	if c := cfg.Console; c != nil {

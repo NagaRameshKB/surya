@@ -1,0 +1,62 @@
+package runs
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/NagaRameshKB/surya/internal/httpx"
+)
+
+// Routes registers the client-run API on mux behind authn:
+//
+//	POST /v1/runs               {"agent": "..."} -> {"run_id", "agent", "state", "started_at"}
+//	POST /v1/runs/{id}/finish   {"outcome": "completed" | "failed"}
+func (s *Store) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
+	mux.Handle("POST /v1/runs", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Agent string `json:"agent"`
+		}
+		if err := httpx.DecodeJSON(w, r, 4096, &body); err != nil {
+			httpx.WriteJSON(w, http.StatusBadRequest, errBody("invalid request"))
+			return
+		}
+		run, err := s.Register(r.Context(), body.Agent)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusCreated, run)
+	})))
+	mux.Handle("POST /v1/runs/{id}/finish", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Outcome string `json:"outcome"`
+		}
+		if err := httpx.DecodeJSON(w, r, 4096, &body); err != nil || (body.Outcome != "completed" && body.Outcome != "failed") {
+			httpx.WriteJSON(w, http.StatusBadRequest, errBody("invalid request"))
+			return
+		}
+		if err := s.Finish(r.Context(), r.PathValue("id"), body.Outcome == "failed"); err != nil {
+			writeErr(w, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]string{"run_id": r.PathValue("id"), "outcome": body.Outcome})
+	})))
+}
+
+func errBody(msg string) map[string]any {
+	return map[string]any{"error": map[string]string{"message": msg}}
+}
+
+// writeErr maps errors without echoing internals.
+func writeErr(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrBadRequest):
+		httpx.WriteJSON(w, http.StatusBadRequest, errBody("invalid request"))
+	case errors.Is(err, ErrNotFound):
+		httpx.WriteJSON(w, http.StatusNotFound, errBody("not found"))
+	case errors.Is(err, ErrForbidden):
+		httpx.WriteJSON(w, http.StatusForbidden, errBody("not permitted"))
+	default:
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, errBody("unavailable"))
+	}
+}
