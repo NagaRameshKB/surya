@@ -1,7 +1,7 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-18.
+within each section. Last updated: 2026-12-19.
 
 ## In flight
 
@@ -62,6 +62,7 @@ within each section. Last updated: 2026-12-18.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-19 | `CONTRIBUTING.md` drift test reads `go 1.27.0` in `go.mod` as Go 1.27: Dependabot's `go get` rewrites the directive, which failed `make verify-all` on the Go bump #90 | (this PR) |
 | 2026-12-18 | Daily scan (#36): opa 1.23.3, syft 1.58.0, cosign 3.1.7, regal 0.45.0. Two false findings fixed in `check-updates.sh`: it now reads the Dockerfile build image behind `--platform=` (it was already go1.27.5) and fails closed if it cannot, and it only counts a tag whose pinned asset is published (Regal's "v2.2.3" is a stray 2024 test tag with no release; v0.45.0 is the latest) | #80 |
 | 2026-12-17 | OSS-08 part 3 (#45), closes OSS-08: sandbox suite `make test-sandbox` on kind with gVisor (release tarball, SHA-256) and Cilium in its own CI job; fixed the reaper deleting a live sandbox's network policy (policy now carries the deadline); `check-ratchets.sh` no longer aborts on a new suite directory; governor chaos test waits for its second halt plane. `test/components.json` has no gaps left | #77 |
 | 2026-12-17 | OSS-08 part 2 (#45): secret lease reaper without bypassing RLS (migration 0014, `surya_reaper`, `surya.due_lease_scopes`, sweep in surya-agentgw every `lease_reaper_interval_seconds`); out-of-process suites for tlspolicy (`TestTLSDowngradeRefused`) and the governor (`TestGovernorLoopHaltsRun`); phone redaction checked at rest | #76 |
