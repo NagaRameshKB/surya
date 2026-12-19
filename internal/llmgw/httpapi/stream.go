@@ -50,10 +50,14 @@ func (h *chat) stream(w http.ResponseWriter, r *http.Request, req chatRequest, c
 	}
 	begin() // an empty completion still gets a well-formed stream
 	if err != nil {
-		_, typ, msg := statusFor(err)
-		sseEvent(w, map[string]any{"error": map[string]any{"type": typ, "message": msg}})
+		_, body := errorFor(err)
+		sseEvent(w, map[string]any{"error": body})
 		_, _ = fmt.Fprint(w, "\n")
 		return // no [DONE]: the client must treat the stream as failed
+	}
+	if len(res.ToolCalls) > 0 { // whole calls in one delta, after any text
+		sseEvent(w, chunk(id, created, model, map[string]any{"tool_calls": wireCalls(res.ToolCalls, true)}, nil))
+		_, _ = fmt.Fprint(w, "\n")
 	}
 	sseEvent(w, chunk(id, created, model, map[string]any{}, res.FinishReason))
 	_, _ = fmt.Fprint(w, "\n")

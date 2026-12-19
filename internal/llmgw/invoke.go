@@ -29,6 +29,8 @@ type prepared struct {
 	system    string // verified agent prompt, trusted channel
 	promptSHA string
 	quar      bool // caller treats the output as inert data
+	tools     []ToolDef
+	choice    string
 }
 
 func (g *Gateway) prepare(ctx context.Context, c Call) (prepared, error) {
@@ -36,7 +38,14 @@ func (g *Gateway) prepare(ctx context.Context, c Call) (prepared, error) {
 	if err != nil {
 		return prepared{}, err
 	}
-	p := prepared{model: c.Model, msgs: msgs, maxTokens: c.MaxTokens, tainted: c.Tainted || toolTaint, quar: c.Quarantined}
+	tools, err := validateTools(c.Tools, c.ToolChoice)
+	if err != nil {
+		return prepared{}, err
+	}
+	p := prepared{
+		model: c.Model, msgs: msgs, maxTokens: c.MaxTokens, tainted: c.Tainted || toolTaint, quar: c.Quarantined,
+		tools: tools, choice: c.ToolChoice,
+	}
 	if c.Agent != "" {
 		if g.Prompts == nil {
 			return prepared{}, fmt.Errorf("%w: agent prompts are not configured", ErrForbidden)
@@ -67,7 +76,9 @@ func (g *Gateway) prepare(ctx context.Context, c Call) (prepared, error) {
 		Messages  []Message `json:"messages"`
 		Quar      bool      `json:"quarantined"`
 		Prompt    string    `json:"prompt_sha256,omitempty"`
-	}{p.model, p.maxTokens, p.msgs, c.Quarantined, p.promptSHA})
+		Tools     []ToolDef `json:"tools,omitempty"`
+		Choice    string    `json:"tool_choice,omitempty"`
+	}{p.model, p.maxTokens, p.msgs, c.Quarantined, p.promptSHA, p.tools, p.choice})
 	if err != nil {
 		return prepared{}, err
 	}
@@ -77,6 +88,12 @@ func (g *Gateway) prepare(ctx context.Context, c Call) (prepared, error) {
 	for _, m := range p.msgs {
 		b.WriteString(m.Content)
 		b.WriteByte('\n')
+		for _, tc := range m.ToolCalls {
+			b.WriteString(tc.Name + " " + tc.Arguments + "\n")
+		}
+	}
+	for _, t := range p.tools { // offered tools are input tokens too (estimate and routing)
+		b.WriteString(t.Name + " " + t.Description + " " + string(t.Parameters) + "\n")
 	}
 	p.text = b.String()
 	return p, nil
@@ -154,6 +171,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 		"request_digest": p.digest, "requested_model": p.model, "routed_model": d.Candidates[0].Name,
 		"tier": d.Tier.String(), "input_trust": trust.String(), "reserved_micro_usd": d.Reserve,
 		"complexity": d.Complexity, "stream": emit != nil, "agent": c.Agent, "prompt_sha256": p.promptSHA,
+		"tools": toolNames(p.tools),
 	}}); err != nil {
 		g.settle(ctx, resv, 0)
 		return Result{}, errors.Join(ErrUnavailable, err)
@@ -164,7 +182,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 func (g *Gateway) call(ctx context.Context, p prepared, d router.Decision, resv budget.Reservation,
 	entry cache.Entry, cacheable bool, emit func(Chunk) error,
 ) (Result, error) {
-	req := Request{System: p.systemPrompt(), Messages: p.msgs, MaxTokens: p.maxTokens}
+	req := Request{System: p.systemPrompt(), Messages: p.msgs, MaxTokens: p.maxTokens, Tools: p.tools, ToolChoice: p.choice}
 	cands := make([]Candidate, 0, len(d.Candidates))
 	for _, m := range d.Candidates {
 		e := g.Models[m.Name]
@@ -202,7 +220,7 @@ func (g *Gateway) call(ctx context.Context, p prepared, d router.Decision, resv 
 	if err := g.Audit.Record(bg, audit.Event{Type: "llm.complete", Payload: map[string]any{
 		"request_digest": p.digest, "served_model": out.Served, "input_tokens": resp.Usage.InputTokens,
 		"output_tokens": resp.Usage.OutputTokens, "cost_micro_usd": actual, "finish_reason": finish,
-		"cache_hit": false, "failovers": out.Failovers,
+		"cache_hit": false, "failovers": out.Failovers, "tool_calls": len(resp.ToolCalls),
 	}}); err != nil {
 		g.log().Error("llm.complete audit failed", "digest", p.digest, "err", err.Error())
 	}
@@ -246,3 +264,12 @@ func (p prepared) systemPrompt() string {
 // covers everything sent, the system prompt included, at 3 bytes per token: above the real
 // count for ordinary text, so reservations err on the safe side.
 func estimateTokens(s string) int64 { return int64(len(s)/3 + 1) }
+
+// toolNames lists the offered tools for the audit record (definitions are in the digest).
+func toolNames(defs []ToolDef) []string {
+	out := make([]string, 0, len(defs))
+	for _, d := range defs {
+		out = append(out, d.Name)
+	}
+	return out
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -242,6 +243,20 @@ func TestBindReleaseAndNoRun(t *testing.T) {
 	st.ApplyRun("not-a-run-key", nil, false)
 	if len(st.runs) != 0 {
 		t.Fatal("non-run key recorded")
+	}
+}
+
+func TestHaltScopeTellsRunFromPlatform(t *testing.T) {
+	if Scope(ErrRunHalted) != ScopeRun || !errors.Is(ErrRunHalted, ErrHalted) {
+		t.Fatal("a run halt must carry scope run and still be a halt")
+	}
+	if Scope(fmt.Errorf("wrapped: %w", errors.Join(errors.New("x"), ErrRunHalted))) != ScopeRun {
+		t.Fatal("scope lost through wrapping")
+	}
+	for _, err := range []error{ErrGlobalHalt, ErrNoHeartbeat, ErrNotConfirmed, errors.New("other")} {
+		if Scope(err) != ScopePlatform {
+			t.Fatalf("%v: scope %q, want platform", err, Scope(err))
+		}
 	}
 }
 

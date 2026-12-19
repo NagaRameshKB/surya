@@ -22,7 +22,8 @@ type chatRequest struct {
 		Role    string `json:"role"`
 		Content string `json:"content"`
 	} `json:"messages"`
-	Stream bool `json:"stream"`
+	Stream bool       `json:"stream"`
+	Tools  []wireTool `json:"tools"`
 }
 
 // llmHandler is the mock model: scripted replies for the orchestrator's prompts
@@ -47,6 +48,11 @@ func llmHandler(log *slog.Logger) http.Handler {
 		first := ""
 		if len(user) > 0 {
 			first = user[0]
+		}
+		if name, args := toolCall(req); name != "" {
+			log.Info("chat", "model", req.Model, "kind", "tool_call", "tool", name, "stream", req.Stream)
+			writeToolCall(w, req, name, args, len(strings.Join(all, ""))/4)
+			return
 		}
 		out := reply(first, strings.Join(all, "\n"))
 		log.Info("chat", "model", req.Model, "kind", kind(first), "stream", req.Stream)
@@ -91,6 +97,31 @@ func writeChat(w http.ResponseWriter, req chatRequest, out string, promptTokens 
 		_, _ = fmt.Fprintf(w, "data: %s\n\n", b)
 	}
 	_, _ = io.WriteString(w, "data: [DONE]\n\n")
+}
+
+// writeToolCall answers with one native tool call.
+func writeToolCall(w http.ResponseWriter, req chatRequest, name string, args map[string]any, promptTokens int) {
+	usage := map[string]int{"prompt_tokens": promptTokens, "completion_tokens": 8}
+	msg := toolCallJSON(name, args)
+	evs := []map[string]any{{"model": req.Model, "usage": usage, "choices": []map[string]any{{"index": 0, "message": msg, "finish_reason": "tool_calls"}}}}
+	if req.Stream {
+		delta := map[string]any{"role": "assistant", "tool_calls": msg["tool_calls"]}
+		delta["tool_calls"].([]map[string]any)[0]["index"] = 0
+		evs = []map[string]any{
+			{"model": req.Model, "choices": []map[string]any{{"index": 0, "delta": delta}}},
+			{"model": req.Model, "choices": []map[string]any{{"index": 0, "delta": map[string]string{}, "finish_reason": "tool_calls"}}},
+			{"model": req.Model, "choices": []map[string]any{}, "usage": usage},
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		for _, ev := range evs {
+			b, _ := json.Marshal(ev)
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", b)
+		}
+		_, _ = io.WriteString(w, "data: [DONE]\n\n")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(evs[0])
 }
 
 var (

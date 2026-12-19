@@ -13,6 +13,7 @@ type fakeProvider struct {
 	midErr error // returned after the first chunk when streaming
 	reply  string
 	finish string
+	tools  []ToolCall // returned with every response
 	calls  int
 	last   Request
 }
@@ -35,7 +36,7 @@ func (f *fakeProvider) resp(req Request) Response {
 	if fin == "" {
 		fin = FinishStop
 	}
-	return Response{Model: req.Model, Content: f.reply, FinishReason: fin, Usage: Usage{InputTokens: 10, OutputTokens: 5}}
+	return Response{Model: req.Model, Content: f.reply, ToolCalls: f.tools, FinishReason: fin, Usage: Usage{InputTokens: 10, OutputTokens: 5}}
 }
 
 func (f *fakeProvider) Complete(_ context.Context, req Request) (Response, error) {

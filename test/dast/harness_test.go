@@ -36,7 +36,8 @@ type target struct {
 	is       *testoidc.Issuer
 	tenants  map[string][2]string // name -> tenant id, env id
 	mu       sync.Mutex
-	upstream map[string]int // model -> calls
+	upstream map[string]int    // model -> calls
+	lastBody map[string]string // model -> last request body it received
 }
 
 // start runs the gateway with two tenants, a cheap non-hardened model and a hardened one.
@@ -45,7 +46,7 @@ func start(t *testing.T, opts ...func(*gwconfig.Config)) *target {
 	t.Helper()
 	ctx := context.Background()
 	db := testpg.New(t)
-	tg := &target{t: t, tenants: map[string][2]string{}, upstream: map[string]int{}}
+	tg := &target{t: t, tenants: map[string][2]string{}, upstream: map[string]int{}, lastBody: map[string]string{}}
 	for _, name := range []string{"acme", "globex"} {
 		tid, envs := db.Seed(t, name, map[string]string{"dev": "dev"})
 		tg.tenants[name] = [2]string{tid, envs["dev"]}
@@ -64,6 +65,7 @@ func start(t *testing.T, opts ...func(*gwconfig.Config)) *target {
 		_ = json.Unmarshal(raw, &req)
 		tg.mu.Lock()
 		tg.upstream[req.Model]++
+		tg.lastBody[req.Model] = string(raw)
 		tg.mu.Unlock()
 		fmt.Fprintf(w, `{"model":%q,"choices":[{"message":{"role":"assistant","content":"answer from %s"},"finish_reason":"stop"}],"usage":{"prompt_tokens":%d,"completion_tokens":%d}}`,
 			req.Model, req.Model, len(raw)/4, req.MaxTokens) // spends what it was allowed to
