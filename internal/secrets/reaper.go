@@ -2,8 +2,10 @@ package secrets
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"math/big"
 	"time"
 
 	"github.com/NagaRameshKB/surya/internal/tenancy"
@@ -72,9 +74,11 @@ func (b *Broker) Sweep(ctx context.Context) (int, error) {
 	return total, errors.Join(errs...)
 }
 
-// RunReaper sweeps every interval until ctx ends, passing each failure to onErr.
+// RunReaper sweeps every interval until ctx ends, passing each failure to onErr. Each wait
+// adds up to 20 % random jitter, so replicas do not sweep in lock-step (concurrent sweeps are
+// safe either way: revoked_at IS NULL and SKIP LOCKED).
 func (b *Broker) RunReaper(ctx context.Context, every time.Duration, onErr func(error)) {
-	t := time.NewTicker(every)
+	t := time.NewTimer(jitter(every))
 	defer t.Stop()
 	for {
 		select {
@@ -84,6 +88,19 @@ func (b *Broker) RunReaper(ctx context.Context, every time.Duration, onErr func(
 			if _, err := b.Sweep(ctx); err != nil && ctx.Err() == nil {
 				onErr(err)
 			}
+			t.Reset(jitter(every))
 		}
 	}
+}
+
+// jitter returns every plus a random 0-20 %.
+func jitter(every time.Duration) time.Duration {
+	if every <= 0 {
+		return every
+	}
+	n, err := rand.Int(rand.Reader, big.NewInt(int64(every/5)+1))
+	if err != nil {
+		return every
+	}
+	return every + time.Duration(n.Int64())
 }

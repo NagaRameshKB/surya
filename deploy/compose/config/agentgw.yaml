@@ -11,6 +11,8 @@ oidc:
   issuer: https://idp.example.internal/realms/surya
   audience: surya-agentgw
 database_dsn_env: SURYA_DB_DSN
+# Seals secret-lease revocation handles in PostgreSQL so any replica can revoke early.
+kek_env: SURYA_KEK
 # Placeholder keys below are refused at startup (the all-zero key is a small-order point):
 # replace each with your public key from `surya keys generate`.
 tool_keys:

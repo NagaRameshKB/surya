@@ -12,6 +12,8 @@ oidc:
   audience: surya-agentgw
   claims_from_groups: {prefix: "surya:"}
 database_dsn_env: SURYA_DB_DSN
+# Seals secret-lease revocation handles in PostgreSQL so any replica can revoke early.
+kek_env: SURYA_KEK
 tool_keys:
   "release:quickstart": "@RELEASE_PUBLIC_KEY@"
 mcp_servers:

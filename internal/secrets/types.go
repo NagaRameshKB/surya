@@ -35,6 +35,10 @@ type Grant struct {
 	Tool          string
 	Target        string
 	ExpiresAt     time.Time
+	// Handle is the backend's own revocation material from Credential.Handle, set when the
+	// broker asks the backend to revoke. Any replica can revoke, so it comes from the lease
+	// row, never from process memory. Empty when the backend stored none.
+	Handle []byte
 }
 
 // Credential is returned to the caller only; it is never persisted.
@@ -42,6 +46,10 @@ type Credential struct {
 	Kind     string // "postgres-role" | "bearer"
 	Username string
 	Secret   string
+	// Handle is backend-private material needed to revoke the credential early (for token
+	// exchange, the token itself, since RFC 7009 revokes by token). The broker stores it
+	// sealed in the lease row and never returns it to the caller.
+	Handle []byte `json:"-"`
 }
 
 // Backend mints and revokes credentials for one environment.

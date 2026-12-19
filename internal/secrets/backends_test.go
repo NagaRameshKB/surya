@@ -137,11 +137,12 @@ func TestTokenExchange(t *testing.T) {
 	if err != nil || cred.Secret != "at-1" || cred.Kind != "bearer" {
 		t.Fatalf("issue: %+v %v", cred, err)
 	}
+	if string(cred.Handle) != "at-1" {
+		t.Fatalf("with a revocation endpoint the token is the handle: %q", cred.Handle)
+	}
+	g.Handle = cred.Handle
 	if err := te.Revoke(ctx, g); err != nil || revoked.Load() != 1 {
 		t.Fatalf("revoke: %v (%d calls)", err, revoked.Load())
-	}
-	if err := te.Revoke(ctx, g); err != nil {
-		t.Fatalf("unknown lease revoke is a no-op: %v", err)
 	}
 
 	long, revokedLong := tokenServer(t, 3600, http.StatusOK)
@@ -159,8 +160,8 @@ func TestTokenExchange(t *testing.T) {
 		t.Error("non-200 must fail")
 	}
 	noRevoke := exchanger(srv, false)
-	if _, err := noRevoke.Issue(ctx, g); err != nil {
-		t.Fatal(err)
+	if c, err := noRevoke.Issue(ctx, g); err != nil || c.Handle != nil {
+		t.Fatalf("without a revocation endpoint nothing is kept: %q %v", c.Handle, err)
 	}
 	if err := noRevoke.Revoke(ctx, g); err != nil {
 		t.Errorf("without a revocation endpoint expiry is the revocation: %v", err)
@@ -173,8 +174,8 @@ func TestTokenExchange(t *testing.T) {
 	}
 }
 
-// A failed revocation call keeps the token, so the broker's retry revokes it later instead of
-// finding nothing to do.
+// A failed revocation call reports an error, so the broker keeps the lease unconfirmed and
+// its retry (with the handle from the lease row) revokes the token later.
 func TestTokenExchangeRevokeRetryKeepsToken(t *testing.T) {
 	ctx := context.Background()
 	g := secrets.Grant{LeaseID: "l1", Target: "orders", Tool: "demo/read", ExpiresAt: time.Now().Add(60 * time.Second)}
@@ -192,9 +193,11 @@ func TestTokenExchangeRevokeRetryKeepsToken(t *testing.T) {
 	t.Cleanup(srv.Close)
 	te := exchanger(tokens, false)
 	te.RevokeURL = srv.URL
-	if _, err := te.Issue(ctx, g); err != nil {
+	cred, err := te.Issue(ctx, g)
+	if err != nil {
 		t.Fatal(err)
 	}
+	g.Handle = cred.Handle
 	down.Store(true)
 	if err := te.Revoke(ctx, g); err == nil {
 		t.Fatal("failed revocation reported as done")

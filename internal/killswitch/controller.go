@@ -2,6 +2,7 @@ package killswitch
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -50,6 +51,9 @@ type Config struct {
 	Bootstrap bool // first install only: write RESUMED when the global key has no history
 	// Trusted verifies lift requests written by any controller; defaults to Key's public half.
 	Trusted signing.Keyring
+	// SpoolKey (the 32-byte KEK) seals the durable halt-audit spool. Without it audit events
+	// the ledger refused wait in memory only and are lost if the process restarts first.
+	SpoolKey []byte
 }
 
 // Controller issues signed halts and heartbeats. It is the only writer of the halt buckets.
@@ -91,7 +95,21 @@ func NewController(ctx context.Context, nc *nats.Conn, cfg Config) (*Controller,
 			Bucket: name, TTL: ttl, History: hist, Replicas: cfg.Replicas, Storage: jetstream.FileStorage,
 		})
 	}
-	c := &Controller{cfg: cfg, nc: nc, spool: newSpool(cfg.Audit, cfg.Log)}
+	var dur *durable
+	if cfg.SpoolKey != nil {
+		if dur, err = newDurable(ctx, nc, cfg.SpoolKey, cfg.Replicas); err != nil {
+			return nil, err
+		}
+	} else {
+		cfg.Log.Warn("kill-switch audit spool is in memory only (no spool key)")
+	}
+	c := &Controller{cfg: cfg, nc: nc, spool: newSpool(cfg.Audit, cfg.Log, dur)}
+	if dur != nil {
+		if err := c.spool.drain(context.WithoutCancel(ctx)); err != nil {
+			c.spool.close()
+			return nil, err
+		}
+	}
 	if c.runs, err = mk(BucketRuns, 7*24*time.Hour, 1); err != nil {
 		return nil, err
 	}
@@ -195,8 +213,12 @@ func (c *Controller) haltRun(ctx context.Context, p tenancy.Principal, runID, is
 }
 
 // auditFirst appends ev before the halt is written. A halt is the safe direction, so an audit
-// failure never blocks it: the event is spooled and retried (decision D1).
+// failure never blocks it: the event is spooled and retried (decision D1). Every event gets an
+// event_id first, so a retry never duplicates an append that committed but timed out, and the
+// halt's own time, since the ledger's occurred_at is the append time.
 func (c *Controller) auditFirst(ctx context.Context, ev audit.Event) Receipt {
+	ev.Payload[audit.EventIDKey] = newEventID()
+	ev.Payload["issued_at"] = c.cfg.Now().UTC().Format(time.RFC3339Nano)
 	actx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 500*time.Millisecond)
 	defer cancel()
 	if err := c.cfg.Audit.Record(actx, ev); err != nil {
@@ -227,5 +249,14 @@ func (c *Controller) Heartbeat(ctx context.Context, interval time.Duration) {
 	}
 }
 
-// Close stops the audit spool retry loop.
+// newEventID returns a random UUID v4.
+func newEventID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:])
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
+// Close stops the audit spool retry loop and its drain.
 func (c *Controller) Close() { c.spool.close() }

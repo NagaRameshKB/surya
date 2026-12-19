@@ -26,7 +26,7 @@ import (
 // startHalts runs the kill-switch controller (heartbeats, API), the enforcer that applies
 // halts, and turns governor suspensions into run halts. All stop when ctx ends.
 func startHalts(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer, rec audit.Recorder,
-	broker *secrets.Broker,
+	broker *secrets.Broker, spoolKey []byte,
 ) (*killswitch.Controller, error) {
 	ks := cfg.Killswitch
 	key, err := signing.Parser{AllowDevelopment: cfg.Development}.PrivateKey(d.Getenv(ks.SigningKeyEnv))
@@ -41,7 +41,7 @@ func startHalts(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer, r
 	}
 	ctl, err := killswitch.NewController(ctx, d.Plane.NC, killswitch.Config{
 		ID: "agentgw", KeyID: ks.SigningKeyID, Key: key, Authz: az, Audit: rec, Log: d.Log,
-		Replicas: ks.Replicas, Bootstrap: ks.Bootstrap, Trusted: d.Plane.Keys,
+		Replicas: ks.Replicas, Bootstrap: ks.Bootstrap, Trusted: d.Plane.Keys, SpoolKey: spoolKey,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("agentgw: kill switch: %w", err)

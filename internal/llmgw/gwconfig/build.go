@@ -14,6 +14,7 @@ import (
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/envmgr"
+	"github.com/NagaRameshKB/surya/internal/httpx"
 	"github.com/NagaRameshKB/surya/internal/llmgw"
 	"github.com/NagaRameshKB/surya/internal/llmgw/budget"
 	"github.com/NagaRameshKB/surya/internal/llmgw/cache"
@@ -98,7 +99,15 @@ func Build(ctx context.Context, cfg Config, d Deps) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	return httpapi.New(g, d.Authn, d.Log, httpapi.WithRuns(&runs.Store{DB: d.DB})), nil
+	api := httpapi.New(g, d.Authn, d.Log, httpapi.WithRuns(&runs.Store{DB: d.DB}))
+	// Ready once the halt plane has synced, until shutdown starts (draining).
+	synced, _ := d.Halt.(interface{ Synced() bool })
+	mux := http.NewServeMux()
+	mux.Handle("GET /readyz", httpx.Harden(httpx.Ready(func() bool {
+		return ctx.Err() == nil && synced != nil && synced.Synced()
+	})))
+	mux.Handle("/", api)
+	return mux, nil
 }
 
 // BuildGateway assembles the governed gateway without its HTTP API (the orchestrator worker

@@ -20,7 +20,11 @@ migrate:
   postQuantumTLS: required   # the migration's database link; PostgreSQL 18+ with ssl_groups
 
 gateway:
-  replicas: 2
+  replicas: 2              # used only when autoscaling.enabled is false
+  # HorizontalPodAutoscaler on CPU (docs/design/horizontal-scale.md). Needs metrics-server;
+  # without it the HPA holds minReplicas. minReplicas must be at least 2.
+  autoscaling: {enabled: true, minReplicas: 2, maxReplicas: 10, targetCPUUtilizationPercentage: 70,
+                scaleDownStabilizationSeconds: 300}
   port: 8080
   resources: {requests: {cpu: 250m, memory: 256Mi}, limits: {cpu: "2", memory: 1Gi}}
   # Rendered verbatim as /etc/surya/gateway.yaml (contracts/jsonschema/gatewayconfig.v1.json).
@@ -52,7 +56,10 @@ gateway:
     governor: {storm_runs: 30, loop_repeats: 3, run_calls: 20, max_depth: 3, cost_factor: 5, cost_floor_micro_usd: 1000000}
 
 agentgw:
-  replicas: 3
+  replicas: 3              # used only when autoscaling.enabled is false
+  # Not to be confused with config.killswitch.replicas (NATS stream replicas).
+  autoscaling: {enabled: true, minReplicas: 3, maxReplicas: 10, targetCPUUtilizationPercentage: 70,
+                scaleDownStabilizationSeconds: 300}
   port: 8444
   resources: {requests: {cpu: 250m, memory: 256Mi}, limits: {cpu: "2", memory: 1Gi}}
   config:
@@ -64,6 +71,7 @@ agentgw:
     tls: {cert_file: /etc/surya/tls/tls.crt, key_file: /etc/surya/tls/tls.key}
     oidc: {issuer: "https://idp.example.internal/realms/surya", audience: surya-agentgw}
     database_dsn_env: SURYA_DB_DSN
+    kek_env: SURYA_KEK   # seals revocation handles so any replica can revoke early
     # Placeholder keys below are refused at startup (the all-zero key is a small-order point):
     # replace each with your public key from `surya keys generate`.
     tool_keys: {"release:site-1": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="}
