@@ -142,7 +142,8 @@ func TestProdNeedsMFAAndEnvIsolation(t *testing.T) {
 func TestExpiry(t *testing.T) {
 	e := newEnv(t)
 	id, _ := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice", "", nil)
-	id2, _ := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice", "", nil)
+	// A second, different call (a repeat of the same call would reuse the open approval).
+	id2, _ := e.st.Request(e.requester, "demo-ops", "demo-ops/restart_service", digest, "alice", "", []byte(`{"n":2}`))
 	bob := e.as("dev", "dev", "bob", "pwd", "hitl_reviewer")
 	if _, err := e.st.Decide(bob, id2, true, ""); err != nil {
 		t.Fatal(err)

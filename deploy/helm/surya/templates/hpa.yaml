@@ -1,0 +1,31 @@
+{{- /* HorizontalPodAutoscaler per gateway (docs/design/horizontal-scale.md, section 4). */ -}}
+{{- $root := . -}}
+{{- range $c := list (dict "name" "surya-gw" "key" "gateway") (dict "name" "surya-agentgw" "key" "agentgw") }}
+{{- $a := (index $root.Values $c.key).autoscaling }}
+{{- if $a.enabled }}
+{{- if lt (int $a.minReplicas) 2 }}
+{{- fail (printf "%s.autoscaling.minReplicas must be at least 2" $c.key) }}
+{{- end }}
+{{- if lt (int $a.maxReplicas) (int $a.minReplicas) }}
+{{- fail (printf "%s.autoscaling.maxReplicas must be at least minReplicas" $c.key) }}
+{{- end }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $c.name }}
+  labels: {{- include "surya.labels" $root | nindent 4 }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $c.name }}}
+  minReplicas: {{ $a.minReplicas }}
+  maxReplicas: {{ $a.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: {{ $a.targetCPUUtilizationPercentage }}}}
+  behavior:
+    scaleUp: {stabilizationWindowSeconds: 0}
+    scaleDown:
+      stabilizationWindowSeconds: {{ $a.scaleDownStabilizationSeconds }}
+      policies: [{type: Pods, value: 1, periodSeconds: 60}]
+{{- end }}
+{{- end }}

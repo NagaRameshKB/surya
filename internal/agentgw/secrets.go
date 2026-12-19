@@ -45,19 +45,15 @@ func bindSecrets(cfg Config, broker *secrets.Broker, profiles *envmgr.Profiles, 
 
 var secretsClient = &http.Client{Timeout: 10 * time.Second}
 
-// handleSealer builds the sealer for revocation handles from kek_env, when it is set. Parse
-// already requires kek_env for any backend with a revoke_endpoint.
-func handleSealer(cfg Config, getenv func(string) string) (*secrets.Sealer, error) {
-	if cfg.KEKEnv == "" {
-		return nil, nil
-	}
+// kek reads the key-encryption key named by kek_env (required by the schema).
+func kek(cfg Config, getenv func(string) string) ([]byte, error) {
 	raw, err := devmode.Secret(cfg.KEKEnv, getenv(cfg.KEKEnv), cfg.Development)
 	if err != nil {
 		return nil, fmt.Errorf("agentgw: %w", err)
 	}
-	kek, err := base64.StdEncoding.DecodeString(raw)
-	if err != nil || len(kek) != 32 {
+	k, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil || len(k) != 32 {
 		return nil, fmt.Errorf("agentgw: %s must be 32 bytes, base64-encoded", cfg.KEKEnv)
 	}
-	return secrets.NewSealer(kek)
+	return k, nil
 }

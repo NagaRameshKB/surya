@@ -16,6 +16,7 @@ import (
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/secrets"
@@ -51,12 +52,17 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	if pr.HasRole("agent_runtime") && p.metaString(metaOnBehalfOf) != "" {
 		requester = p.metaString(metaOnBehalfOf) // the human who started the run
 		runID = p.metaString(metaRunID)
+	} else if id := p.metaString(metaRunID); id != "" { // a client run: must be the caller's own
+		if e := g.clientRun(ctx, id); e != nil {
+			return nil, e
+		}
+		runID = id
 	}
 	force := pr.HasRole("agent_runtime") && p.metaString(metaForceHITL) == "true"
 	ctx = tenancy.WithRun(ctx, runID)
 	if g.Halt != nil {
 		if err := g.Halt.Halted(ctx); err != nil {
-			return nil, rpcErr(codeHalted, "halted by the kill switch", nil)
+			return nil, halted(err)
 		}
 		var stop context.CancelFunc
 		ctx, stop = g.Halt.BindRun(ctx) // a halt cancels the upstream call at once
@@ -93,6 +99,12 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 		return g.delegate(ctx, t, canon, digest, approvalID, delegationChain(pr, p))
 	}
 	return g.forward(ctx, t, canon, digest, approvalID)
+}
+
+// halted is the -32014 answer. Its scope tells a client whether this run is over ("run") or
+// the platform is paused ("platform"); either way the client must not retry the run (G5).
+func halted(err error) *rpcError {
+	return rpcErr(codeHalted, "halted by the kill switch", map[string]any{"scope": killswitch.Scope(err)})
 }
 
 // delegationChain is the run's chain plus the calling agent; only agent runs have one.
@@ -160,8 +172,10 @@ func (g *Gateway) forward(ctx context.Context, t tools.Tool, args json.RawMessag
 		map[string]any{"name": shortName(t.Name), "arguments": args})
 	if err != nil {
 		g.result(ctx, callID, t.Name, digest, nil, err.Error())
-		if g.Halt != nil && g.Halt.Halted(ctx) != nil {
-			return nil, rpcErr(codeHalted, "halted by the kill switch", nil)
+		if g.Halt != nil {
+			if herr := g.Halt.Halted(ctx); herr != nil {
+				return nil, halted(herr)
+			}
 		}
 		return nil, rpcErr(codeUpstream, "upstream tool server failed", nil)
 	}

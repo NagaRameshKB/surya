@@ -139,6 +139,8 @@ type target struct {
 	up       *upstream
 	temporal *temporal
 	tid, env string
+	built    *agentgw.Built
+	gw       func() *agentgw.Built // builds another agentgw replica on the same database and NATS
 }
 
 func start(t *testing.T) *target {
@@ -187,19 +189,23 @@ func start(t *testing.T) *target {
 	cfg.Killswitch.PublicKeys, cfg.Killswitch.SigningKeyID, cfg.Killswitch.Replicas = tg.rig.Cfg.Killswitch.PublicKeys, kstest.KeyID, 1
 	cfg.Sandbox, cfg.Release = nil, nil
 	seed := base64.StdEncoding.EncodeToString(make([]byte, ed25519.SeedSize))
-	b, err := agentgw.Build(ctx, cfg, agentgw.Deps{
-		DB: pool, Authn: v.Middleware, Upstream: upSrv.Client(), Plane: tg.rig.Plane,
-		Getenv: func(k string) string {
-			if k == cfg.Killswitch.SigningKeyEnv {
-				return tg.rig.Seed
-			}
-			return seed
-		}, Runs: &orchestrator.Runs{C: tg.temporal},
-	})
-	if err != nil {
-		t.Fatal(err)
+	tg.gw = func() *agentgw.Built {
+		b, err := agentgw.Build(ctx, cfg, agentgw.Deps{
+			DB: pool, Authn: v.Middleware, Upstream: upSrv.Client(), Plane: tg.rig.Plane,
+			Getenv: func(k string) string {
+				if k == cfg.Killswitch.SigningKeyEnv {
+					return tg.rig.Seed
+				}
+				return seed
+			}, Runs: &orchestrator.Runs{C: tg.temporal},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
 	}
-	srv := httptest.NewServer(b.Handler)
+	tg.built = tg.gw()
+	srv := httptest.NewServer(tg.built.Handler)
 	t.Cleanup(srv.Close)
 	tg.url = srv.URL
 	return tg

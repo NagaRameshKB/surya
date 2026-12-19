@@ -34,14 +34,18 @@ func NewOpenAICompat(baseURL, apiKey string) *OpenAICompat {
 }
 
 type oaMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role       string       `json:"role"`
+	Content    string       `json:"content"`
+	ToolCalls  []oaToolCall `json:"tool_calls,omitempty"`
+	ToolCallID string       `json:"tool_call_id,omitempty"`
 }
 
 type oaRequest struct {
 	Model         string      `json:"model"`
 	Messages      []oaMessage `json:"messages"`
 	MaxTokens     int         `json:"max_tokens,omitempty"`
+	Tools         []oaTool    `json:"tools,omitempty"`
+	ToolChoice    any         `json:"tool_choice,omitempty"`
 	Stream        bool        `json:"stream,omitempty"`
 	StreamOptions *struct {
 		IncludeUsage bool `json:"include_usage"`
@@ -64,16 +68,19 @@ type oaResponse struct {
 }
 
 func (c *OpenAICompat) body(req Request, stream bool) oaRequest {
-	r := oaRequest{Model: req.Model, MaxTokens: req.MaxTokens, Stream: stream}
+	r := oaRequest{Model: req.Model, MaxTokens: req.MaxTokens, Stream: stream, ToolChoice: oaToolChoice(req.ToolChoice)}
+	if len(req.Tools) > 0 {
+		r.Tools = oaTools(req.Tools)
+	}
 	if req.System != "" {
 		r.Messages = append(r.Messages, oaMessage{Role: "system", Content: req.System})
 	}
 	for _, m := range req.Messages {
 		role := m.Role
-		if role == RoleTool { // the gateway has already wrapped tool output as data
+		if role == RoleTool && m.ToolCallID == "" { // the gateway has already wrapped tool output as data
 			role = RoleUser
 		}
-		r.Messages = append(r.Messages, oaMessage{Role: role, Content: m.Content})
+		r.Messages = append(r.Messages, oaMessage{Role: role, Content: m.Content, ToolCalls: oaCalls(m.ToolCalls), ToolCallID: m.ToolCallID})
 	}
 	if stream {
 		r.StreamOptions = &struct {
@@ -125,7 +132,8 @@ func (c *OpenAICompat) Complete(ctx context.Context, req Request) (Response, err
 	if len(out.Choices) == 0 {
 		return Response{}, &ProviderError{Status: resp.StatusCode, Retryable: true, Msg: "no choices"}
 	}
-	r := Response{Model: out.Model, Content: out.Choices[0].Message.Content, FinishReason: FinishStop}
+	msg := out.Choices[0].Message
+	r := Response{Model: out.Model, Content: msg.Content, ToolCalls: fromOACalls(msg.ToolCalls), FinishReason: FinishStop}
 	if fr := out.Choices[0].FinishReason; fr != nil && *fr != "" {
 		r.FinishReason = *fr
 	}
@@ -143,6 +151,7 @@ func (c *OpenAICompat) Stream(ctx context.Context, req Request, emit func(Chunk)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var acc strings.Builder
+	var calls oaCallAcc
 	r := Response{FinishReason: FinishStop}
 	sc := bufio.NewScanner(io.LimitReader(resp.Body, maxUpstreamBody))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
@@ -153,7 +162,7 @@ func (c *OpenAICompat) Stream(ctx context.Context, req Request, emit func(Chunk)
 		}
 		data = strings.TrimSpace(data)
 		if data == "[DONE]" {
-			r.Content = acc.String()
+			r.Content, r.ToolCalls = acc.String(), calls.result()
 			return r, nil
 		}
 		var ev oaResponse
@@ -169,6 +178,9 @@ func (c *OpenAICompat) Stream(ctx context.Context, req Request, emit func(Chunk)
 		for _, ch := range ev.Choices {
 			if ch.FinishReason != nil && *ch.FinishReason != "" {
 				r.FinishReason = *ch.FinishReason
+			}
+			for _, d := range ch.Delta.ToolCalls { // tool calls are sent whole at the end
+				calls.add(d)
 			}
 			if ch.Delta.Content == "" {
 				continue

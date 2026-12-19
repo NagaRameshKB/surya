@@ -78,6 +78,10 @@ func (s *Store) now() time.Time {
 
 // Request opens a pending approval for a gated call. runID, when set, names the agent run
 // that waits for the decision; args are the canonical arguments, kept redacted for display.
+// A repeat of a call that already waits for a decision (same server, tool, argument digest,
+// requester and run) gets the open approval's id instead of a second inbox entry (G2 of
+// docs/design/client-adapters.md): a client that re-runs a step after a pause must not
+// flood reviewers. The transaction-scoped advisory lock makes this race-free.
 func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy, runID string, args []byte) (string, error) {
 	full, err := reviewArgs(args)
 	if err != nil {
@@ -90,6 +94,20 @@ func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy,
 	var id string
 	err = tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
 		p, _ := tenancy.From(ctx)
+		key := p.TenantID + "|" + p.EnvironmentID + "|" + server + "|" + tool + "|" + argsSHA + "|" + requestedBy + "|" + runID
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, key); err != nil {
+			return err
+		}
+		err := tx.QueryRow(ctx, `SELECT id::text FROM surya.hitl_approvals WHERE status = 'pending' AND expires_at > $1
+			AND server = $2 AND tool = $3 AND args_sha256 = $4 AND requested_by = $5 AND coalesce(run_id, '') = $6
+			AND args IS NOT DISTINCT FROM $7 ORDER BY created_at LIMIT 1`,
+			s.now(), server, tool, argsSHA, requestedBy, runID, full).Scan(&id)
+		if err == nil {
+			return nil // already waiting for a reviewer
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
 		if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
 			return err
 		}
@@ -99,7 +117,7 @@ func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy,
 		}}); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO surya.hitl_approvals (tenant_id, environment_id, id, server, tool,
+		_, err = tx.Exec(ctx, `INSERT INTO surya.hitl_approvals (tenant_id, environment_id, id, server, tool,
 			args_sha256, requested_by, run_id, expires_at, args_preview, args)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, $10, $11)`,
 			p.TenantID, p.EnvironmentID, id, server, tool, argsSHA, requestedBy, runID, s.now().Add(ttl), Preview(args), full)

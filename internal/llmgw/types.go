@@ -2,6 +2,7 @@ package llmgw
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 )
@@ -22,17 +23,45 @@ const (
 )
 
 // Message is one conversational turn. Content is untrusted unless it is Request.System.
+// ToolCalls are an assistant turn's calls; ToolCallID links a tool turn to one of them. Both
+// are omitted from JSON when empty, so digests of plain chat calls are unchanged.
 type Message struct {
-	Role    string
-	Content string
+	Role       string
+	Content    string
+	ToolCalls  []ToolCall `json:",omitempty"`
+	ToolCallID string     `json:",omitempty"`
 }
+
+// ToolDef is a function the caller offers the model. The gateway executes nothing: the caller
+// runs the call (through surya-agentgw for governed tools) and sends the result back.
+type ToolDef struct {
+	Name        string
+	Description string          `json:",omitempty"`
+	Parameters  json.RawMessage `json:",omitempty"` // a JSON Schema object
+}
+
+// ToolCall is a model's request to call a function. Arguments is model output (untrusted).
+type ToolCall struct {
+	ID        string
+	Name      string
+	Arguments string // a JSON object as text, as the OpenAI wire format carries it
+}
+
+// Tool choices besides a function name.
+const (
+	ToolChoiceAuto     = "auto"
+	ToolChoiceNone     = "none"
+	ToolChoiceRequired = "required"
+)
 
 // Request is the provider-neutral request.
 type Request struct {
-	Model     string // upstream model id; set by the gateway per candidate
-	System    string // trusted instructions, server-owned only
-	Messages  []Message
-	MaxTokens int
+	Model      string // upstream model id; set by the gateway per candidate
+	System     string // trusted instructions, server-owned only
+	Messages   []Message
+	MaxTokens  int
+	Tools      []ToolDef
+	ToolChoice string // "" (auto), auto, none, required or a tool name
 }
 
 // Usage is token accounting reported by the provider.
@@ -45,6 +74,7 @@ type Usage struct {
 type Response struct {
 	Model        string
 	Content      string
+	ToolCalls    []ToolCall `json:",omitempty"`
 	FinishReason string
 	Usage        Usage
 }

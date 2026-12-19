@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NagaRameshKB/surya/internal/console"
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/registry/prompts"
@@ -134,6 +135,17 @@ func TestBuild(t *testing.T) {
 	b, err := Build(ctx, c, d)
 	if err != nil {
 		t.Fatal(err)
+	}
+	readyz := func() int {
+		w := httptest.NewRecorder()
+		b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/readyz", nil))
+		return w.Code
+	}
+	if got := readyz(); got != 200 {
+		t.Fatalf("synced agentgw not ready: %d", got)
+	}
+	if _, ok := b.Console.Slots.(*console.NATSSlots); !ok {
+		t.Fatal("console stream limits must be counted across replicas (NATS slots)")
 	}
 	if registered == nil || registered.Tools == nil || registered.Halts == nil || b.HITL.OnDecision == nil ||
 		evals == nil || b.Release == nil || b.MCP.Delegation == nil {

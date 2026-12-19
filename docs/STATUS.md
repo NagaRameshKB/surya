@@ -1,7 +1,7 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-18.
+within each section. Last updated: 2026-12-19.
 
 ## In flight
 
@@ -19,17 +19,25 @@ within each section. Last updated: 2026-12-18.
   `docs/runbooks/quickstart.md`): `make quickstart` with Dex and `surya-demo`, `-development`
   flag and dev-marked material refused without it, `surya dev` commands, `make test-quickstart`
   CI job. Dependabot detection of `compose.quickstart.yaml` still to be confirmed after merge.
-- **OSS-03 adapters (#40):** design proposed in `docs/design/client-adapters.md` (`surya-sdk` and
-  `surya-langgraph` for v0.2.0; OpenAI Agents SDK adapter on v0.2.1), waiting for approval and
-  decisions D2–D4 (D1 decided 2026-12-18: error + retry on a pause, terminal halt with scope). Found while designing: `surya-gw` has no tool calling, outside agents have no
-  run (run halts cannot reach them), repeated gated calls open duplicate approvals, and
-  `langchain-mcp-adapters` cannot speak MCP `2026-07-28`; four gateway changes come first.
+- **OSS-03 adapters (#40):** design approved 2026-12-18 (`docs/design/client-adapters.md`, PR
+  #81; D1 error + retry on a pause and terminal halt with scope, D2–D4 as recommended).
+  `surya-sdk` and `surya-langgraph` for v0.2.0, OpenAI Agents SDK adapter on v0.2.1. PR A (tool
+  calling on `surya-gw`, halt scope in both gateways, `surya-demo` tool calls) in review; PR B
+  (client runs, approval dedupe and status) next.
 - **OSS-05 horizontal scale (#42):** design proposed in `docs/design/horizontal-scale.md`
   (HPA + `/readyz`, stream slots in NATS KV, token revocation handle in the lease row, durable
   halt-audit spool in JetStream, soak harness), waiting for approval. Found while designing:
   a revocation on a replica without the token is recorded as confirmed (fixed: handle sealed
-  in the lease row, migration 0015, agentgw `kek_env`).
+  in the lease row, migration 0015, agentgw `kek_env`). Durable halt-audit spool: JetStream
+  `SURYA_HALT_AUDIT`, sealed under the KEK, exactly once via `audit.Recorder.RecordOnce`
+  (migration 0016); `kek_env` is now required in agentgw config. Console stream limit counted
+  across replicas in NATS KV `surya_console_streams` (per user and environment). Helm HPA on
+  CPU for both gateways (min 2/3, max 10), `/readyz` once the halt plane has synced, 5 s drain
+  before shutdown, reaper jitter. Left: the soak harness (waits for the EC2 spot runner).
   Ram's soak runner is needed by 12 Jan for the 2-hour dry run by 16 Jan.
+- **OSS-03 PR B:** client runs in `internal/runs` (role `agent_client`, `POST /v1/runs`, run id
+  checked by both gateways), approval dedupe, requester's approval status; in review. PR C
+  (strict-profile rules, halted run state, console badge) follows.
 - **Open-source adoption requirements** (`docs/requirements/oss-adoption.md`, `ROADMAP.md`):
   approved 2026-12-17; issues #38–#57 in milestones `v0.2 adoption-ready` (P0),
   `v0.3 production-ready` (P1) and `later` (P2). Each needs a design doc before code.
@@ -40,10 +48,6 @@ within each section. Last updated: 2026-12-18.
 - **Real-world testing:** real model providers and third-party MCP servers. Publish the results
   in the README.
 - **Scalability gaps** (from the component review on 2026-12-13):
-  1. No HorizontalPodAutoscaler in the Helm chart (replica counts are fixed).
-  2. The console limit of 4 streams per user is counted per replica.
-  4. The halt-audit retry spool is in memory; a pod restart before the database recovers loses
-     the record (the halt itself stands).
   5. No load or soak test beyond the kill-switch benchmark.
 - **PostgreSQL 16 → 18 `pg_upgrade` tooling:** designed in `docs/design/postgres-18-upgrade.md`.
   Build it only when an install with PostgreSQL 16 data needs to move.
@@ -58,6 +62,7 @@ within each section. Last updated: 2026-12-18.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-19 | `CONTRIBUTING.md` drift test reads `go 1.27.0` in `go.mod` as Go 1.27: Dependabot's `go get` rewrites the directive, which failed `make verify-all` on the Go bump #90 | (this PR) |
 | 2026-12-18 | Daily scan (#36): opa 1.23.3, syft 1.58.0, cosign 3.1.7, regal 0.45.0. Two false findings fixed in `check-updates.sh`: it now reads the Dockerfile build image behind `--platform=` (it was already go1.27.5) and fails closed if it cannot, and it only counts a tag whose pinned asset is published (Regal's "v2.2.3" is a stray 2024 test tag with no release; v0.45.0 is the latest) | #80 |
 | 2026-12-17 | OSS-08 part 3 (#45), closes OSS-08: sandbox suite `make test-sandbox` on kind with gVisor (release tarball, SHA-256) and Cilium in its own CI job; fixed the reaper deleting a live sandbox's network policy (policy now carries the deadline); `check-ratchets.sh` no longer aborts on a new suite directory; governor chaos test waits for its second halt plane. `test/components.json` has no gaps left | #77 |
 | 2026-12-17 | OSS-08 part 2 (#45): secret lease reaper without bypassing RLS (migration 0014, `surya_reaper`, `surya.due_lease_scopes`, sweep in surya-agentgw every `lease_reaper_interval_seconds`); out-of-process suites for tlspolicy (`TestTLSDowngradeRefused`) and the governor (`TestGovernorLoopHaltsRun`); phone redaction checked at rest | #76 |

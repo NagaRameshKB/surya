@@ -19,15 +19,17 @@ import (
 )
 
 type chat struct {
-	inv Invoker
-	log *slog.Logger
+	inv  Invoker
+	log  *slog.Logger
+	runs RunChecker
 }
 
 type chatMessage struct {
-	Role    string          `json:"role"`
-	Content json.RawMessage `json:"content"`
-	Name    string          `json:"name,omitempty"`
-	ToolID  string          `json:"tool_call_id,omitempty"`
+	Role      string          `json:"role"`
+	Content   json.RawMessage `json:"content"`
+	Name      string          `json:"name,omitempty"`
+	ToolID    string          `json:"tool_call_id,omitempty"`
+	ToolCalls []wireToolCall  `json:"tool_calls,omitempty"`
 }
 
 type chatRequest struct {
@@ -39,13 +41,19 @@ type chatRequest struct {
 	StreamOptions       *struct {
 		IncludeUsage bool `json:"include_usage"`
 	} `json:"stream_options"`
-	User string `json:"user"`
+	User       string          `json:"user"`
+	Tools      []wireTool      `json:"tools"`
+	ToolChoice json.RawMessage `json:"tool_choice"`
 }
 
 var errDecode = errors.New("decode")
 
-// content accepts a string or an array of {"type":"text","text":...} parts.
+// content accepts a string, null (an assistant turn that only calls tools) or an array of
+// {"type":"text","text":...} parts.
 func content(raw json.RawMessage) (string, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return "", nil
+	}
 	var s string
 	if err := json.Unmarshal(raw, &s); err == nil {
 		return s, nil
@@ -93,12 +101,22 @@ func decode(r *http.Request, w http.ResponseWriter) (chatRequest, llmgw.Call, er
 	if req.MaxCompletionTokens != 0 {
 		c.MaxTokens = req.MaxCompletionTokens
 	}
+	if c.Tools, err = toolDefs(req.Tools); err != nil {
+		return req, llmgw.Call{}, err
+	}
+	if c.ToolChoice, err = toolChoice(req.ToolChoice); err != nil {
+		return req, llmgw.Call{}, err
+	}
 	for _, m := range req.Messages {
 		text, err := content(m.Content)
 		if err != nil {
 			return req, llmgw.Call{}, errDecode
 		}
-		c.Messages = append(c.Messages, llmgw.Message{Role: m.Role, Content: text})
+		calls, err := toolCalls(m.ToolCalls)
+		if err != nil {
+			return req, llmgw.Call{}, err
+		}
+		c.Messages = append(c.Messages, llmgw.Message{Role: m.Role, Content: text, ToolCalls: calls, ToolCallID: m.ToolID})
 	}
 	return req, c, nil
 }
@@ -127,6 +145,14 @@ func (h *chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request_error", "malformed request body")
 		return
 	}
+	if id := r.Header.Get(RunHeader); id != "" {
+		ctx, err := h.clientRun(r.Context(), id)
+		if err != nil {
+			h.fail(w, err)
+			return
+		}
+		r = r.WithContext(ctx)
+	}
 	if req.Stream {
 		h.stream(w, r, req, call)
 		return
@@ -142,18 +168,18 @@ func (h *chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		"id": newID(), "object": "chat.completion", "created": time.Now().Unix(), "model": res.Served,
 		"choices": []any{map[string]any{
 			"index": 0, "finish_reason": res.FinishReason,
-			"message": map[string]any{"role": "assistant", "content": res.Content},
+			"message": assistantMessage(res),
 		}},
 		"usage": usage(res),
 	})
 }
 
 func (h *chat) fail(w http.ResponseWriter, err error) {
-	status, typ, msg := statusFor(err)
+	status, body := errorFor(err)
 	if status >= 500 {
 		h.log.Error("chat failed", "status", status, "err", telemetry.Redact(err.Error()))
 	}
-	writeError(w, status, typ, msg)
+	writeBody(w, status, body)
 }
 
 func usage(res llmgw.Result) map[string]int64 {

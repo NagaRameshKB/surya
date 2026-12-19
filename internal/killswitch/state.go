@@ -14,13 +14,38 @@ import (
 
 // Errors returned by Halted and carried as the cancellation cause of bound contexts.
 var (
-	ErrHalted       = errors.New("killswitch: halted")
-	ErrGlobalHalt   = errors.Join(ErrHalted, errors.New("platform-wide halt in force"))
-	ErrRunHalted    = errors.Join(ErrHalted, errors.New("run halted"))
-	ErrNoHeartbeat  = errors.Join(ErrHalted, errors.New("kill-switch heartbeat lost (fail closed)"))
-	ErrNotConfirmed = errors.Join(ErrHalted, errors.New("no verified RESUMED state (fail closed)"))
-	errWatchClosed  = errors.New("killswitch: watch closed")
+	ErrHalted             = errors.New("killswitch: halted")
+	ErrGlobalHalt         = errors.Join(ErrHalted, errors.New("platform-wide halt in force"))
+	ErrRunHalted    error = runHalt{errors.Join(ErrHalted, errors.New("run halted"))}
+	ErrNoHeartbeat        = errors.Join(ErrHalted, errors.New("kill-switch heartbeat lost (fail closed)"))
+	ErrNotConfirmed       = errors.Join(ErrHalted, errors.New("no verified RESUMED state (fail closed)"))
+	errWatchClosed        = errors.New("killswitch: watch closed")
 )
+
+// runHalt marks the halt of one run, so gateways can tell clients that this run is over
+// (scope "run") rather than the platform being paused (docs/design/client-adapters.md, G5).
+type runHalt struct{ error }
+
+func (e runHalt) Unwrap() error { return e.error }
+
+// HaltScope is "run". Every other halt error is platform-wide.
+func (runHalt) HaltScope() string { return ScopeRun }
+
+// Halt scopes as clients see them.
+const (
+	ScopeRun      = "run"
+	ScopePlatform = "platform"
+)
+
+// Scope returns the scope of a halt error: "run" for a run halt, otherwise "platform". It
+// relies only on the HaltScope method, so callers need not import this package.
+func Scope(err error) string {
+	var s interface{ HaltScope() string }
+	if errors.As(err, &s) {
+		return s.HaltScope()
+	}
+	return ScopePlatform
+}
 
 // State is the in-memory halt view of one process. Every read is a map lookup under a read
 // lock; nothing here touches the network or Postgres.
@@ -37,6 +62,7 @@ type State struct {
 	runs      map[string]string // run key -> reason
 	nextID    uint64
 	waiters   map[string]map[uint64]context.CancelCauseFunc // run key -> bound contexts
+	synced    bool                                          // latched by Synced
 }
 
 // NewState starts halted: it needs a verified RESUMED value, a live watch and a heartbeat.
@@ -65,6 +91,20 @@ func (s *State) globalErr() error {
 		return ErrGlobalHalt
 	}
 	return nil
+}
+
+// Synced reports whether this process has once had a live watch, a signed global value and a
+// heartbeat, halted or not. It latches: a pod scaled up under load is not ready (/readyz)
+// until it knows the halt state, but a later global halt or NATS outage never makes every
+// pod unready, which would take the console an operator needs to lift the halt off the
+// Service. Those states are enforced by Check (fail closed), not by readiness.
+func (s *State) Synced() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.synced && s.watching && s.globalSeq > 0 && !s.lastBeat.IsZero() {
+		s.synced = true
+	}
+	return s.synced
 }
 
 // Check returns nil only when neither the platform nor runKey ("" for none) is halted.

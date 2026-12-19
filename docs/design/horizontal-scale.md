@@ -105,9 +105,10 @@ PostgreSQL writes.
 
 - Bucket: memory storage, replicas = `killswitch.replicas`, `TTL: 60s` (max age per entry).
 - Key: `<tenant>.<environment>.<user>.<slot>`, where `<user>` is the first 32 hex characters of
-  HMAC-SHA256(key, issuer `\0` subject). The key is derived from `SURYA_CACHE_KEY` with HKDF
+  HMAC-SHA256(key, issuer `\0` subject). The key is derived from the KEK (`kek_env`) with HKDF
   (label `surya console stream slot v1`), so user identifiers (often email addresses) never
-  appear in NATS. `<slot>` is `0 .. max_streams_per_user-1`.
+  appear in NATS. (Implementation note: the design first named `SURYA_CACHE_KEY`, which the
+  agentgw config does not reference; the KEK is already required there.) `<slot>` is `0 .. max_streams_per_user-1`.
 - **Acquire:** try `kv.Create` on slot 0, 1, … in turn; `Create` is atomic, so two replicas
   cannot take the same slot. All taken: `ErrBusy` (429, as today). NATS error: refuse with 503.
 - **Hold:** every 20 s the holder renews with `kv.Update(key, holder, lastRevision)`. A failed
@@ -189,6 +190,10 @@ stream survives any pod and lets a surviving replica write a dead replica's reco
   covers the case that exists today: the first `Record` committed but timed out. A new migration
   adds a partial expression index on `(tenant_id, (payload::jsonb->>'event_id')) WHERE
   event_type LIKE 'killswitch.%'`. No UPDATE or DELETE on the ledger.
+- Implementation note: the drain looks for an earlier record by payload `event_id` and event
+  type (`audit.Recorder.RecordOnce`), with a partial index on `payload::jsonb ? 'event_id'`, so
+  it works for any event that carries an id, not only `killswitch.*`. `kek_env` became a
+  required agentgw setting, since every agentgw runs a controller.
 - NATS permissions: agentgw may publish to `surya.halt.audit.>` and use the consumer API for
   `SURYA_HALT_AUDIT`; surya-gw gets nothing.
 

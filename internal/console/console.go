@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/NagaRameshKB/surya/internal/authz"
@@ -37,8 +36,14 @@ type Service struct {
 	Authz Authorizer
 	// Static is the built web console (web/dist); nil serves no UI.
 	Static fs.FS
-	// MaxStreams bounds concurrent live streams per user (default 4).
+	// MaxStreams bounds concurrent live streams per user in one environment (default 4).
 	MaxStreams int
+	// Slots counts live streams across replicas (NATSSlots). Nil counts in this process only,
+	// which is right for a single process and tests; agentgw always sets it.
+	Slots Slots
+	// Done ends every live stream when closed (process shutdown); the UI reconnects with
+	// Last-Event-ID to another replica. Nil never closes.
+	Done <-chan struct{}
 	// Poll is the live stream's refresh interval (default 500 ms); MaxStream ends a stream.
 	Poll, MaxStream time.Duration
 	// ClientID and Issuer are published to the UI as its OIDC public-client settings.
@@ -49,8 +54,7 @@ type Service struct {
 	Development bool
 	Now         func() time.Time
 
-	mu      sync.Mutex
-	streams map[string]int
+	local localSlots
 }
 
 func (s *Service) now() time.Time {
