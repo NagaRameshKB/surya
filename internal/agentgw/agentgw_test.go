@@ -136,6 +136,14 @@ func TestBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	readyz := func() int {
+		w := httptest.NewRecorder()
+		b.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/readyz", nil))
+		return w.Code
+	}
+	if got := readyz(); got != 200 {
+		t.Fatalf("synced agentgw not ready: %d", got)
+	}
 	if _, ok := b.Console.Slots.(*console.NATSSlots); !ok {
 		t.Fatal("console stream limits must be counted across replicas (NATS slots)")
 	}

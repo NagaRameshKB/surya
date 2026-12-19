@@ -152,6 +152,10 @@ database superuser. To move an existing install:
    watch the `surya_halt_runs`/`surya_halt_global` buckets and publish `surya.telemetry.>`.
    `deploy/compose/config/nats.conf` lists the exact subjects for both. Require mutual TLS (or
    an authorizer) on the Temporal frontend, and give Temporal its own non-superuser database role.
+   Both gateways scale with a HorizontalPodAutoscaler on CPU (`gateway.autoscaling`,
+   `agentgw.autoscaling`; minimum 2 and 3, maximum 10). It needs metrics-server; without it
+   the HPA holds the minimum. Set `autoscaling.enabled: false` to use fixed `replicas`. A new
+   pod gets traffic only once `/readyz` reports its halt plane synced.
 4. `helm install surya deploy/helm/surya -n surya -f site-values.yaml`. The pre-install hook runs
    `surya db migrate`; set role passwords and create the tenant as in compose steps 2–3
    (`kubectl run` the `surya` image with `SURYA_ADMIN_DSN` from `surya-admin`).

@@ -41,6 +41,9 @@ type Service struct {
 	// Slots counts live streams across replicas (NATSSlots). Nil counts in this process only,
 	// which is right for a single process and tests; agentgw always sets it.
 	Slots Slots
+	// Done ends every live stream when closed (process shutdown); the UI reconnects with
+	// Last-Event-ID to another replica. Nil never closes.
+	Done <-chan struct{}
 	// Poll is the live stream's refresh interval (default 500 ms); MaxStream ends a stream.
 	Poll, MaxStream time.Duration
 	// ClientID and Issuer are published to the UI as its OIDC public-client settings.

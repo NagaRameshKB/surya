@@ -10,7 +10,9 @@ metadata:
   labels: {{- include "surya.labels" $root | nindent 4 }}
     app.kubernetes.io/name: {{ $c.name }}
 spec:
+  {{- if not $v.autoscaling.enabled }}
   replicas: {{ $v.replicas }}
+  {{- end }}
   selector:
     matchLabels: {app.kubernetes.io/name: {{ $c.name }}}
   template:
@@ -21,6 +23,8 @@ spec:
       annotations:
         checksum/config: {{ toYaml $v.config | sha256sum }}
     spec:
+      # 5 s of draining (/readyz fails first) + 30 s graceful shutdown + margin.
+      terminationGracePeriodSeconds: 45
       {{- include "surya.podSecurity" $root | nindent 6 }}
       containers:
         - name: {{ $c.name }}
@@ -35,8 +39,8 @@ spec:
             - name: {{ index $kv 0 }}
               valueFrom: {secretKeyRef: {name: {{ $root.Values.secrets.name }}, key: {{ index $kv 1 }}}}
             {{- end }}
-          readinessProbe:
-            httpGet: {path: /healthz, port: https, scheme: HTTPS}
+          readinessProbe:   # ready once the halt plane has synced; fails while draining
+            httpGet: {path: /readyz, port: https, scheme: HTTPS}
             periodSeconds: 5
           livenessProbe:
             httpGet: {path: /healthz, port: https, scheme: HTTPS}
@@ -76,6 +80,6 @@ metadata:
   name: {{ $c.name }}
   labels: {{- include "surya.labels" $root | nindent 4 }}
 spec:
-  minAvailable: 1
+  maxUnavailable: 1
   selector: {matchLabels: {app.kubernetes.io/name: {{ $c.name }}}}
 {{- end }}

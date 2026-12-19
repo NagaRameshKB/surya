@@ -161,7 +161,7 @@ check-deploy: tools ## Helm lint + render + kubeconform (strict), compose config
 	POSTGRES_PASSWORD=x TEMPORAL_DB_PASSWORD=x SURYA_ADMIN_DSN=x SURYA_DB_DSN=x SURYA_HALT_SEED=x SURYA_KEK=x SURYA_CACHE_KEY=x \
 	  SURYA_A2A_CARD_KEY=x docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.quickstart.yaml config -q
 	SURYA_HELM_RENDERED=$(abspath $(BUILD))/helm-rendered.yaml go test -count=1 \
-	  -run 'TestDeployConfigsLoad|TestHelmValuesConfigsLoad|TestShippedTrustKeysArePlaceholders|TestShippedGatewayConfigsTrustPromptKeys|TestCompose|TestHelmRenderedGatewaysStart|TestQuickstart' ./internal/agentgw/
+	  -run 'TestDeployConfigsLoad|TestHelmValuesConfigsLoad|TestShippedTrustKeysArePlaceholders|TestShippedGatewayConfigsTrustPromptKeys|TestCompose|TestHelmRenderedGatewaysStart|TestHelmRenderedScales|TestQuickstart' ./internal/agentgw/
 	@echo "check-deploy: ok"
 
 quickstart: ## DEVELOPMENT ONLY: SURYA on this machine with Dex, a mock model and the demo pack (docs/runbooks/quickstart.md)

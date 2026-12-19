@@ -143,5 +143,5 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 	if cfg.TLS != nil {
 		cert, key = cfg.TLS.CertFile, cfg.TLS.KeyFile
 	}
-	return httpx.Serve(ctx, gwconfig.Server(cfg.Listen, devmode.Mark(*dev, b.Handler), mode), cert, key, log)
+	return httpx.ServeDrained(ctx, gwconfig.Server(cfg.Listen, devmode.Mark(*dev, b.Handler), mode), cert, key, httpx.DrainDelay, log)
 }

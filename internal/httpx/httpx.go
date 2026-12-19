@@ -76,9 +76,19 @@ func WriteJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// DrainDelay is how long a gateway keeps serving after SIGTERM, with /readyz already failing,
+// so Kubernetes removes the pod from its Service before the listener closes
+// (docs/design/horizontal-scale.md, section 4).
+const DrainDelay = 5 * time.Second
+
 // Serve runs srv until ctx is done, then shuts it down gracefully. TLS is used when both
 // certFile and keyFile are set.
 func Serve(ctx context.Context, srv *http.Server, certFile, keyFile string, log *slog.Logger) error {
+	return ServeDrained(ctx, srv, certFile, keyFile, 0, log)
+}
+
+// ServeDrained is Serve that keeps serving for drain after ctx is done, before shutting down.
+func ServeDrained(ctx context.Context, srv *http.Server, certFile, keyFile string, drain time.Duration, log *slog.Logger) error {
 	errc := make(chan error, 1)
 	go func() {
 		log.Info("listening", "addr", srv.Addr, "tls", certFile != "")
@@ -93,6 +103,14 @@ func Serve(ctx context.Context, srv *http.Server, certFile, keyFile string, log 
 		return err
 	case <-ctx.Done():
 	}
+	if drain > 0 {
+		log.Info("draining before shutdown", "for", drain.String())
+		select {
+		case err := <-errc:
+			return err
+		case <-time.After(drain):
+		}
+	}
 	shutdown, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := srv.Shutdown(shutdown); err != nil {
@@ -102,4 +120,18 @@ func Serve(ctx context.Context, srv *http.Server, certFile, keyFile string, log 
 		return err
 	}
 	return nil
+}
+
+// Ready answers GET /readyz: 200 while ready reports true, 503 otherwise. Readiness is only
+// for routing; a gateway that is not ready still refuses unsafe work on its own.
+func Ready(ready func() bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		if ready == nil || !ready() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte("not ready\n"))
+			return
+		}
+		_, _ = w.Write([]byte("ready\n"))
+	}
 }
