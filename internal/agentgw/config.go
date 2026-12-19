@@ -68,8 +68,8 @@ type Config struct {
 		Allow            []BackendGrant    `json:"allow"`
 	} `json:"secret_backends"`
 	// KEKEnv names the environment variable holding the 32-byte key-encryption key (base64).
-	// Required when a secret backend has a revoke_endpoint: the broker seals revocation
-	// handles under it (docs/design/horizontal-scale.md, section 6).
+	// It seals secret-lease revocation handles and the durable halt-audit spool
+	// (docs/design/horizontal-scale.md, sections 6 and 7).
 	KEKEnv             string `json:"kek_env"`
 	CallTimeoutSeconds int    `json:"call_timeout_seconds"`
 	HITLTTLSeconds     int    `json:"hitl_ttl_seconds"`
@@ -184,9 +184,6 @@ func Parse(raw []byte) (Config, error) {
 			return Config{}, fmt.Errorf("agentgw: duplicate secret backend %q", b.Name)
 		}
 		names[b.Name] = true
-		if b.RevokeEndpoint != "" && c.KEKEnv == "" {
-			return Config{}, fmt.Errorf("agentgw: secret backend %q has a revoke_endpoint, so kek_env is required", b.Name)
-		}
 	}
 	if c.A2A != nil {
 		for _, t := range c.A2A.ForceHITLTools {

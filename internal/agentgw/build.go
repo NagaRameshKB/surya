@@ -98,8 +98,12 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 		up = &http.Client{Timeout: 60 * time.Second}
 	}
 	reg := &tools.Registry{DB: d.DB, Keys: keys}
+	key, err := kek(cfg, d.Getenv)
+	if err != nil {
+		return nil, err
+	}
 	broker := secrets.NewBroker(d.DB)
-	if broker.Sealer, err = handleSealer(cfg, d.Getenv); err != nil {
+	if broker.Sealer, err = secrets.NewSealer(key); err != nil {
 		return nil, err
 	}
 	bindSecrets(cfg, broker, profiles, secretsClient)
@@ -113,7 +117,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	if te := cfg.TokenExchange; te != nil { // outbound A2A to a2a/<peer> tools (M5)
 		b.MCP.Delegation = &mcpgw.Delegator{TokenEndpoint: te.Endpoint, SubjectTokenFile: te.SubjectTokenFile, Client: up}
 	}
-	if b.Halts, err = startHalts(ctx, cfg, d, az, rec, broker); err != nil {
+	if b.Halts, err = startHalts(ctx, cfg, d, az, rec, broker, key); err != nil {
 		return nil, err
 	}
 	mux := http.NewServeMux()
