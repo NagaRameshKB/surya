@@ -267,16 +267,11 @@ grep -A20 '^  dco:' .github/workflows/ci.yml | grep -q 'scripts/check-dco.sh "$B
   ok "ci.yml runs the DCO check with env-passed values" || ko "ci.yml does not run scripts/check-dco.sh safely"
 
 echo "== CONTRIBUTING.md matches the toolchain and gates"
-# Go treats "go 1.27" and "go 1.27.0" as the same language version, and `go get`
-# (Dependabot) rewrites the first as the second: compare without a trailing ".0".
-go_lang_ver() { awk '/^go /{v = $2; sub(/\.0$/, "", v); print v; exit}' "$1"; }
-gomod_tmp=$(mktemp)
-printf 'module x\n\ngo 1.27.0\n' >"$gomod_tmp"
-[ "$(go_lang_ver "$gomod_tmp")" = 1.27 ] && ok "go 1.27.0 in go.mod reads as Go 1.27" || ko "go 1.27.0 not read as Go 1.27"
-printf 'module x\n\ngo 1.27.1\n' >"$gomod_tmp"
-[ "$(go_lang_ver "$gomod_tmp")" = 1.27.1 ] && ok "go 1.27.1 in go.mod kept as is" || ko "go 1.27.1 shortened"
-rm -f "$gomod_tmp"
-go_ver=$(go_lang_ver go.mod)
+# "go 1.27" and "go 1.27.0" are one language version; `go get` (Dependabot) writes the second.
+go_lang_ver() { printf '%s\n' "$1" | awk '/^go /{v = $2; sub(/\.0$/, "", v); print v; exit}'; }
+[ "$(go_lang_ver 'go 1.27.0')" = 1.27 ] && [ "$(go_lang_ver 'go 1.27.1')" = 1.27.1 ] &&
+  ok "go 1.27.0 reads as Go 1.27, go 1.27.1 kept" || ko "go directive normalised wrongly"
+go_ver=$(go_lang_ver "$(cat go.mod)")
 grep -qF "| Go | $go_ver " CONTRIBUTING.md && ok "CONTRIBUTING.md names Go $go_ver" || ko "CONTRIBUTING.md does not name Go $go_ver from go.mod"
 node_ver=$(grep -oE 'node-version: "[0-9]+"' .github/workflows/ci.yml | head -1 | grep -oE '[0-9]+')
 grep -qF "| Node.js | $node_ver " CONTRIBUTING.md && ok "CONTRIBUTING.md names Node $node_ver" || ko "CONTRIBUTING.md does not name Node $node_ver from ci.yml"
