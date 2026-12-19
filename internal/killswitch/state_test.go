@@ -259,3 +259,25 @@ func TestHaltScopeTellsRunFromPlatform(t *testing.T) {
 		}
 	}
 }
+
+// Synced latches once the state has had a watch, a signed global value and a heartbeat: a
+// later global halt or heartbeat loss does not make the pod unready (the console must stay
+// reachable to lift a halt), while a fresh process is not ready until then.
+func TestSyncedLatches(t *testing.T) {
+	pub, _ := testnats.Key(t)
+	fresh := NewState(signing.Keyring{"halt-1": signing.Ed25519Public(pub)}, time.Second, nil)
+	fresh.SetWatching(true)
+	if fresh.Synced() {
+		t.Fatal("synced without a global value or heartbeat")
+	}
+	st, sg, ck := live(t)
+	if !st.Synced() {
+		t.Fatal("running state not synced")
+	}
+	st.ApplyGlobal(sg.value(t, SignKind, global(suryav1.HaltAction_HALT_ACTION_HALT, 2, "ops")), 1, false)
+	ck.add(10 * time.Second)
+	st.SetWatching(false)
+	if st.Check("") == nil || !st.Synced() {
+		t.Fatal("a halted, silent state must stay halted and synced")
+	}
+}

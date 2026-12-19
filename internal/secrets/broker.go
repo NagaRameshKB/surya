@@ -33,6 +33,11 @@ type Broker struct {
 	// When set, a lease is only issued from that backend: any other name is refused and
 	// audited, and a lookup failure refuses (fail closed).
 	EnvBackend func(ctx context.Context, tenantID, envID string) (string, error)
+
+	// Sealer seals backend revocation handles (Credential.Handle) into the lease row, so any
+	// replica, or this one after a restart, can revoke early. Without it a backend that
+	// returns a handle is refused (fail closed): its credential could not be revoked.
+	Sealer *Sealer
 }
 
 // NewBroker creates a broker writing lease metadata and audit records through db.
@@ -105,20 +110,24 @@ func (b *Broker) Issue(ctx context.Context, req Request) (Lease, error) {
 		_ = b.record(ctx, "secret.lease.failed", g, req.Backend)
 		return Lease{}, fmt.Errorf("%w: %v", ErrBackend, err)
 	}
-	err = tenancy.WithTx(ctx, b.db, func(tx pgx.Tx) error {
-		sum := sha256.Sum256([]byte(cred.Secret))
-		_, err := tx.Exec(ctx, `
-			INSERT INTO surya.secret_leases (tenant_id, environment_id, id, lease_digest, task_id,
-			  tool, target, backend, issued_at, expires_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			g.TenantID, g.EnvironmentID, g.LeaseID, hex.EncodeToString(sum[:]), g.TaskID,
-			g.Tool, g.Target, req.Backend, issued, g.ExpiresAt)
-		if err != nil {
+	g.Handle, cred.Handle = cred.Handle, nil
+	sealed, err := b.sealHandle(g, req.Backend)
+	if err == nil {
+		err = tenancy.WithTx(ctx, b.db, func(tx pgx.Tx) error {
+			sum := sha256.Sum256([]byte(cred.Secret))
+			_, err := tx.Exec(ctx, `
+				INSERT INTO surya.secret_leases (tenant_id, environment_id, id, lease_digest, task_id,
+				  tool, target, backend, issued_at, expires_at, revocation_handle)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+				g.TenantID, g.EnvironmentID, g.LeaseID, hex.EncodeToString(sum[:]), g.TaskID,
+				g.Tool, g.Target, req.Backend, issued, g.ExpiresAt, sealed)
+			if err != nil {
+				return err
+			}
+			_, err = audit.Append(ctx, tx, leaseEvent("secret.lease.issued", g, req.Backend))
 			return err
-		}
-		_, err = audit.Append(ctx, tx, leaseEvent("secret.lease.issued", g, req.Backend))
-		return err
-	})
+		})
+	}
 	if err != nil {
 		_ = be.Revoke(context.WithoutCancel(ctx), g)
 		return Lease{}, fmt.Errorf("secrets: record lease (credential revoked): %w", err)
@@ -127,6 +136,17 @@ func (b *Broker) Issue(ctx context.Context, req Request) (Lease, error) {
 		ID: g.LeaseID, Backend: req.Backend, TaskID: g.TaskID, Tool: g.Tool,
 		Target: g.Target, IssuedAt: issued, ExpiresAt: g.ExpiresAt, Credential: cred,
 	}, nil
+}
+
+// sealHandle seals g.Handle for the lease row; nil when the backend returned none.
+func (b *Broker) sealHandle(g Grant, backend string) ([]byte, error) {
+	if len(g.Handle) == 0 {
+		return nil, nil
+	}
+	if b.Sealer == nil {
+		return nil, fmt.Errorf("%w: backend %q returned one but no sealer is configured", ErrSeal, backend)
+	}
+	return b.Sealer.seal(g, backend, g.Handle)
 }
 
 // envBackend applies the environment's backend binding to req.

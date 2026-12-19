@@ -46,6 +46,15 @@ func TestNATSOutageHaltsToolCalls(t *testing.T) {
 	if r := tg.send("POST", "/v1/halts/runs/7f3c2a10-0000-4000-8000-000000000001", op, `{"reason":"chaos"}`, nil); r.status < 500 {
 		t.Fatalf("halt reported %d without NATS: %s", r.status, r.body)
 	}
+	// A console live stream needs its cross-replica slot in NATS: refused, never uncounted.
+	if _, err := tg.db.Admin.Exec(context.Background(), `INSERT INTO surya.agent_runs (tenant_id, environment_id,
+		id, agent, requested_by, state, plan) VALUES ($1, $2, 'chaos-live', 'triage', 'alice', 'TASK_STATE_WORKING', '[]')`,
+		tg.tid, tg.env); err != nil {
+		t.Fatal(err)
+	}
+	if r := tg.send("GET", "/v1/runs/chaos-live/events", tg.tok("vic", "viewer"), "", nil); r.status != 503 {
+		t.Fatalf("live stream without NATS: %d %s", r.status, r.body)
+	}
 }
 
 func TestPostgresOutageNoActionWithoutAudit(t *testing.T) {

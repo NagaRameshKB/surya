@@ -9,13 +9,14 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 )
 
 // TokenExchange mints audience-restricted bearer tokens via OAuth 2.0 Token Exchange
 // (RFC 8693). A token whose lifetime exceeds the lease is refused, because a bearer token
-// cannot be shortened after issue.
+// cannot be shortened after issue. With a revocation endpoint the token is returned as the
+// credential's Handle, which the broker keeps sealed in the lease row, so any replica can
+// revoke it (docs/design/horizontal-scale.md, section 6). It keeps no state of its own.
 type TokenExchange struct {
 	Endpoint      string // token endpoint
 	RevokeURL     string // optional RFC 7009 revocation endpoint
@@ -24,8 +25,14 @@ type TokenExchange struct {
 	SubjectToken  func(ctx context.Context) (string, error) // the workload's own token
 	HTTP          *http.Client
 	AllowedTarget map[string]string // lease target -> audience; unlisted targets are refused
-	mu            sync.Mutex
-	issued        map[string]string // lease id -> token, for revocation (in memory only)
+	Now           func() time.Time  // clock (tests); time.Now when nil
+}
+
+func (te *TokenExchange) now() time.Time {
+	if te.Now != nil {
+		return te.Now()
+	}
+	return time.Now()
 }
 
 func (te *TokenExchange) client() *http.Client {
@@ -88,28 +95,31 @@ func (te *TokenExchange) Issue(ctx context.Context, g Grant) (Credential, error)
 		te.revoke(ctx, tr.AccessToken)
 		return Credential{}, fmt.Errorf("token lifetime %ds exceeds the lease", tr.ExpiresIn)
 	}
-	te.mu.Lock()
-	if te.issued == nil {
-		te.issued = map[string]string{}
+	cred := Credential{Kind: "bearer", Secret: tr.AccessToken}
+	if te.RevokeURL != "" {
+		cred.Handle = []byte(tr.AccessToken)
 	}
-	te.issued[g.LeaseID] = tr.AccessToken
-	te.mu.Unlock()
-	return Credential{Kind: "bearer", Secret: tr.AccessToken}, nil
+	return cred, nil
 }
 
-// Revoke calls the revocation endpoint when configured; otherwise expiry is the revocation.
+// Revoke calls the revocation endpoint with the token from g.Handle. Without a revocation
+// endpoint, expiry is the revocation. A live lease without a handle is never confirmed: the
+// token may still be valid and nothing here can revoke it, so the error keeps the lease
+// unconfirmed and the broker retries until the token has expired.
 func (te *TokenExchange) Revoke(ctx context.Context, g Grant) error {
-	te.mu.Lock()
-	tok, ok := te.issued[g.LeaseID]
-	te.mu.Unlock()
-	if ok && te.RevokeURL != "" {
-		if code := te.revoke(ctx, tok); code != http.StatusOK {
-			return fmt.Errorf("revocation endpoint returned %d", code) // kept for a retry
-		}
+	if te.RevokeURL == "" {
+		return nil
 	}
-	te.mu.Lock()
-	delete(te.issued, g.LeaseID)
-	te.mu.Unlock()
+	if len(g.Handle) == 0 {
+		if te.now().Before(g.ExpiresAt) {
+			return fmt.Errorf("lease %s: no revocation handle; the token stays valid until %s",
+				g.LeaseID, g.ExpiresAt.UTC().Format(time.RFC3339))
+		}
+		return nil // expired: the token is no longer valid
+	}
+	if code := te.revoke(ctx, string(g.Handle)); code != http.StatusOK {
+		return fmt.Errorf("revocation endpoint returned %d", code) // kept for a retry
+	}
 	return nil
 }
 

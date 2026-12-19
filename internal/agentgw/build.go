@@ -98,7 +98,14 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 		up = &http.Client{Timeout: 60 * time.Second}
 	}
 	reg := &tools.Registry{DB: d.DB, Keys: keys}
+	key, err := kek(cfg, d.Getenv)
+	if err != nil {
+		return nil, err
+	}
 	broker := secrets.NewBroker(d.DB)
+	if broker.Sealer, err = secrets.NewSealer(key); err != nil {
+		return nil, err
+	}
 	bindSecrets(cfg, broker, profiles, secretsClient)
 	go broker.RunReaper(ctx, reaperInterval(cfg), func(err error) { d.Log.Error("secret lease reaper", "err", err.Error()) })
 	b.MCP = &mcpgw.Gateway{
@@ -110,19 +117,25 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	if te := cfg.TokenExchange; te != nil { // outbound A2A to a2a/<peer> tools (M5)
 		b.MCP.Delegation = &mcpgw.Delegator{TokenEndpoint: te.Endpoint, SubjectTokenFile: te.SubjectTokenFile, Client: up}
 	}
-	if b.Halts, err = startHalts(ctx, cfg, d, az, rec, broker); err != nil {
+	if b.Halts, err = startHalts(ctx, cfg, d, az, rec, broker, key); err != nil {
 		return nil, err
 	}
 	mux := http.NewServeMux()
 	b.Halts.Routes(mux, d.Authn, d.Plane.State)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
+	// Ready once the halt plane has synced, until shutdown starts (draining).
+	mux.HandleFunc("GET /readyz", httpx.Ready(func() bool { return ctx.Err() == nil && d.Plane.State.Synced() }))
 	mux.Handle("POST /mcp/{server}", d.Authn(b.MCP))
 	b.HITL.Routes(mux, d.Authn)
 	(&envmgr.Manager{DB: d.DB, Authz: az, BackendAllowed: grantsOf(cfg).check}).Routes(mux, d.Authn)
-	b.Console = &console.Service{DB: d.DB, Authz: az, Issuer: cfg.OIDC.Issuer, Development: cfg.Development}
+	b.Console = &console.Service{DB: d.DB, Authz: az, Issuer: cfg.OIDC.Issuer, Development: cfg.Development, Done: ctx.Done()}
 	if c := cfg.Console; c != nil {
 		b.Console.Static, b.Console.ClientID, b.Console.MaxStreams = d.ConsoleUI, c.ClientID, c.MaxStreamsPerUser
 		b.Console.Scopes = c.Scopes
+	}
+	// Stream limits count across replicas (docs/design/horizontal-scale.md, section 5).
+	if b.Console.Slots, err = console.NewNATSSlots(ctx, d.Plane.NC, key, cfg.Killswitch.Replicas, 0); err != nil {
+		return nil, fmt.Errorf("agentgw: %w", err)
 	}
 	b.Console.Routes(mux, d.Authn)
 	if b.Release, err = buildRelease(ctx, cfg, d, az, keys); err != nil {

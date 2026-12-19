@@ -105,9 +105,10 @@ PostgreSQL writes.
 
 - Bucket: memory storage, replicas = `killswitch.replicas`, `TTL: 60s` (max age per entry).
 - Key: `<tenant>.<environment>.<user>.<slot>`, where `<user>` is the first 32 hex characters of
-  HMAC-SHA256(key, issuer `\0` subject). The key is derived from `SURYA_CACHE_KEY` with HKDF
+  HMAC-SHA256(key, issuer `\0` subject). The key is derived from the KEK (`kek_env`) with HKDF
   (label `surya console stream slot v1`), so user identifiers (often email addresses) never
-  appear in NATS. `<slot>` is `0 .. max_streams_per_user-1`.
+  appear in NATS. (Implementation note: the design first named `SURYA_CACHE_KEY`, which the
+  agentgw config does not reference; the KEK is already required there.) `<slot>` is `0 .. max_streams_per_user-1`.
 - **Acquire:** try `kv.Create` on slot 0, 1, … in turn; `Create` is atomic, so two replicas
   cannot take the same slot. All taken: `ErrBusy` (429, as today). NATS error: refuse with 503.
 - **Hold:** every 20 s the holder renews with `kv.Update(key, holder, lastRevision)`. A failed
@@ -141,11 +142,13 @@ Design:
 - `TokenExchange.Issue` sets `Handle` to the access token **only when `RevokeURL` is set**;
   without a revocation endpoint expiry is the revocation and nothing is stored. The in-memory
   `issued` map is deleted.
-- A new migration adds `revocation_handle bytea` to `surya.secret_leases`. The broker seals the
-  handle with the tenant's data key (the KEK-wrapped DEK scheme of
-  `internal/llmgw/cache/crypto.go`, `surya.tenant_data_keys`), AES-256-GCM with AAD =
-  tenant `|` environment `|` lease id `|` backend, so a handle copied to another row does not
-  open. Plaintext never reaches the database.
+- Migration 0015 adds `revocation_handle bytea` to `surya.secret_leases`. The broker seals the
+  handle with AES-256-GCM under a key derived from the KEK (HKDF, label `surya secret
+  revocation handle v1`; agentgw config `kek_env`), with AAD = tenant `|` environment `|` lease
+  id `|` backend, so a handle copied to another row does not open. Plaintext never reaches the
+  database. (Implementation note: the design first named the cache's per-tenant data keys;
+  those live in `llmgw/cache`, which `secrets` must not import, and the AAD already binds each
+  handle to its tenant and environment.)
 - The handle is set to NULL in the same statement that records `backend_revoked_at`, and by
   the reaper once the lease is past `expires_at`. A handle lives at most the lease (60–300 s)
   plus the retry window.
@@ -187,6 +190,10 @@ stream survives any pod and lets a surviving replica write a dead replica's reco
   covers the case that exists today: the first `Record` committed but timed out. A new migration
   adds a partial expression index on `(tenant_id, (payload::jsonb->>'event_id')) WHERE
   event_type LIKE 'killswitch.%'`. No UPDATE or DELETE on the ledger.
+- Implementation note: the drain looks for an earlier record by payload `event_id` and event
+  type (`audit.Recorder.RecordOnce`), with a partial index on `payload::jsonb ? 'event_id'`, so
+  it works for any event that carries an id, not only `killswitch.*`. `kek_env` became a
+  required agentgw setting, since every agentgw runs a controller.
 - NATS permissions: agentgw may publish to `surya.halt.audit.>` and use the consumer API for
   `SURYA_HALT_AUDIT`; surya-gw gets nothing.
 

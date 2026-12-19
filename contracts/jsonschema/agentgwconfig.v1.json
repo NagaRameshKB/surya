@@ -5,7 +5,7 @@
   "description": "Git-authored configuration for cmd/surya-agentgw (MCP gateway, HITL approvals, A2A, orchestrator worker). Secrets are referenced by environment variable or file path, never written inline.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "listen", "oidc", "database_dsn_env", "tool_keys", "mcp_servers", "nats", "killswitch"],
+  "required": ["apiVersion", "kind", "listen", "oidc", "database_dsn_env", "kek_env", "tool_keys", "mcp_servers", "nats", "killswitch"],
   "properties": {
     "apiVersion": {"const": "surya.dev/v1"},
     "kind": {"const": "AgentGatewayConfig"},
@@ -62,6 +62,10 @@
           "credential": {"description": "none, or environment: a per-call lease from the backend the calling environment's secret_backend names (Rule 26).", "enum": ["none", "environment"]}
         }
       }
+    },
+    "kek_env": {
+      "description": "Environment variable holding the 32-byte key-encryption key (base64). It seals secret-lease revocation handles in the lease row and the durable halt-audit spool in NATS, so any replica can use them (docs/design/horizontal-scale.md).",
+      "type": "string", "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
     },
     "secret_backends": {
       "type": "array", "maxItems": 64,

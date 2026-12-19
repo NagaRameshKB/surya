@@ -15,6 +15,7 @@ import (
 type leaseRow struct {
 	g       Grant
 	backend string
+	sealed  []byte // revocation_handle, opened only to revoke
 }
 
 // Revoke revokes one active lease in the principal's environment.
@@ -56,7 +57,7 @@ func (b *Broker) revokeWhere(ctx context.Context, reason, cond string, arg any) 
 	rows, err := b.mark(ctx, reason, `
 		UPDATE surya.secret_leases SET revoked_at = $2
 		WHERE revoked_at IS NULL AND `+cond+`
-		RETURNING id::text, task_id, tool, target, backend, expires_at`, arg, b.now().UTC())
+		RETURNING id::text, task_id, tool, target, backend, expires_at, revocation_handle`, arg, b.now().UTC())
 	if err != nil {
 		return 0, fmt.Errorf("secrets: revoke: %w", err)
 	}
@@ -67,7 +68,7 @@ func (b *Broker) revokeWhere(ctx context.Context, reason, cond string, arg any) 
 // failed (or never ran). Each retry is audited before it is attempted.
 func (b *Broker) retryUnconfirmed(ctx context.Context) error {
 	rows, err := b.mark(ctx, "revoke_retried", `
-		SELECT id::text, task_id, tool, target, backend, expires_at FROM surya.secret_leases
+		SELECT id::text, task_id, tool, target, backend, expires_at, revocation_handle FROM surya.secret_leases
 		WHERE revoked_at IS NOT NULL AND backend_revoked_at IS NULL AND revoked_at <= $1
 		ORDER BY revoked_at LIMIT `+fmt.Sprint(retryBatch)+` FOR UPDATE SKIP LOCKED`, b.now().UTC().Add(-RetryGrace))
 	if err != nil {
@@ -91,7 +92,7 @@ func (b *Broker) mark(ctx context.Context, reason, q string, args ...any) ([]lea
 		for r.Next() {
 			lr := leaseRow{g: Grant{TenantID: p.TenantID, EnvironmentID: p.EnvironmentID}}
 			if err := r.Scan(&lr.g.LeaseID, &lr.g.TaskID, &lr.g.Tool, &lr.g.Target, &lr.backend,
-				&lr.g.ExpiresAt); err != nil {
+				&lr.g.ExpiresAt, &lr.sealed); err != nil {
 				r.Close()
 				return err
 			}
@@ -122,6 +123,9 @@ func (b *Broker) revokeAtBackends(ctx context.Context, rows []leaseRow) error {
 	for _, lr := range rows {
 		be, err := b.backend(p, lr.backend)
 		if err == nil {
+			err = b.openHandle(&lr)
+		}
+		if err == nil {
 			err = be.Revoke(ctx, lr.g)
 		}
 		if err != nil {
@@ -132,7 +136,7 @@ func (b *Broker) revokeAtBackends(ctx context.Context, rows []leaseRow) error {
 	}
 	if len(done) > 0 {
 		err := tenancy.WithTx(ctx, b.db, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, `UPDATE surya.secret_leases SET backend_revoked_at = $2
+			_, err := tx.Exec(ctx, `UPDATE surya.secret_leases SET backend_revoked_at = $2, revocation_handle = NULL
 				WHERE id::text = ANY($1) AND backend_revoked_at IS NULL`, done, b.now().UTC())
 			return err
 		})
@@ -144,6 +148,20 @@ func (b *Broker) revokeAtBackends(ctx context.Context, rows []leaseRow) error {
 		return fmt.Errorf("%w: %w", ErrBackend, errors.Join(errs...))
 	}
 	return nil
+}
+
+// openHandle opens the lease row's sealed revocation handle into lr.g.Handle. A handle that
+// cannot be opened fails this lease's revocation (it stays unconfirmed and is retried).
+func (b *Broker) openHandle(lr *leaseRow) error {
+	if len(lr.sealed) == 0 {
+		return nil
+	}
+	if b.Sealer == nil {
+		return fmt.Errorf("%w: no sealer is configured", ErrSeal)
+	}
+	h, err := b.Sealer.open(lr.g, lr.backend, lr.sealed)
+	lr.g.Handle = h
+	return err
 }
 
 // SetClock overrides the broker's clock (tests and deterministic replay).

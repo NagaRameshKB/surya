@@ -5,6 +5,13 @@ within each section. Last updated: 2026-12-18.
 
 ## In flight
 
+- **OSS-07 sentinel false positives (#44):** design proposed in
+  `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
+  by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37
+  legitimate runs. Baselines: 22/27 caught (none lost), 3/37 flagged (was 4/18). The three left
+  are look-alikes of attacks at flow level, so the 1-in-18 target is not met. Ram decided
+  2026-12-18: ship at 3/37; #44 stays open for a follow-up design (requester and field checks).
+
 - **v0.2 adoption-ready (P0 issues #38–#46):** plan, decisions and open questions in
   `docs/requirements/v0.2-plan.md`. OSS-09 (#46) done (PR #73); the code of conduct's reporting
   address `surya.conduct@gmail.com` is **provisional** until Ram sets up a project-domain alias.
@@ -20,7 +27,13 @@ within each section. Last updated: 2026-12-18.
 - **OSS-05 horizontal scale (#42):** design proposed in `docs/design/horizontal-scale.md`
   (HPA + `/readyz`, stream slots in NATS KV, token revocation handle in the lease row, durable
   halt-audit spool in JetStream, soak harness), waiting for approval. Found while designing:
-  a revocation on a replica without the token is recorded as confirmed (fixed by PR 3).
+  a revocation on a replica without the token is recorded as confirmed (fixed: handle sealed
+  in the lease row, migration 0015, agentgw `kek_env`). Durable halt-audit spool: JetStream
+  `SURYA_HALT_AUDIT`, sealed under the KEK, exactly once via `audit.Recorder.RecordOnce`
+  (migration 0016); `kek_env` is now required in agentgw config. Console stream limit counted
+  across replicas in NATS KV `surya_console_streams` (per user and environment). Helm HPA on
+  CPU for both gateways (min 2/3, max 10), `/readyz` once the halt plane has synced, 5 s drain
+  before shutdown, reaper jitter. Left: the soak harness (waits for the EC2 spot runner).
   Ram's soak runner is needed by 12 Jan for the 2-hour dry run by 16 Jan.
 - **Open-source adoption requirements** (`docs/requirements/oss-adoption.md`, `ROADMAP.md`):
   approved 2026-12-17; issues #38–#57 in milestones `v0.2 adoption-ready` (P0),
@@ -32,11 +45,6 @@ within each section. Last updated: 2026-12-18.
 - **Real-world testing:** real model providers and third-party MCP servers. Publish the results
   in the README.
 - **Scalability gaps** (from the component review on 2026-12-13):
-  1. No HorizontalPodAutoscaler in the Helm chart (replica counts are fixed).
-  2. The console limit of 4 streams per user is counted per replica.
-  3. Early token-exchange revocation only works on the replica that issued the token.
-  4. The halt-audit retry spool is in memory; a pod restart before the database recovers loses
-     the record (the halt itself stands).
   5. No load or soak test beyond the kill-switch benchmark.
 - **PostgreSQL 16 → 18 `pg_upgrade` tooling:** designed in `docs/design/postgres-18-upgrade.md`.
   Build it only when an install with PostgreSQL 16 data needs to move.

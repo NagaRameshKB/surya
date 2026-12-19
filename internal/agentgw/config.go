@@ -67,8 +67,12 @@ type Config struct {
 		Audiences        map[string]string `json:"audiences"`
 		Allow            []BackendGrant    `json:"allow"`
 	} `json:"secret_backends"`
-	CallTimeoutSeconds int `json:"call_timeout_seconds"`
-	HITLTTLSeconds     int `json:"hitl_ttl_seconds"`
+	// KEKEnv names the environment variable holding the 32-byte key-encryption key (base64).
+	// It seals secret-lease revocation handles and the durable halt-audit spool
+	// (docs/design/horizontal-scale.md, sections 6 and 7).
+	KEKEnv             string `json:"kek_env"`
+	CallTimeoutSeconds int    `json:"call_timeout_seconds"`
+	HITLTTLSeconds     int    `json:"hitl_ttl_seconds"`
 	// LeaseReaperIntervalSeconds: how often expired secret leases are swept (default 30).
 	LeaseReaperIntervalSeconds int `json:"lease_reaper_interval_seconds"`
 	Temporal                   *struct {

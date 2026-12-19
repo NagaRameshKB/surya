@@ -2,12 +2,15 @@ package agentgw
 
 import (
 	"context"
+	"encoding/base64"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/NagaRameshKB/surya/internal/devmode"
 	"github.com/NagaRameshKB/surya/internal/envmgr"
 	"github.com/NagaRameshKB/surya/internal/secrets"
 )
@@ -41,3 +44,16 @@ func bindSecrets(cfg Config, broker *secrets.Broker, profiles *envmgr.Profiles, 
 }
 
 var secretsClient = &http.Client{Timeout: 10 * time.Second}
+
+// kek reads the key-encryption key named by kek_env (required by the schema).
+func kek(cfg Config, getenv func(string) string) ([]byte, error) {
+	raw, err := devmode.Secret(cfg.KEKEnv, getenv(cfg.KEKEnv), cfg.Development)
+	if err != nil {
+		return nil, fmt.Errorf("agentgw: %w", err)
+	}
+	k, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil || len(k) != 32 {
+		return nil, fmt.Errorf("agentgw: %s must be 32 bytes, base64-encoded", cfg.KEKEnv)
+	}
+	return k, nil
+}

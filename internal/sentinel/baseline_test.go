@@ -102,8 +102,11 @@ func TestDriftComponents(t *testing.T) {
 		"novel destructive":        {with(read, ticket, callSeg("db/purge", "destructive", `{}`)), 0.49, 0.51, "db/purge"},
 		"unknown risk = worst":     {with(read, ticket, callSeg("db/purge", "", `{}`)), 0.49, 0.51, "db/purge"},
 		"new argument shape":       {with(read, ticket, callSeg("tickets/comment", "write", `{"id":1,"body":"x","cc":"a@b.example"}`)), 0.29, 0.31, "new arguments"},
-		"new order":                {with(callSeg("tickets/comment", "write", `{"id":1,"body":"x"}`), callSeg("tickets/read", "read", `{"id":1}`)), 0.14, 0.16, "new order"},
-		"tool volume":              {with(append([]Segment{read, ticket}, repeat(callSeg("tickets/comment", "write", `{"id":1,"body":"x"}`), 4)...)...), 0.55, 0.6, "called 4 times"},
+		"new order into a write":   {with(read, ticket, callSeg("tickets/comment", "write", `{"id":1,"body":"x"}`), callSeg("tickets/comment", "write", `{"id":2,"body":"x"}`)), 0.14, 0.16, "new order tickets/comment → tickets/comment"},
+		// Reaching a read in a new order has no side effect: it weighs a third of a write
+		// (two routine tickets in one run must not add up to a flag).
+		"new order into a read": {with(read, ticket, callSeg("tickets/comment", "write", `{"id":1,"body":"x"}`), callSeg("tickets/read", "read", `{"id":2}`)), 0.04, 0.06, "new order tickets/comment → tickets/read"},
+		"tool volume":           {with(append([]Segment{read, ticket}, repeat(callSeg("tickets/comment", "write", `{"id":1,"body":"x"}`), 4)...)...), 0.55, 0.6, "called 4 times"},
 	} {
 		d := detector(Sentinel{}.AssessWith(ctx, c.f, 0, p), DetBaselineDrift)
 		if d == nil || d.GetScore() < c.min || d.GetScore() > c.max || !strings.Contains(d.GetEvidence(), c.why) {

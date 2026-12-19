@@ -61,7 +61,7 @@ delegation in the flow, by registry risk (read / write / destructive; unknown = 
 |---|---|
 | novel tool (support < `min_support`) | 0.20 / 0.40 / 0.50 |
 | novel argument shape for a known tool | 0.10 / 0.30 / 0.35 |
-| novel transition between known tools | 0.15 |
+| novel transition between known tools, by the risk of the call it leads to | 0.05 / 0.15 / 0.15 (OSS-07, `sentinel-false-positives.md`) |
 | volume: a tool or the run beyond 2× its learned maximum (and max + 2) | 0.30 |
 
 Components before any untrusted content entered the run count half (the operator's own goal
