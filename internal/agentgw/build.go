@@ -131,6 +131,10 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 		b.Console.Static, b.Console.ClientID, b.Console.MaxStreams = d.ConsoleUI, c.ClientID, c.MaxStreamsPerUser
 		b.Console.Scopes = c.Scopes
 	}
+	// Stream limits count across replicas (docs/design/horizontal-scale.md, section 5).
+	if b.Console.Slots, err = console.NewNATSSlots(ctx, d.Plane.NC, key, cfg.Killswitch.Replicas, 0); err != nil {
+		return nil, fmt.Errorf("agentgw: %w", err)
+	}
 	b.Console.Routes(mux, d.Authn)
 	if b.Release, err = buildRelease(ctx, cfg, d, az, keys); err != nil {
 		return nil, err

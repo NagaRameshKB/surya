@@ -146,8 +146,9 @@ database superuser. To move an existing install:
    `temporal.tls` for the Temporal frontend; `post_quantum_tls` is explained in
    [post-quantum-tls.md](post-quantum-tls.md).
    Give each gateway its own NATS user and never allow anonymous clients. Only the agentgw user
-   may publish to `$KV.surya_halt_*`, `surya.halt.heartbeat` and `surya.halt.audit.>` (the
-   durable halt-audit spool, stream `SURYA_HALT_AUDIT`); the surya-gw user may only
+   may publish to `$KV.surya_halt_*`, `surya.halt.heartbeat`, `surya.halt.audit.>` (the
+   durable halt-audit spool, stream `SURYA_HALT_AUDIT`) and `$KV.surya_console_streams.>`
+   (console stream limits across replicas); the surya-gw user may only
    watch the `surya_halt_runs`/`surya_halt_global` buckets and publish `surya.telemetry.>`.
    `deploy/compose/config/nats.conf` lists the exact subjects for both. Require mutual TLS (or
    an authorizer) on the Temporal frontend, and give Temporal its own non-superuser database role.

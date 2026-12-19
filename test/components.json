@@ -38,7 +38,7 @@
     "audit": {"chaos": ["TestPostgresOutageNoActionWithoutAudit"], "rls": ["TestAuditLedgerIsAppendOnly", "TestAuditScopeRules"], "integration": ["TestVerticalSlice"]},
     "authn": {"chaos": ["TestIdPOutageNoNewSessions"], "dast": ["TestAuthenticationAttacks"], "integration": ["TestVerticalSlice"]},
     "authz": {"dast": ["TestAuthorizationAndCrossTenantCache"], "integration": ["TestVerticalSlice"]},
-    "console": {"dast": ["TestConsoleAPIAbuse"], "web": ["TestConsoleInBrowser"], "rls": ["TestM6RunsAndTracesIsolated"]},
+    "console": {"chaos": ["TestNATSOutageHaltsToolCalls"], "dast": ["TestConsoleAPIAbuse"], "web": ["TestConsoleInBrowser"], "rls": ["TestM6RunsAndTracesIsolated"]},
     "dbmigrate": {"rls": ["TestCatalogInvariants"]},
     "devmode": {"quickstart": ["TestQuickstartDevMaterialRefusedWithoutFlag", "TestQuickstartWalkthrough"]},
     "envmgr": {"dast": ["TestReleaseAbuse"], "integration": ["TestReleasePipeline"]},
