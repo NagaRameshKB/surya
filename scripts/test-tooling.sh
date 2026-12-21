@@ -94,6 +94,8 @@ bad=$(awk '$1=="bin" && $5 !~ /^[0-9a-f]{64}$/' scripts/tools.lock)
 
 echo "== check-updates (scripts/test-check-updates.sh)"
 scripts/test-check-updates.sh && ok "check-updates tests pass" || ko "check-updates tests fail"
+echo "== image scans and SBOM licences (scripts/test-supply-chain-scans.sh)"
+scripts/test-supply-chain-scans.sh && ok "supply-chain scan tests pass" || ko "supply-chain scan tests fail"
 
 echo "== tampered tool download is refused"
 mkdir -p "$tmp/mirror" "$tmp/tbin"
