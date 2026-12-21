@@ -201,8 +201,10 @@ check-pg-pq: ## Shipped PostgreSQL image + compose command negotiate hybrid PQ T
 sec-images-third-party: tools ## Same scan over the pinned third-party images, the quick start's Dex too (daily scan; Dependabot bumps)
 	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$$(deploy/airgap/third-party-images.sh; deploy/airgap/third-party-images.sh deploy/compose/compose.quickstart.yaml)"
 
+# $(strip) folds the newline-separated lists third-party-images.sh prints onto one line; without
+# it the shell loop breaks ("syntax error: unexpected end of file") and no image is scanned.
 scan-images:
-	@fail=0; for r in $(SCAN_IMAGES); do \
+	@fail=0; for r in $(strip $(SCAN_IMAGES)) ; do \
 	  echo "== $$r"; $(BIN)/trivy image --skip-version-check --quiet --severity HIGH,CRITICAL \
 	    --ignore-unfixed --exit-code 1 "$$r" || fail=1; \
 	done; exit $$fail
