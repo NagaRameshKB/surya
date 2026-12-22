@@ -199,26 +199,58 @@ stream survives any pod and lets a surviving replica write a dead replica's reco
 
 ## 8. Soak harness (gap 5)
 
+Revised 2026-12-22, after Ram chose a throw-away EC2 spot instance over a self-hosted runner
+and created the AWS stack (`deploy/aws/surya-soak.yaml`, `docs/runbooks/soak-runner.md`).
+
 - `test/soak/` (build tag `soak`), Go only. k6 is AGPL and fails the licence gate; a small Go
   load driver avoids a new dependency.
-- Target: kind on the soak machine, the Helm chart with three replicas of each gateway
-  (autoscaling `minReplicas = maxReplicas = 3` for the measured run, so memory is compared at a
-  fixed size), PostgreSQL 18, NATS, Temporal, Dex and `surya-demo` as model and MCP server.
-- Load, mixed: governed chat completions, MCP tool calls (reads, HITL-gated writes approved by
-  the driver), console streams up to the per-user limit, a run halt every 5 min, a global
-  halt and lift every hour, a random pod deleted every 30 min, and a 2-minute PostgreSQL outage
-  every 3 hours (spool and revocation retries under real failure).
-- Checks at the end (fail the run): no lease past `expires_at + RetryGrace` without
-  `revoked_at` and `backend_revoked_at`; every halt the driver issued has exactly one ledger
-  record by `event_id`; `surya audit verify` passes for every tenant; working-set memory per
-  pod, sampled each minute, grows less than 10 % between the end of the first hour and the end
-  of the run; `SURYA_HALT_AUDIT` empty; no stream slot left after the driver stops.
-- Workflow `.github/workflows/soak.yml`: `workflow_dispatch` only, input `hours` (2 or 24),
-  `runs-on: [self-hosted, surya-soak]`. Never triggered by a pull request, because a
-  self-hosted runner on a public repository must not run untrusted code. The report (results,
-  versions, hardware, command) is uploaded as an artifact and reused by OSS-06.
-- Runner (Ram, per open question 5): a VM torn down after each run, about 8 vCPU and 32 GB,
-  Docker, labelled `surya-soak`, needed by **12 Jan** for the dry run.
+- Target: the quick start (`compose.yaml` + `compose.quickstart.yaml`) with the overlay
+  `deploy/compose/compose.soak.yaml`: three replicas of each gateway on one PostgreSQL 18,
+  NATS, Temporal, Dex and `surya-demo`, each replica on its own loopback port. Not kind and the
+  Helm chart, as first written: the chart ships only the gateways, so kind would need
+  PostgreSQL, NATS, Temporal and Dex manifests that exist nowhere else, while the quick start
+  runs the same images and is already proven by the `quickstart` CI job. The soak tests what
+  replicas share (database, NATS, Temporal); the chart's own scale behaviour (HPA, PDB,
+  readiness, drain) stays covered by `helm_scale_test.go` and the unit tests of section 9.
+- Load, mixed, spread over the replicas in turn: agent runs over A2A (HITL-gated writes that
+  the driver approves on another replica, and quarantined reads), governed chat completions on
+  `surya-gw`, a run halt every 5 min (a run waiting for approval; approving it afterwards must
+  not run it), and every 2 min the console's per-user stream limit held open across replicas
+  with one stream more, which must be refused.
+- Faults: a gateway replica killed and restarted (no drain) every 30 min, and a 2-minute
+  PostgreSQL outage every 3 hours (once, halfway, in a 2-hour run). Replica 1 of each gateway
+  is never killed: it is the memory reference.
+- Not in the soak: the global halt and its lift. They need an MFA claim and two different
+  administrators, which the quick start's Dex users cannot give; `test/chaos` covers them.
+- Checks at the end, after 6 minutes for leases, the spool and slot TTLs to settle (any one
+  fails the run): no lease past `expires_at + RetryGrace` without `revoked_at` and
+  `backend_revoked_at`; every halt the driver issued has exactly one ledger record; `surya
+  audit verify` passes for every tenant; `SURYA_HALT_AUDIT` is empty; no stream slot is left;
+  the per-user stream limit was never exceeded; all six replicas are ready; the reference
+  replicas never restarted, and their working set grows less than 10 % between the end of the
+  first hour and the end of the run; at least 90 % of runs, chat calls, halts and stream probes
+  succeed, and runs complete in every hour.
+- Report: JSON (status, commit, host and instance type, counts, last errors, events, memory
+  samples, checks), reused by OSS-06. `test/soak/soak.sh <duration> [report]` runs it on any
+  Linux machine with Docker and Go; `make test-soak HOURS=2`.
+- Runner: one EC2 instance per run, 4 vCPU / 16 GB (m7i.xlarge, then m7a.xlarge, then
+  m6i.xlarge), Ubuntu 24.04, spot by default. `.github/workflows/soak.yml`
+  (`workflow_dispatch` only, inputs `hours` 2 or 24 and `on_demand`) runs in the GitHub `soak`
+  environment, which needs Ram's approval and allows `main` only; GitHub OIDC assumes the
+  `surya-soak-launch` role, which can only launch from the `surya-soak` launch template. The
+  job launches and ends. The instance clones the commit, runs `test/soak/bootstrap.sh` (Docker,
+  Go, `soak.sh`), uploads the report and logs to S3 with its own role (PutObject under
+  `soak-reports/` only) and powers off, which terminates it; a 26-hour shutdown is the
+  backstop. The security group allows no inbound traffic.
+- Spot interruption: the instance polls for the two-minute notice and uploads an
+  `interrupted` report, which counts as not run. `.github/workflows/soak-collect.yml` runs
+  hourly in the `soak-watch` environment (no approval, `main` only, a read-only role that can
+  also terminate soak instances older than 27 hours): it attaches each new report to its run as
+  an artifact, fails on a failed soak, and after an interruption on the first attempt starts
+  attempt 2 on another instance type and zone, which waits for approval again. The 24-hour run
+  can be started on demand instead. Collection is hourly because a GitHub-hosted job stops
+  after 6 hours.
+- Needed by **12 Jan** for the 2-hour dry run (by 16 Jan).
 
 ## 9. Tests (each fails before its fix)
 

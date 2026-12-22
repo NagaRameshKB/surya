@@ -292,5 +292,7 @@ echo "== regression gates (docs/design/regression-gates.md)"
 if out=$(scripts/test-regression-gates.sh 2>&1); then ok "regression gates: $(tail -1 <<<"$out")"
 else grep '^FAIL' <<<"$out"; ko "regression gates: $(tail -1 <<<"$out")"; fi
 
+if out=$(scripts/test-soak-tooling.sh 2>&1); then ok "soak runner: $(tail -1 <<<"$out")"
+else grep '^FAIL' <<<"$out"; ko "soak runner: $(tail -1 <<<"$out")"; fi
 echo "tooling tests: $pass passed, $fail failed"
 (( fail == 0 ))

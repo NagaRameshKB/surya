@@ -1,0 +1,299 @@
+# SURYA soak runner on AWS (docs/runbooks/soak-runner.md; docs/design/horizontal-scale.md, section 8).
+# One CloudFormation stack: GitHub OIDC trust, the launch and watch roles, the launch template, a
+# security group with no inbound rules, the report bucket and a budget alert. Check: cfn-lint.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: SURYA soak runner (OSS-05). Lets the soak workflow in GitHub launch one throw-away EC2 spot instance
+  per run through GitHub OIDC (no AWS keys stored in GitHub). The instance runs the soak, writes its report to S3
+  and terminates itself. Nothing runs and nothing costs money until a run is approved in the GitHub "soak" environment.
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: The VPC the soak instance runs in. The default VPC is fine.
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: Two or more subnets of that VPC, in different Availability Zones, with outbound internet (public
+      subnets, or private subnets behind a NAT). A second zone lets the workflow retry once after a spot interruption.
+  BudgetEmail:
+    Type: String
+    Description: Email address that gets the budget alerts.
+    AllowedPattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
+    ConstraintDescription: Must be an email address.
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 30
+    MinValue: 1
+    Description: Monthly cost budget for the whole account in USD. You get an email at 80% of actual spend and when
+      the forecast passes 100%. A 24-hour spot run costs roughly 2-4 USD.
+  ExistingOidcProviderArn:
+    Type: String
+    Default: ''
+    Description: Leave empty unless IAM > Identity providers already lists token.actions.githubusercontent.com.
+      If it does, paste that provider's ARN here, because an account can hold only one.
+    AllowedPattern: ^$|^arn:aws[a-z-]*:iam::[0-9]{12}:oidc-provider/token\.actions\.githubusercontent\.com$
+    ConstraintDescription: Empty, or the ARN of the token.actions.githubusercontent.com provider.
+  GitHubRepository:
+    Type: String
+    Default: NagaRameshKB/surya
+    Description: owner/name exactly as GitHub spells it (the OIDC subject is case-sensitive).
+  LaunchEnvironment:
+    Type: String
+    Default: soak
+    Description: GitHub environment of the launch job (required reviewer, main only).
+  WatchEnvironment:
+    Type: String
+    Default: soak-watch
+    Description: GitHub environment of the hourly collect job (no reviewer, main only, read-only role).
+  InstanceTypes:
+    Type: CommaDelimitedList
+    Default: m7i.xlarge,m7a.xlarge,m6i.xlarge
+    Description: Instance types the workflow may launch, first is the default. The role refuses any other type.
+      All are 4 vCPU / 16 GB.
+  RootVolumeGiB: {Type: Number, Default: 60, MinValue: 30, MaxValue: 200}
+  ReportRetentionDays: {Type: Number, Default: 90, MinValue: 1}
+Conditions: {CreateOidcProvider: !Equals [!Ref 'ExistingOidcProviderArn', '']}
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateOidcProvider
+    Properties: {Url: 'https://token.actions.githubusercontent.com', ClientIdList: [sts.amazonaws.com]}
+  ReportBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      OwnershipControls: {Rules: [{ObjectOwnership: BucketOwnerEnforced}]}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption: {ServerSideEncryptionConfiguration: [{ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}}]}
+      LifecycleConfiguration:
+        Rules:
+        - Id: expire-reports
+          Status: Enabled
+          Prefix: soak-reports/
+          ExpirationInDays: !Ref 'ReportRetentionDays'
+        - Id: abort-incomplete-uploads
+          Status: Enabled
+          AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}
+      Tags: [{Key: surya-soak, Value: 'true'}]
+  ReportBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref 'ReportBucket'
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Sid: TlsOnly
+          Effect: Deny
+          Principal: '*'
+          Action: s3:*
+          Resource: [!GetAtt 'ReportBucket.Arn', !Sub '${ReportBucket.Arn}/*']
+          Condition: {Bool: {'aws:SecureTransport': 'false'}}
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: SURYA soak instance. Writes its report to S3 and nothing else.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: 'sts:AssumeRole'}]
+      Policies:
+      - PolicyName: write-report
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement: [{Effect: Allow, Action: 's3:PutObject', Resource: !Sub '${ReportBucket.Arn}/soak-reports/*'}]
+      Tags: [{Key: surya-soak, Value: 'true'}]
+  InstanceProfile: {Type: 'AWS::IAM::InstanceProfile', Properties: {Roles: [!Ref 'InstanceRole']}}
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: SURYA soak instance - no inbound, outbound 80/443 only
+      VpcId: !Ref 'VpcId'
+      SecurityGroupEgress:
+      - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS}
+      - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: Ubuntu apt mirrors}
+      - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIpv6: '::/0', Description: HTTPS IPv6}
+      - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIpv6: '::/0', Description: apt IPv6}
+      Tags: [{Key: Name, Value: surya-soak}, {Key: surya-soak, Value: 'true'}]
+  LaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateName: surya-soak
+      TagSpecifications: [{ResourceType: launch-template, Tags: [{Key: surya-soak, Value: 'true'}]}]
+      LaunchTemplateData:
+        ImageId: resolve:ssm:/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+        InstanceType: !Select [0, !Ref 'InstanceTypes']
+        IamInstanceProfile: {Arn: !GetAtt 'InstanceProfile.Arn'}
+        InstanceInitiatedShutdownBehavior: terminate
+        MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1, HttpEndpoint: enabled}
+        BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeType: gp3, VolumeSize: !Ref 'RootVolumeGiB', Encrypted: true, DeleteOnTermination: true}
+        TagSpecifications:
+        - ResourceType: instance
+          Tags: [{Key: surya-soak, Value: 'true'}, {Key: Name, Value: surya-soak}]
+        - {ResourceType: volume, Tags: [{Key: surya-soak, Value: 'true'}]}
+        - {ResourceType: network-interface, Tags: [{Key: surya-soak, Value: 'true'}]}
+        - {ResourceType: spot-instances-request, Tags: [{Key: surya-soak, Value: 'true'}]}
+  LaunchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: surya-soak-launch
+      Description: Assumed by the SURYA soak workflow's launch job via GitHub OIDC.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal: {Federated: !If [CreateOidcProvider, !Ref 'GitHubOidcProvider', !Ref 'ExistingOidcProviderArn']}
+          Action: sts:AssumeRoleWithWebIdentity
+          Condition:
+            StringEquals:
+              token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubRepository}:environment:${LaunchEnvironment}'
+      Policies:
+      - PolicyName: launch-soak-instance
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Sid: RunFromTemplateOnly
+            Effect: Allow
+            Action: ec2:RunInstances
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*'
+            - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/*'
+            - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:network-interface/*'
+            Condition:
+              ArnEquals:
+                ec2:LaunchTemplate: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:launch-template/${LaunchTemplate}'
+          - Sid: SpotRequest
+            Effect: Allow
+            Action: ec2:RunInstances
+            Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:spot-instances-request/*'
+          - Sid: AllowedTypesOnly
+            Effect: Deny
+            Action: ec2:RunInstances
+            Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*'
+            Condition: {StringNotEquals: {'ec2:InstanceType': !Ref 'InstanceTypes'}}
+          - Sid: TheTemplate
+            Effect: Allow
+            Action: ec2:RunInstances
+            Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:launch-template/${LaunchTemplate}'
+          - Sid: CanonicalImagesOnly
+            Effect: Allow
+            Action: ec2:RunInstances
+            Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}::image/*'
+            Condition: {StringEquals: {'ec2:Owner': '099720109477'}}
+          - Sid: ThisVpcsSubnetsOnly
+            Effect: Allow
+            Action: ec2:RunInstances
+            Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:subnet/*'
+            Condition:
+              ArnEquals: {'ec2:Vpc': !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:vpc/${VpcId}'}
+          - Sid: ThisSecurityGroupOnly
+            Effect: Allow
+            Action: ec2:RunInstances
+            Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:security-group/${SecurityGroup.GroupId}'
+          - Sid: TagOnLaunchOnly
+            Effect: Allow
+            Action: ec2:CreateTags
+            Resource:
+            - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*'
+            - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:volume/*'
+            - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:network-interface/*'
+            - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:spot-instances-request/*'
+            Condition: {StringEquals: {'ec2:CreateAction': RunInstances}}
+          - Sid: ResolveUbuntuImage
+            Effect: Allow
+            Action: ['ssm:GetParameters', 'ssm:GetParameter']
+            Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:*:parameter/aws/service/canonical/ubuntu/server/24.04/*'
+          - Sid: PassInstanceRole
+            Effect: Allow
+            Action: iam:PassRole
+            Resource: !GetAtt 'InstanceRole.Arn'
+            Condition: {StringEquals: {'iam:PassedToService': ec2.amazonaws.com}}
+          - Sid: SpotServiceRoleFirstTimeOnly
+            Effect: Allow
+            Action: iam:CreateServiceLinkedRole
+            Resource: !Sub 'arn:${AWS::Partition}:iam::${AWS::AccountId}:role/aws-service-role/spot.amazonaws.com/AWSServiceRoleForEC2Spot'
+            Condition: {StringEquals: {'iam:AWSServiceName': spot.amazonaws.com}}
+          - Sid: TerminateSoakInstancesOnly
+            Effect: Allow
+            Action: ec2:TerminateInstances
+            Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*'
+            Condition: {StringEquals: {'aws:ResourceTag/surya-soak': 'true'}}
+          - Sid: Describe
+            Effect: Allow
+            Action: ['ec2:DescribeInstances', 'ec2:DescribeInstanceStatus', 'ec2:DescribeSpotInstanceRequests', 'ec2:DescribeSubnets']
+            Resource: '*'
+          - Sid: ReadReports
+            Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub '${ReportBucket.Arn}/soak-reports/*'
+          - Sid: ListReports
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt 'ReportBucket.Arn'
+            Condition: {StringLike: {'s3:prefix': soak-reports/*}}
+      Tags: [{Key: surya-soak, Value: 'true'}]
+  WatchRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: surya-soak-watch
+      Description: Assumed by the SURYA soak collect job via GitHub OIDC. Read-only plus cleanup.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Principal: {Federated: !If [CreateOidcProvider, !Ref 'GitHubOidcProvider', !Ref 'ExistingOidcProviderArn']}
+          Action: sts:AssumeRoleWithWebIdentity
+          Condition:
+            StringEquals:
+              token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubRepository}:environment:${WatchEnvironment}'
+      Policies:
+      - PolicyName: collect-soak-report
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+          - Sid: ReadReports
+            Effect: Allow
+            Action: s3:GetObject
+            Resource: !Sub '${ReportBucket.Arn}/soak-reports/*'
+          - Sid: ListReports
+            Effect: Allow
+            Action: s3:ListBucket
+            Resource: !GetAtt 'ReportBucket.Arn'
+            Condition: {StringLike: {'s3:prefix': soak-reports/*}}
+          - Sid: Describe
+            Effect: Allow
+            Action: ['ec2:DescribeInstances', 'ec2:DescribeInstanceStatus']
+            Resource: '*'
+          - Sid: TerminateStraySoakInstances
+            Effect: Allow
+            Action: ec2:TerminateInstances
+            Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/*'
+            Condition: {StringEquals: {'aws:ResourceTag/surya-soak': 'true'}}
+      Tags: [{Key: surya-soak, Value: 'true'}]
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: surya-soak-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit: {Amount: !Ref 'MonthlyBudgetUsd', Unit: USD}
+      NotificationsWithSubscribers:
+      - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, Threshold: 80, ThresholdType: PERCENTAGE}
+        Subscribers: [{SubscriptionType: EMAIL, Address: !Ref 'BudgetEmail'}]
+      - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, Threshold: 100, ThresholdType: PERCENTAGE}
+        Subscribers: [{SubscriptionType: EMAIL, Address: !Ref 'BudgetEmail'}]
+Outputs:
+  AwsRoleArn: {Description: 'soak environment: AWS_ROLE_ARN', Value: !GetAtt 'LaunchRole.Arn'}
+  AwsWatchRoleArn: {Description: 'soak-watch environment: AWS_ROLE_ARN', Value: !GetAtt 'WatchRole.Arn'}
+  AwsRegion: {Description: 'soak and soak-watch environments: AWS_REGION', Value: !Ref 'AWS::Region'}
+  SoakBucket: {Description: 'soak and soak-watch environments: SOAK_BUCKET', Value: !Ref 'ReportBucket'}
+  SoakSubnets: {Description: 'soak environment: SOAK_SUBNETS', Value: !Join [',', !Ref 'SubnetIds']}
+  SoakSecurityGroup: {Description: 'soak environment: SOAK_SECURITY_GROUP', Value: !GetAtt 'SecurityGroup.GroupId'}
