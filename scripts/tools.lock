@@ -9,7 +9,7 @@ bin trivy    v0.77.0 https://github.com/aquasecurity/trivy/releases/download/v0.
 bin syft     v1.58.0 https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_linux_amd64.tar.gz 8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8 syft
 bin cosign   v3.1.7  https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-amd64 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe
 go  staticcheck     honnef.co/go/tools/cmd/staticcheck                 v0.8.2
-go  gosec           github.com/securego/gosec/v2/cmd/gosec             v2.30.0
+go  gosec           github.com/securego/gosec/v2/cmd/gosec             v2.31.0
 go  govulncheck     golang.org/x/vuln/cmd/govulncheck                  v1.11.0
 go  gofumpt         mvdan.cc/gofumpt                                   v0.12.0
 go  cyclonedx-gomod github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod v1.12.0
