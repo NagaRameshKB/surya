@@ -23,6 +23,11 @@
 | `SURYA_CACHE_KEY` | 32-byte HMAC key for cache partitions, base64 | `openssl rand -base64 32` |
 | `SURYA_HALT_SEED` | halt-signing seed (`surya keys generate`, hybrid post-quantum by default) | see [key-rotation.md](key-rotation.md#halt-key) |
 
+One setting that is not a secret: `TEMPORAL_RETENTION` (compose only, default `7d`) is how long
+Temporal keeps a finished workflow's history, as a duration such as `7d` or `72h`. The
+`temporal-namespace` job applies it on every `docker compose up`, to new and existing installs.
+Longer keeps failed runs inspectable for longer and uses more database space.
+
 Put the halt **public** key in `killswitch.public_keys` of `agentgw.yaml` under the id named by
 `signing_key_id`, and the release public key in `tool_keys`. Do the same for every
 `public_keys` entry in `gateway.yaml`, and put the release public key in its `prompt_keys` too
@@ -63,7 +68,7 @@ the gateways refuse to load: it is a small-order point, against which forged sig
    ```sh
    export POSTGRES_PASSWORD=... TEMPORAL_DB_PASSWORD=... SURYA_ADMIN_DSN=... SURYA_DB_DSN=... \
           SURYA_KEK=... SURYA_CACHE_KEY=... SURYA_HALT_SEED=...
-   docker compose -f deploy/compose/compose.yaml up -d postgres nats temporal
+   docker compose -f deploy/compose/compose.yaml up -d postgres nats temporal-namespace
    docker compose -f deploy/compose/compose.yaml run --rm migrate   # runs `surya db migrate`
    ```
    Set the login passwords of the runtime roles as the DBA (the migration creates the roles

@@ -1,7 +1,7 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-21.
+within each section. Last updated: 2026-12-22.
 
 ## In flight
 
@@ -62,6 +62,7 @@ within each section. Last updated: 2026-12-21.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-22 | Compose Temporal off the deprecated `temporalio/auto-setup` 1.29 (96 fixable HIGH/CRITICAL CVEs, no longer updated) onto `temporalio/server` + `admin-tools` 1.33.0 (0): one-shot `temporal-schema` and `temporal-namespace` jobs, same mutual TLS, verified database TLS and `surya_temporal` role; namespace retention is now the setting `TEMPORAL_RETENTION` (default 7 days, was 24 h). Upgrade steps from 1.29 in `upgrade.md`. Design: `docs/design/temporal-server-images.md` (approved). Tests: `scripts/test-temporal-compose.sh`, quick start | (this PR) |
 | 2026-12-21 | Daily scan fixed: `scan-images` folds the newline-separated image lists onto one line, so the third-party images (pgvector, NATS, Temporal, Ollama, Dex) are scanned at last; every scheduled run since 14 Dec had failed on a shell syntax error, not on findings. Release image SBOMs now carry licences (syft reads the module cache, SURYA's own module gets Apache-2.0) and must pass `sbom-licenses.sh` and the licence gate before anything is pushed; v0.1.0's had a licence on 1 of 12/38/55 packages. Tests: `scripts/test-supply-chain-scans.sh` in `make test-tooling` | (this PR) |
 | 2026-12-19 | `CONTRIBUTING.md` drift test reads `go 1.27.0` in `go.mod` as Go 1.27: Dependabot's `go get` rewrites the directive, which failed `make verify-all` on the Go bump #90 | (this PR) |
 | 2026-12-18 | Daily scan (#36): opa 1.23.3, syft 1.58.0, cosign 3.1.7, regal 0.45.0. Two false findings fixed in `check-updates.sh`: it now reads the Dockerfile build image behind `--platform=` (it was already go1.27.5) and fails closed if it cannot, and it only counts a tag whose pinned asset is published (Regal's "v2.2.3" is a stray 2024 test tag with no release; v0.45.0 is the latest) | #80 |

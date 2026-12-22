@@ -66,6 +66,14 @@ func TestDevInitWritesOnlyDevelopmentMaterial(t *testing.T) {
 	if !bytes.Contains(nats, []byte(`user: "CN=surya-gw,O=`+devmode.Organization+`"`)) {
 		t.Error("nats.conf does not map the development client subjects")
 	}
+	// compose.yaml mounts these relative to the quick-start dir; a missing one stops Temporal.
+	for _, f := range []string{"setup-schema.sh", "create-namespace.sh", "dynamicconfig.yaml"} {
+		want, _ := os.ReadFile(filepath.Join("../../deploy/compose/temporal", f))
+		got, err := os.ReadFile(filepath.Join(dir, "temporal", f))
+		if err != nil || len(want) == 0 || !bytes.Equal(got, want) {
+			t.Errorf("temporal/%s not copied from deploy/compose: %v", f, err)
+		}
+	}
 	// seed runs without capabilities and cannot create dex/ itself (CI's quick-start dir belongs
 	// to the runner user), so init must.
 	if st, err := os.Stat(filepath.Join(dir, "dex")); err != nil || !st.IsDir() {

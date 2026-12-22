@@ -54,7 +54,7 @@ up() {
   fi
   load_env
   compose up -d --wait postgres
-  compose up -d nats temporal
+  compose up -d nats temporal-namespace
   compose run --rm migrate >/dev/null
   compose run --rm quickstart-seed
   compose up -d dex demo-llm demo-mcp surya-gw surya-agentgw

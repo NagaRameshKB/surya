@@ -107,6 +107,10 @@ func initDir(src, dir string) error {
 	for from, to := range map[string]string{
 		"compose/config/nats.conf":           "config/nats.conf",
 		"compose/initdb/10-temporal-role.sh": "initdb/10-temporal-role.sh",
+		// compose.yaml mounts Temporal's setup scripts and dynamic config from ./temporal.
+		"compose/temporal/setup-schema.sh":     "temporal/setup-schema.sh",
+		"compose/temporal/create-namespace.sh": "temporal/create-namespace.sh",
+		"compose/temporal/dynamicconfig.yaml":  "temporal/dynamicconfig.yaml",
 	} {
 		raw, err := os.ReadFile(filepath.Join(src, from)) // #nosec G304 -- operator-named repo dir
 		if err != nil {

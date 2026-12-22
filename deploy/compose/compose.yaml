@@ -79,19 +79,41 @@ services:
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
+  # Temporal: schema job, server, namespace job, all at one version (docs/design/temporal-server-images.md).
+  # Dependabot bumps the three digests together; the schema job moves the schema first.
+  temporal-schema:
+    image: temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
+    entrypoint: ["/bin/sh", "/etc/surya/temporal/setup-schema.sh"]
+    environment:
+      POSTGRES_SEEDS: postgres
+      DB_PORT: "5432"
+      # Its own role (initdb/10-temporal-role.sh): never the database superuser.
+      POSTGRES_USER: surya_temporal
+      SQL_PASSWORD: ${TEMPORAL_DB_PASSWORD:?export TEMPORAL_DB_PASSWORD}
+      # Database link: TLS 1.3, server certificate verified.
+      SQL_TLS_CA_FILE: /etc/surya/pki/ca.crt
+      SQL_TLS_SERVER_NAME: postgres
+    volumes:
+      - ./temporal/setup-schema.sh:/etc/surya/temporal/setup-schema.sh:ro
+      - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [data]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
   temporal:
-    image: temporalio/auto-setup:1.29.3@sha256:9be7b8d98f60d00f4f2ff74731c071a17848d8182bbc8429e314a24c94ea105b
+    image: temporalio/server:1.33.0@sha256:186e82429c2c22489a82cd1ef38f22b101d3b9e06a4e1d88b662061587182518
     environment:
       DB: postgres12
       DB_PORT: "5432"
       POSTGRES_SEEDS: postgres
-      # Its own role (initdb/10-temporal-role.sh): never the database superuser.
-      POSTGRES_USER: surya_temporal   # not "temporal": the setup script skips creating a database named like its user
+      POSTGRES_USER: surya_temporal
       POSTGRES_PWD: ${TEMPORAL_DB_PASSWORD:?export TEMPORAL_DB_PASSWORD}
-      # Database link: TLS 1.3, server certificate verified (schema setup and the server).
-      POSTGRES_TLS_ENABLED: "true"
-      POSTGRES_TLS_CA_FILE: /etc/surya/pki/ca.crt
-      POSTGRES_TLS_SERVER_NAME: postgres
+      NUM_HISTORY_SHARDS: "4"   # fixed at the first start; the single-node default
+      DYNAMIC_CONFIG_FILE_PATH: /etc/temporal/config/dynamicconfig/surya.yaml
+      # Database link: TLS 1.3, server certificate verified.
       SQL_TLS_ENABLED: "true"
       SQL_CA: /etc/surya/pki/ca.crt
       SQL_HOST_VERIFICATION: "true"
@@ -107,21 +129,39 @@ services:
       TEMPORAL_TLS_REQUIRE_CLIENT_AUTH: "true"
       TEMPORAL_TLS_INTERNODE_SERVER_NAME: temporal
       TEMPORAL_TLS_FRONTEND_SERVER_NAME: temporal
-      # The setup script's CLI (namespace creation) connects with the same certificate.
+    volumes:
+      - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
+      - ./pki/temporal:/etc/surya/pki/temporal:ro
+      - ./temporal/dynamicconfig.yaml:/etc/temporal/config/dynamicconfig/surya.yaml:ro
+    depends_on:
+      temporal-schema: {condition: service_completed_successfully}
+    networks: [data]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  temporal-namespace:
+    image: temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
+    entrypoint: ["/bin/sh", "/etc/surya/temporal/create-namespace.sh"]
+    environment:
+      TEMPORAL_NAMESPACE: surya
+      # How long Temporal keeps a finished workflow's history; applied on every `up`.
+      TEMPORAL_RETENTION: ${TEMPORAL_RETENTION:-7d}
+      # Mutual TLS with the temporal client certificate.
       TEMPORAL_ADDRESS: temporal:7233
       TEMPORAL_TLS_CA: /etc/surya/pki/ca.crt
       TEMPORAL_TLS_CERT: /etc/surya/pki/temporal/tls.crt
       TEMPORAL_TLS_KEY: /etc/surya/pki/temporal/tls.key
       TEMPORAL_TLS_SERVER_NAME: temporal
-      DEFAULT_NAMESPACE: surya
     volumes:
+      - ./temporal/create-namespace.sh:/etc/surya/temporal/create-namespace.sh:ro
       - ./pki/ca.crt:/etc/surya/pki/ca.crt:ro
       - ./pki/temporal:/etc/surya/pki/temporal:ro
     depends_on:
-      postgres: {condition: service_healthy}
+      temporal: {condition: service_started}
     networks: [data]
+    read_only: true
     security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
+    restart: "no"
 
   # Local models (MIT). Weights are loaded offline into the volume (docs/runbooks/airgap.md).
   ollama:
@@ -214,7 +254,7 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
       nats: {condition: service_started}
-      temporal: {condition: service_started}
+      temporal-namespace: {condition: service_completed_successfully}
     ports: ["8444:8444"]
 
 networks:
