@@ -22,6 +22,8 @@ grep -qx '    environment: soak-watch' .github/workflows/soak-collect.yml \
   && ok "the collect job runs in soak-watch" || ko "soak-collect.yml outside the soak-watch environment"
 grep -q 'environment:${LaunchEnvironment}' deploy/aws/surya-soak.yaml && grep -q 'Default: soak$' deploy/aws/surya-soak.yaml \
   && ok "the launch role trusts the soak environment only" || ko "surya-soak.yaml launch role trust changed"
+[[ $(grep -c "repo:\${GitHubRepositoryIds}:environment:" deploy/aws/surya-soak.yaml) == 2 ]] \
+  && ok "both roles accept GitHub's immutable subject (owner@id/repo@id) as well" || ko "a role lacks the immutable subject format"
 tpl_types=$(awk '/^  InstanceTypes:/{f=1} f && /Default:/{gsub(/[" ]/, "", $2); print $2; exit}' deploy/aws/surya-soak.yaml)
 sh_types=$(sed -n 's/^types=(\(.*\)).*/\1/p' test/soak/launch.sh | tr ' ' ',')
 [[ -n "$tpl_types" && "$tpl_types" == "$sh_types" ]] \

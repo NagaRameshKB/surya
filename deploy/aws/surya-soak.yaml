@@ -6,9 +6,7 @@ Description: SURYA soak runner (OSS-05). Lets the soak workflow in GitHub launch
   per run through GitHub OIDC (no AWS keys stored in GitHub). The instance runs the soak, writes its report to S3
   and terminates itself. Nothing runs and nothing costs money until a run is approved in the GitHub "soak" environment.
 Parameters:
-  VpcId:
-    Type: AWS::EC2::VPC::Id
-    Description: The VPC the soak instance runs in. The default VPC is fine.
+  VpcId: {Type: 'AWS::EC2::VPC::Id', Description: The VPC the soak instance runs in. The default VPC is fine.}
   SubnetIds:
     Type: List<AWS::EC2::Subnet::Id>
     Description: Two or more subnets of that VPC, in different Availability Zones, with outbound internet (public
@@ -17,7 +15,6 @@ Parameters:
     Type: String
     Description: Email address that gets the budget alerts.
     AllowedPattern: ^[^@\s]+@[^@\s]+\.[^@\s]+$
-    ConstraintDescription: Must be an email address.
   MonthlyBudgetUsd:
     Type: Number
     Default: 30
@@ -31,18 +28,17 @@ Parameters:
       If it does, paste that provider's ARN here, because an account can hold only one.
     AllowedPattern: ^$|^arn:aws[a-z-]*:iam::[0-9]{12}:oidc-provider/token\.actions\.githubusercontent\.com$
     ConstraintDescription: Empty, or the ARN of the token.actions.githubusercontent.com provider.
-  GitHubRepository:
+  GitHubRepository: {Type: String, Default: NagaRameshKB/surya, Description: owner/name as GitHub spells it (subjects are case-sensitive).}
+  GitHubRepositoryIds:
     Type: String
-    Default: NagaRameshKB/surya
-    Description: owner/name exactly as GitHub spells it (the OIDC subject is case-sensitive).
+    Default: NagaRameshKB@44817294/surya@1488745564
+    AllowedPattern: ^[A-Za-z0-9-]+@[0-9]+/[A-Za-z0-9._-]+@[0-9]+$
+    Description: owner@owner-id/name@repo-id. Repositories created or renamed after 15 Jul 2026 send this immutable subject.
   LaunchEnvironment:
     Type: String
     Default: soak
     Description: GitHub environment of the launch job (required reviewer, main only).
-  WatchEnvironment:
-    Type: String
-    Default: soak-watch
-    Description: GitHub environment of the hourly collect job (no reviewer, main only, read-only role).
+  WatchEnvironment: {Type: String, Default: soak-watch, Description: GitHub environment of the hourly collect job (no reviewer).}
   InstanceTypes:
     Type: CommaDelimitedList
     Default: m7i.xlarge,m7a.xlarge,m6i.xlarge
@@ -151,7 +147,9 @@ Resources:
           Condition:
             StringEquals:
               token.actions.githubusercontent.com:aud: sts.amazonaws.com
-              token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubRepository}:environment:${LaunchEnvironment}'
+              token.actions.githubusercontent.com:sub:  # old and immutable GitHub subject formats, exact values
+              - !Sub 'repo:${GitHubRepository}:environment:${LaunchEnvironment}'
+              - !Sub 'repo:${GitHubRepositoryIds}:environment:${LaunchEnvironment}'
       Policies:
       - PolicyName: launch-soak-instance
         PolicyDocument:
@@ -252,7 +250,9 @@ Resources:
           Condition:
             StringEquals:
               token.actions.githubusercontent.com:aud: sts.amazonaws.com
-              token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubRepository}:environment:${WatchEnvironment}'
+              token.actions.githubusercontent.com:sub:  # old and immutable GitHub subject formats, exact values
+              - !Sub 'repo:${GitHubRepository}:environment:${WatchEnvironment}'
+              - !Sub 'repo:${GitHubRepositoryIds}:environment:${WatchEnvironment}'
       Policies:
       - PolicyName: collect-soak-report
         PolicyDocument:

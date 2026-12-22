@@ -124,3 +124,14 @@ existing provider, the delete leaves it alone.
 
 To see an instance while it runs: **EC2 > Instances**, filter by tag `surya-soak`. There is no
 way in (no SSH, no inbound rule); its progress is in `log.txt` when the report arrives.
+
+## 7. "Not authorized to perform sts:AssumeRoleWithWebIdentity"
+
+The token's subject did not match the role's trust policy. The workflow's first step prints the
+subject AWS checks. Repositories created, renamed or transferred on GitHub after 15 July 2026
+send an immutable subject, `repo:<owner>@<owner-id>/<repo>@<repo-id>:environment:soak`, instead
+of `repo:<owner>/<repo>:environment:soak`. The roles accept both exact values: the stack
+parameter `GitHubRepositoryIds` holds `owner@owner-id/repo@repo-id` (for this repository
+`NagaRameshKB@44817294/surya@1488745564`; `gh api repos/<owner>/<repo>` shows `owner.id` and
+`id`). To change it: **CloudFormation > surya-soak > Update > Replace existing template**, upload
+`deploy/aws/surya-soak.yaml`, check the parameters, tick the IAM acknowledgement, **Submit**.
