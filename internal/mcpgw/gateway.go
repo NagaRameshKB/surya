@@ -62,7 +62,9 @@ type Gateway struct {
 	Upstream  *Upstream
 	// Backends maps a logical server to the secrets backend that mints its credential, or
 	// NoCredential. A server without an entry is refused (fail closed).
-	Backends    map[string]string
+	Backends map[string]string
+	// Protocols names the servers that speak an older MCP revision (VersionLegacy).
+	Protocols   map[string]string
 	CallTimeout time.Duration
 	LeaseTTL    time.Duration
 	Log         *slog.Logger
@@ -198,7 +200,7 @@ func (g *Gateway) list(ctx context.Context, server string) (any, *rpcError) {
 	out := make([]map[string]any, 0, len(ts))
 	for _, t := range ts {
 		out = append(out, map[string]any{
-			"name": shortName(t.Name), "description": t.Description, "inputSchema": t.InputSchema,
+			"name": shortName(t.Name), "description": t.Description, "inputSchema": tools.WithoutHeaderParams(t.InputSchema),
 			"annotations": map[string]bool{"readOnlyHint": t.AccessMode == "read", "destructiveHint": t.Destructive},
 		})
 	}

@@ -51,8 +51,9 @@ func anthToolChoice(choice string) map[string]string {
 }
 
 // usesTools reports whether a request offers tools or carries tool turns. Thinking is then
-// off: thinking blocks would have to be sent back with each tool turn, and the
-// OpenAI-compatible API has no place to carry them.
+// off unless the model refuses that (ThinkingAlways): the OpenAI-compatible API has no place
+// to carry thinking blocks. They are never sent back, for any turn: they hold only while the
+// system prompt is unchanged, and the gateway extends it once a tool result taints the input.
 func usesTools(req Request) bool {
 	if len(req.Tools) > 0 {
 		return true

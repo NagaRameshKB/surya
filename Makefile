@@ -23,7 +23,7 @@ PG := scripts/pg-test.sh
         web-deps web-build check-web test-web test-chaos test-redteam test-sandbox check-deploy airgap-bundle \
         images sec-images sec-images-third-party scan-images check-updates check-pg-pq \
         check-tests coverage-floors eval-detection quickstart quickstart-demo quickstart-down quickstart-trust \
-        test-quickstart test-soak
+        test-quickstart test-compat-self test-compat-llm test-compat-mcp sec-vuln-compat test-soak
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -47,7 +47,7 @@ lint: tools check-limits check-gen ## gofumpt, vet, staticcheck, buf lint/breaki
 	@test -z "$$(gofumpt -l $(GO_SRC))" || { gofumpt -l $(GO_SRC); echo "run make fmt"; exit 1; }
 	go vet $(GO_PKGS)
 	staticcheck $(GO_PKGS)
-	go vet -tags=rls,integration,dast,bench,web,chaos,redteam,sandbox,quickstart,soak ./test/...
+	go vet -tags=rls,integration,dast,bench,web,chaos,redteam,sandbox,quickstart,compat,soak ./test/...
 	buf lint
 	@scripts/buf-breaking.sh
 	opa fmt --fail -l policy/rego
@@ -100,7 +100,13 @@ sec-secrets: tools ## gitleaks over working tree and full git history
 
 sec-vuln: tools ## govulncheck + Trivy dependency CVE scan (zero critical/high)
 	govulncheck -db $(GOVULNDB) $(GO_PKGS)
-	trivy fs $(TRIVY_FLAGS) --quiet --scanners vuln --severity HIGH,CRITICAL --exit-code 1 .
+	trivy fs $(TRIVY_FLAGS) --quiet --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --skip-dirs $(COMPAT_SERVERS_SRC) .
+
+# Third-party servers that only the nightly compatibility suite runs. They never ship, so they
+# are outside the SBOM and the licence gate, and their CVEs do not block a pull request.
+COMPAT_SERVERS_SRC := test/compat/servers
+sec-vuln-compat: tools ## Fixable HIGH/CRITICAL CVEs in the compatibility suite's servers (daily scan)
+	trivy fs $(TRIVY_FLAGS) --quiet --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $(COMPAT_SERVERS_SRC)
 
 sec-dast: ## DAST: attack harness against the running gateway API (real TCP, OIDC, PostgreSQL)
 	@scripts/suite.sh sec-dast M2 test/dast $(PG) go test -race -tags=dast -count=1 ./test/dast/...
@@ -114,7 +120,7 @@ sbom: tools ## CycloneDX + SPDX SBOMs into build/sbom/
 	@# modules not compiled on this platform show as NOASSERTION and the gate (rightly) fails.
 	go mod download all
 	SYFT_CHECK_FOR_APP_UPDATE=false SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES=true syft scan dir:. -q \
-	  --exclude './.bin/**' --exclude './build/**' --exclude './web/node_modules/**' \
+	  --exclude './.bin/**' --exclude './build/**' --exclude './web/node_modules/**' --exclude './$(COMPAT_SERVERS_SRC)/**' \
 	  -o cyclonedx-json=$(BUILD)/sbom/repo.cdx.json -o spdx-json=$(BUILD)/sbom/repo.spdx.json
 	cyclonedx-gomod mod -licenses -json -output $(BUILD)/sbom/go-mod.cdx.json .
 	@echo "sbom: $$(jq '.components | length' $(BUILD)/sbom/repo.cdx.json) components -> $(BUILD)/sbom/"
@@ -144,6 +150,15 @@ test-sandbox: tools ## Sandbox suite on a throw-away kind cluster: gVisor Runtim
 
 test-redteam: ## Every red-team corpus probe through a real AgentRun: caught, never a gated tool call
 	@scripts/suite.sh test-redteam M6 test/redteam go test -race -tags=redteam -count=1 -v -run TestRedTeamCorpusThroughAgentRuns ./test/redteam/...
+
+test-compat-self: ## The compatibility suite checks itself: stand-in model, spending guard, manifests (no keys, no network)
+	@scripts/suite.sh test-compat-self M6 test/compat $(PG) go test -race -tags=compat -count=1 -run 'TestSelfCheck|TestSpendingGuard|TestManifests' ./test/compat/
+
+test-compat-llm: ## Real model providers through surya-gw; needs OPENAI_API_KEY, GEMINI_API_KEY, ANTHROPIC_API_KEY (nightly; costs money)
+	@scripts/suite.sh test-compat-llm M6 test/compat $(PG) go test -tags=compat -count=1 -v -timeout 40m -run TestProviders ./test/compat/
+
+test-compat-mcp: ## Third-party MCP servers through surya-agentgw; COMPAT_SERVERS=<dir from scripts/compat-servers.sh> (nightly)
+	@scripts/suite.sh test-compat-mcp M6 test/compat $(PG) go test -tags=compat -count=1 -v -timeout 20m -run TestMCPServers ./test/compat/
 
 eval-detection: ## Sentinel detection eval: catch rate + false positives, detectors vs + behaviour baselines
 	@mkdir -p $(BUILD)
@@ -216,7 +231,7 @@ scan-images:
 check-updates: ## Report Go toolchain and scripts/tools.lock versions behind upstream (network)
 	scripts/check-updates.sh
 
-verify-all: lint check-tests check-web check-deploy test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast test-chaos test-redteam eval-detection bench-killswitch ## Everything CI runs
+verify-all: lint check-tests check-web check-deploy test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast test-chaos test-redteam test-compat-self eval-detection bench-killswitch ## Everything CI runs
 	@echo "verify-all: PASS"
 
 clean: ## Remove build outputs

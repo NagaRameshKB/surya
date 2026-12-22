@@ -28,6 +28,10 @@ type Anthropic struct {
 	APIKey  string
 	Effort  string // low | medium | high | xhigh | max; "" keeps the model default
 	HTTP    *http.Client
+	// ThinkingAlways is for models that refuse disabled thinking (Opus and Sonnet 5.5 and
+	// 5.6): tool requests then keep adaptive thinking. Such models also refuse a forced tool
+	// choice, so the router never offers them one.
+	ThinkingAlways bool
 }
 
 // NewAnthropic builds an adapter for baseURL (https://api.anthropic.com or a compatible
@@ -87,7 +91,9 @@ func (a *Anthropic) body(req Request, stream bool) anthRequest {
 	}
 	r.Messages = anthMessages(req.Messages)
 	if usesTools(req) {
-		r.Thinking = map[string]string{"type": "disabled"}
+		if !a.ThinkingAlways {
+			r.Thinking = map[string]string{"type": "disabled"}
+		}
 		if len(req.Tools) > 0 {
 			r.Tools, r.ToolChoice = anthTools(req.Tools), anthToolChoice(req.ToolChoice)
 		}

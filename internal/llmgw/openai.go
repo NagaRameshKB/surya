@@ -23,6 +23,10 @@ type OpenAICompat struct {
 	BaseURL string
 	APIKey  string // optional; local servers usually need none
 	HTTP    *http.Client
+
+	MaxCompletionTokens bool   // send the limit as max_completion_tokens instead of max_tokens
+	Effort              string // sent as reasoning_effort; "" keeps the model default
+	Signatures          bool   // return tool call signatures (extra_content) to the model
 }
 
 // NewOpenAICompat returns a client with a bounded default timeout.
@@ -41,13 +45,15 @@ type oaMessage struct {
 }
 
 type oaRequest struct {
-	Model         string      `json:"model"`
-	Messages      []oaMessage `json:"messages"`
-	MaxTokens     int         `json:"max_tokens,omitempty"`
-	Tools         []oaTool    `json:"tools,omitempty"`
-	ToolChoice    any         `json:"tool_choice,omitempty"`
-	Stream        bool        `json:"stream,omitempty"`
-	StreamOptions *struct {
+	Model               string      `json:"model"`
+	Messages            []oaMessage `json:"messages"`
+	MaxTokens           int         `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int         `json:"max_completion_tokens,omitempty"`
+	ReasoningEffort     string      `json:"reasoning_effort,omitempty"`
+	Tools               []oaTool    `json:"tools,omitempty"`
+	ToolChoice          any         `json:"tool_choice,omitempty"`
+	Stream              bool        `json:"stream,omitempty"`
+	StreamOptions       *struct {
 		IncludeUsage bool `json:"include_usage"`
 	} `json:"stream_options,omitempty"`
 }
@@ -68,7 +74,12 @@ type oaResponse struct {
 }
 
 func (c *OpenAICompat) body(req Request, stream bool) oaRequest {
-	r := oaRequest{Model: req.Model, MaxTokens: req.MaxTokens, Stream: stream, ToolChoice: oaToolChoice(req.ToolChoice)}
+	r := oaRequest{Model: req.Model, ReasoningEffort: c.Effort, Stream: stream, ToolChoice: oaToolChoice(req.ToolChoice)}
+	if c.MaxCompletionTokens {
+		r.MaxCompletionTokens = req.MaxTokens
+	} else {
+		r.MaxTokens = req.MaxTokens
+	}
 	if len(req.Tools) > 0 {
 		r.Tools = oaTools(req.Tools)
 	}
@@ -80,7 +91,7 @@ func (c *OpenAICompat) body(req Request, stream bool) oaRequest {
 		if role == RoleTool && m.ToolCallID == "" { // the gateway has already wrapped tool output as data
 			role = RoleUser
 		}
-		r.Messages = append(r.Messages, oaMessage{Role: role, Content: m.Content, ToolCalls: oaCalls(m.ToolCalls), ToolCallID: m.ToolCallID})
+		r.Messages = append(r.Messages, oaMessage{Role: role, Content: m.Content, ToolCalls: oaCalls(m.ToolCalls, c.Signatures), ToolCallID: m.ToolCallID})
 	}
 	if stream {
 		r.StreamOptions = &struct {
@@ -133,7 +144,7 @@ func (c *OpenAICompat) Complete(ctx context.Context, req Request) (Response, err
 		return Response{}, &ProviderError{Status: resp.StatusCode, Retryable: true, Msg: "no choices"}
 	}
 	msg := out.Choices[0].Message
-	r := Response{Model: out.Model, Content: msg.Content, ToolCalls: fromOACalls(msg.ToolCalls), FinishReason: FinishStop}
+	r := Response{Model: out.Model, Content: msg.Content, ToolCalls: fromOACalls(msg.ToolCalls, c.Signatures), FinishReason: FinishStop}
 	if fr := out.Choices[0].FinishReason; fr != nil && *fr != "" {
 		r.FinishReason = *fr
 	}
@@ -151,7 +162,7 @@ func (c *OpenAICompat) Stream(ctx context.Context, req Request, emit func(Chunk)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	var acc strings.Builder
-	var calls oaCallAcc
+	calls := oaCallAcc{signatures: c.Signatures}
 	r := Response{FinishReason: FinishStop}
 	sc := bufio.NewScanner(io.LimitReader(resp.Body, maxUpstreamBody))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)

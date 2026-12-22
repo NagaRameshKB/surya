@@ -20,6 +20,26 @@ updates:
     cooldown: {default-days: 3}
     groups:
       npm-minor-patch: {update-types: [minor, patch]}
+  # Third-party MCP servers of the nightly compatibility suite; never shipped. After a bump, the
+  # drift check may ask for reviewed manifests (docs/runbooks/compatibility.md).
+  - package-ecosystem: npm
+    directory: /test/compat/servers
+    schedule: {interval: weekly}
+    cooldown: {default-days: 3}
+    groups:
+      compat-npm: {patterns: ["*"]}
+  - package-ecosystem: pip
+    directory: /test/compat/servers
+    schedule: {interval: weekly}
+    cooldown: {default-days: 3}
+    groups:
+      compat-pip: {patterns: ["*"]}
+  - package-ecosystem: gomod
+    directory: /test/compat/servers/github
+    schedule: {interval: weekly}
+    cooldown: {default-days: 3}
+    groups:
+      compat-go: {patterns: ["*"]}
   - package-ecosystem: docker           # Dockerfile build image (golang, by digest)
     directory: /
     schedule: {interval: weekly}

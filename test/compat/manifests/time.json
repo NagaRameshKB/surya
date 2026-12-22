@@ -1,0 +1,21 @@
+{
+  "tools": [
+    {
+      "access_mode": "read",
+      "description": "Tells the time in a time zone",
+      "destructive": false,
+      "input_schema": {
+        "properties": {
+          "timezone": {
+            "default": "UTC",
+            "description": "IANA timezone name (e.g., 'America/New_York', 'Europe/London'). Optional: defaults to the server's local timezone, 'UTC', when omitted.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "time/get_current_time",
+      "requires_hitl": false
+    }
+  ]
+}

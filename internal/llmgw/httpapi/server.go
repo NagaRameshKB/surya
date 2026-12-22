@@ -94,6 +94,8 @@ func statusFor(err error) (int, string, string) {
 		return http.StatusForbidden, "permission_error", "not permitted"
 	case errors.Is(err, llmgw.ErrBudgetExhausted):
 		return http.StatusPaymentRequired, "budget_exhausted", "budget exhausted for this environment"
+	case errors.Is(err, llmgw.ErrForcedTool):
+		return http.StatusUnprocessableEntity, "no_eligible_model", "no eligible model accepts a forced tool choice; use tool_choice auto"
 	case errors.Is(err, llmgw.ErrNoCandidate):
 		return http.StatusUnprocessableEntity, "no_eligible_model", "no model is eligible for this request"
 	case errors.Is(err, llmgw.ErrThrottled):

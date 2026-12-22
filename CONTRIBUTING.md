@@ -59,6 +59,7 @@ It runs, in order:
 | `sec-dast` | attack harness against both gateways |
 | `test-chaos` | NATS, PostgreSQL, Temporal and identity-provider outages fail closed |
 | `test-redteam` | red-team corpus through real agent runs |
+| `test-compat-self` | the nightly provider and MCP suite checks itself against a stand-in model |
 | `eval-detection` | sentinel catch rate and false positives against committed floors |
 | `bench-killswitch` | halt propagation p99 < 100 ms across 20 processes |
 

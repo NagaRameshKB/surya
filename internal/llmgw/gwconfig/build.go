@@ -54,6 +54,9 @@ var tiers = map[string]suryav1.ModelTier{
 	"frontier": suryav1.ModelTier_MODEL_TIER_FRONTIER,
 }
 
+// thinkingAlways marks an Anthropic model that cannot turn thinking off.
+const thinkingAlways = "always"
+
 func provider(m Model, getenv func(string) string, hc *http.Client) (llmgw.Provider, error) {
 	key := ""
 	if m.APIKeyEnv != "" {
@@ -67,9 +70,13 @@ func provider(m Model, getenv func(string) string, hc *http.Client) (llmgw.Provi
 		if hc != nil {
 			c.HTTP = hc
 		}
+		c.MaxCompletionTokens = m.MaxTokensField == "max_completion_tokens"
+		c.Effort, c.Signatures = m.Effort, m.ToolCallSignatures
 		return c, nil
 	case "anthropic":
-		return llmgw.NewAnthropic(m.BaseURL, key, m.Effort, hc), nil
+		a := llmgw.NewAnthropic(m.BaseURL, key, m.Effort, hc)
+		a.ThinkingAlways = m.Thinking == thinkingAlways
+		return a, nil
 	}
 	return nil, fmt.Errorf("gwconfig: unknown provider %q", m.Provider)
 }
@@ -180,6 +187,7 @@ func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, erro
 		rm := router.Model{
 			Name: m.Name, Tier: tiers[m.Tier], Hardened: m.InjectionHardened,
 			InPerMTok: m.InPerMTok, OutPerMTok: m.OutPerMTok, ContextWindow: m.ContextWindow, P50LatencyMS: m.P50LatencyMS,
+			NoForcedTool: m.Thinking == thinkingAlways,
 		}
 		g.Router.Models = append(g.Router.Models, rm)
 		g.Models[m.Name] = llmgw.ModelEntry{Model: rm, Upstream: m.UpstreamModel, Provider: p}

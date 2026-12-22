@@ -2,8 +2,11 @@ package mcpgw_test
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/NagaRameshKB/surya/internal/registry/regtest"
 )
 
 func args(s string) map[string]any { return map[string]any{"arguments": map[string]any{"service": s}} }
@@ -95,5 +98,34 @@ func TestUpstreamFailures(t *testing.T) {
 		if !strings.HasPrefix(strings.Join(f.aud.order, ","), "tool.call@0,tool.result@1") {
 			t.Errorf("%s: audit %v", mode, f.aud.order)
 		}
+	}
+}
+
+// annotate re-registers read_metrics in dev with its service argument mirrored to a header.
+func (f *fx) annotate() {
+	f.t.Helper()
+	regtest.Register(f.t, f.ctx("dev", "publisher", "pwd", "tenant_admin"), f.reg, f.priv, "read-metrics", func(m map[string]any) {
+		m["server"] = f.url
+		m["input_schema"].(map[string]any)["properties"].(map[string]any)["service"].(map[string]any)["x-mcp-header"] = "Service"
+	})
+}
+
+func TestAnnotatedArgumentIsMirroredIntoAHeader(t *testing.T) {
+	f := newFx(t)
+	dev := f.ctx("dev", "alice", "pwd", "developer")
+	forged := map[string]string{"Mcp-Param-Service": "forged", "Mcp-Param-Other": "forged"}
+	if o := f.send(dev, "demo-ops", "tools/call", "read_metrics", args("checkout"), forged); o.code() != 0 || f.up.lastHdr.Get("Mcp-Param-Service") != "" {
+		t.Fatalf("header without an annotation: %+v %v", o.Error, f.up.lastHdr)
+	}
+	f.annotate()
+	if o := f.send(dev, "demo-ops", "tools/call", "read_metrics", args("checkout"), forged); o.code() != 0 {
+		t.Fatalf("%+v", o.Error)
+	}
+	if h := f.up.lastHdr; h.Get("Mcp-Param-Service") != "checkout" || h.Get("Mcp-Param-Other") != "" {
+		t.Fatalf("upstream headers %v", h)
+	}
+	o := f.send(dev, "demo-ops", "tools/list", "", nil, nil)
+	if js, _ := json.Marshal(o.Result); o.code() != 0 || !strings.Contains(string(js), "read_metrics") || strings.Contains(string(js), "x-mcp-header") {
+		t.Fatalf("clients are asked for headers the gateway does not read: %s", js)
 	}
 }

@@ -132,7 +132,22 @@
         "output_micro_usd_per_mtok": {"type": "integer", "minimum": 0},
         "context_window_tokens": {"type": "integer", "minimum": 1},
         "p50_latency_ms": {"type": "integer", "minimum": 0},
-        "effort": {"enum": ["low", "medium", "high", "xhigh", "max"]},
+        "effort": {
+          "description": "Reasoning effort: output_config.effort for anthropic, reasoning_effort for openai_compatible. none (openai_compatible only) turns reasoning off; some OpenAI models call tools only with it. Unset keeps the model's default.",
+          "enum": ["none", "low", "medium", "high", "xhigh", "max"]
+        },
+        "max_tokens_field": {
+          "description": "openai_compatible: the request field that carries the output limit. OpenAI's own models need max_completion_tokens; default max_tokens.",
+          "enum": ["max_tokens", "max_completion_tokens"]
+        },
+        "tool_call_signatures": {
+          "description": "openai_compatible: carry extra_content.google.thought_signature between this model and the client. Gemini 3 models need it in tool loops.",
+          "type": "boolean"
+        },
+        "thinking": {
+          "description": "anthropic: always marks a model that refuses disabled thinking and forced tool choices (Claude Opus and Sonnet 5.5 and 5.6).",
+          "enum": ["always"]
+        },
         "tls": {
           "description": "This model's own trust root (instead of the system roots) and an optional client certificate, e.g. the deploy/compose Ollama TLS relay. Needs an https:// base_url.",
           "type": "object", "additionalProperties": false, "required": ["ca_file"],
@@ -145,7 +160,8 @@
         }
       },
       "allOf": [
-        {"if": {"properties": {"provider": {"const": "anthropic"}}}, "then": {"required": ["api_key_env"], "properties": {"base_url": {"pattern": "^https://"}}}},
+        {"if": {"properties": {"provider": {"const": "anthropic"}}}, "then": {"required": ["api_key_env"], "properties": {"base_url": {"pattern": "^https://"}, "effort": {"not": {"const": "none"}}, "max_tokens_field": false, "tool_call_signatures": false}},
+         "else": {"properties": {"thinking": false}}},
         {"if": {"required": ["tls"]}, "then": {"properties": {"base_url": {"pattern": "^https://"}}}}
       ]
     }

@@ -59,7 +59,8 @@
         "required": ["name", "credential"],
         "properties": {
           "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,62}$"},
-          "credential": {"description": "none, or environment: a per-call lease from the backend the calling environment's secret_backend names (Rule 26).", "enum": ["none", "environment"]}
+          "credential": {"description": "none, or environment: a per-call lease from the backend the calling environment's secret_backend names (Rule 26).", "enum": ["none", "environment"]},
+          "protocol": {"description": "MCP revision this server speaks; default 2026-07-28. 2025-11-25 is for servers that still need initialize and a session: every governed call then opens and closes its own. The server can never change this choice.", "enum": ["2026-07-28", "2025-11-25"]}
         }
       }
     },

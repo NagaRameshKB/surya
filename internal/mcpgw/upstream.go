@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -40,49 +42,95 @@ func (u *Upstream) limit() int64 {
 	return 1 << 20
 }
 
+// UpstreamCall is one MCP request to a tool server.
+type UpstreamCall struct {
+	URL     string
+	Bearer  string // "" sends no credential
+	Method  string
+	Name    string // Mcp-Name, for tools/call
+	Params  map[string]any
+	Headers map[string]string // encoded Mcp-Param-* headers
+	// Protocol is the revision the operator configured for this server: "" (Version) or
+	// VersionLegacy. It never comes from the server.
+	Protocol string
+}
+
 // Do sends one MCP request and returns its result object.
-func (u *Upstream) Do(ctx context.Context, url, bearer, method, name string, p map[string]any) (json.RawMessage, error) {
+func (u *Upstream) Do(ctx context.Context, c UpstreamCall) (json.RawMessage, error) {
+	if c.Protocol == VersionLegacy {
+		return u.doLegacy(ctx, c)
+	}
+	p := map[string]any{}
+	maps.Copy(p, c.Params)
 	p["_meta"] = map[string]any{
 		metaVersion: Version, metaCapabilities: map[string]any{},
-		"io.modelcontextprotocol/clientInfo": map[string]string{"name": "surya-mcpgw", "version": "m3"},
+		"io.modelcontextprotocol/clientInfo": clientInfo,
 	}
-	body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": p})
-	if err != nil {
-		return nil, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	h := req.Header
-	h.Set("Content-Type", "application/json")
-	h.Set("Accept", "application/json, text/event-stream")
+	h := http.Header{}
 	h.Set("MCP-Protocol-Version", Version)
-	h.Set("Mcp-Method", method)
-	if name != "" {
-		h.Set("Mcp-Name", name)
+	h.Set("Mcp-Method", c.Method)
+	if c.Name != "" { // manifest names are plain ASCII, so no encoding is needed
+		h.Set("Mcp-Name", c.Name)
 	}
-	if bearer != "" {
-		h.Set("Authorization", "Bearer "+bearer)
+	for k, v := range c.Headers {
+		h.Set(k, v)
+	}
+	raw, _, err := u.send(ctx, http.MethodPost, c, h, map[string]any{"jsonrpc": "2.0", "id": rpcID, "method": c.Method, "params": p})
+	if err != nil {
+		return nil, err
+	}
+	return rpcResult(raw)
+}
+
+// rpcID is the JSON-RPC id of every upstream request: each one has its own HTTP exchange.
+const rpcID = 1
+
+var clientInfo = map[string]string{"name": "surya-mcpgw", "version": "m3"}
+
+// send makes one HTTP exchange with the server and returns the JSON-RPC response body (nil
+// for a 2xx answer without one) and the response headers.
+func (u *Upstream) send(ctx context.Context, verb string, c UpstreamCall, h http.Header, msg any) ([]byte, http.Header, error) {
+	var body io.Reader
+	if msg != nil {
+		raw, err := json.Marshal(msg)
+		if err != nil {
+			return nil, nil, err
+		}
+		body = bytes.NewReader(raw)
+		h.Set("Content-Type", "application/json")
+		h.Set("Accept", "application/json, text/event-stream")
+	}
+	req, err := http.NewRequestWithContext(ctx, verb, c.URL, body)
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header = h
+	if c.Bearer != "" {
+		h.Set("Authorization", "Bearer "+c.Bearer)
 	}
 	resp, err := u.Client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%w: transport", ErrUpstream)
+		return nil, nil, fmt.Errorf("%w: transport", ErrUpstream)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, u.limit()+1))
 	if err != nil {
-		return nil, fmt.Errorf("%w: read", ErrUpstream)
+		return nil, nil, fmt.Errorf("%w: read", ErrUpstream)
 	}
 	if int64(len(raw)) > u.limit() {
-		return nil, ErrTooLarge
+		return nil, nil, ErrTooLarge
 	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%w: http %d", ErrUpstream, resp.StatusCode)
+	if resp.StatusCode/100 != 2 {
+		return nil, nil, fmt.Errorf("%w: http %d", ErrUpstream, resp.StatusCode)
 	}
 	if ct, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type")); ct == "text/event-stream" {
 		raw = lastSSEResponse(raw)
 	}
+	return raw, resp.Header, nil
+}
+
+// rpcResult returns the result object of a JSON-RPC response.
+func rpcResult(raw []byte) (json.RawMessage, error) {
 	var r struct {
 		Result json.RawMessage `json:"result"`
 		Error  *rpcError       `json:"error"`
@@ -96,12 +144,17 @@ func (u *Upstream) Do(ctx context.Context, url, bearer, method, name string, p m
 	return r.Result, nil
 }
 
-// lastSSEResponse returns the data of the last SSE event that carries a JSON-RPC response
-// (notifications before it are ignored).
+// lastSSEResponse returns the data of the last SSE event that answers the gateway's request.
+// Everything else on the stream is ignored: notifications, and the requests that servers of
+// older revisions may send (sampling, elicitation), which the gateway never serves.
 func lastSSEResponse(stream []byte) []byte {
 	var last, data []byte
 	flush := func() {
-		if len(data) > 0 && bytes.Contains(data, []byte(`"id"`)) {
+		var m struct {
+			ID     json.RawMessage `json:"id"`
+			Method string          `json:"method"`
+		}
+		if len(data) > 0 && json.Unmarshal(data, &m) == nil && string(m.ID) == strconv.Itoa(rpcID) && m.Method == "" {
 			last = data
 		}
 		data = nil

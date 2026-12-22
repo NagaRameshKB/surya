@@ -1,0 +1,41 @@
+{
+  "tools": [
+    {
+      "access_mode": "read",
+      "description": "Lists the branches of a repository",
+      "destructive": false,
+      "input_schema": {
+        "properties": {
+          "owner": {
+            "description": "Repository owner",
+            "type": "string",
+            "x-mcp-header": "owner"
+          },
+          "page": {
+            "description": "Page number for pagination (min 1)",
+            "minimum": 1,
+            "type": "number"
+          },
+          "perPage": {
+            "description": "Results per page for pagination (min 1, max 100)",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "number"
+          },
+          "repo": {
+            "description": "Repository name",
+            "type": "string",
+            "x-mcp-header": "repo"
+          }
+        },
+        "required": [
+          "owner",
+          "repo"
+        ],
+        "type": "object"
+      },
+      "name": "github/list_branches",
+      "requires_hitl": false
+    }
+  ]
+}

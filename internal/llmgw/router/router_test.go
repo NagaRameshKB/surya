@@ -110,3 +110,24 @@ func TestSLAContextPinAndMinTier(t *testing.T) {
 		t.Fatal("cost must round up")
 	}
 }
+
+func TestForcedToolSkipsModelsThatRefuseIt(t *testing.T) {
+	r := fleet()
+	r.Models[2].NoForcedTool, r.Models[3].NoForcedTool = true, true
+	in := Input{Text: "hi", MinTier: frontier, ForcedTool: true, Headroom: rich}
+	if d, err := r.Route(in); err != nil || names(d.Candidates) != "qwen-mid,llama-small" {
+		t.Fatalf("forced: %s %v", names(d.Candidates), err)
+	}
+	in.Pinned = "opus"
+	if _, err := r.Route(in); !errors.Is(err, ErrForcedTool) {
+		t.Fatalf("pinned: %v", err)
+	}
+	in.Pinned = "nope" // not the tool choice's fault
+	if _, err := r.Route(in); !errors.Is(err, ErrNoCandidate) {
+		t.Fatalf("unknown model: %v", err)
+	}
+	in.Pinned, in.ForcedTool = "opus", false
+	if d, err := r.Route(in); err != nil || names(d.Candidates) != "opus" {
+		t.Fatalf("not forced: %s %v", names(d.Candidates), err)
+	}
+}

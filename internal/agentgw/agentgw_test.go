@@ -14,6 +14,7 @@ import (
 
 	"github.com/NagaRameshKB/surya/internal/console"
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
+	"github.com/NagaRameshKB/surya/internal/mcpgw"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/registry/prompts"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
@@ -51,7 +52,12 @@ func TestParse(t *testing.T) {
 	if c, err := Parse([]byte(env)); err != nil || c.MCPServers[0].Credential != "environment" {
 		t.Fatalf("environment credential: %v", err)
 	}
+	old := strings.Replace(string(example(t)), "credential: none}", `credential: none, protocol: "2025-11-25"}`, 1)
+	if c, err := Parse([]byte(old)); err != nil || c.MCPServers[0].Protocol != mcpgw.VersionLegacy {
+		t.Fatalf("older MCP server: %v", err)
+	}
 	bad := map[string]string{
+		"unknown mcp protocol": strings.Replace(old, "2025-11-25\"}", "2024-11-05\"}", 1),
 		"credential backend":   strings.Replace(string(example(t)), "credential: none", "credential: vault", 1),
 		"duplicate server":     strings.Replace(string(example(t)), "  - {name: demo-ops, credential: none}", "  - {name: demo-ops, credential: none}\n  - {name: demo-ops, credential: none}", 1),
 		"a2a without temporal": strings.Replace(string(example(t)), "temporal:\n", "temporal_off:\n", 1),
@@ -132,7 +138,11 @@ func TestBuild(t *testing.T) {
 		t.Fatal("worker without prompt registry accepted")
 	}
 	d.Prompts = noPrompts{}
+	c.MCPServers[0].Protocol = mcpgw.VersionLegacy
 	b, err := Build(ctx, c, d)
+	if err == nil && b.MCP.Protocols["demo-ops"] != mcpgw.VersionLegacy {
+		t.Fatal("the configured MCP revision did not reach the gateway")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

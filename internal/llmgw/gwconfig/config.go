@@ -31,6 +31,10 @@ type Model struct {
 	ContextWindow     int64  `json:"context_window_tokens"`
 	P50LatencyMS      int64  `json:"p50_latency_ms"`
 	Effort            string `json:"effort"`
+	// Provider differences (docs/design/compatibility-suite.md); each default suits local servers.
+	MaxTokensField     string `json:"max_tokens_field"`     // openai_compatible: max_tokens | max_completion_tokens
+	ToolCallSignatures bool   `json:"tool_call_signatures"` // openai_compatible: Gemini 3 thought signatures
+	Thinking           string `json:"thinking"`             // anthropic: always = the model cannot turn it off
 	// TLS trusts an internal CA for this model only, and may present a client certificate
 	// (deploy/compose: the Ollama TLS relay). Needs an https:// base_url.
 	TLS *ModelTLS `json:"tls"`
