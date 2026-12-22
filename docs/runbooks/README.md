@@ -19,6 +19,7 @@ Kubernetes Secret created out of band.
 | [incident-response.md](incident-response.md) | a suspected compromise, injection or data leak |
 | [trace-retention.md](trace-retention.md) | purging decision traces and run rows past retention |
 | [post-quantum-tls.md](post-quantum-tls.md) | checking TLS peers and moving `post_quantum_tls` to `required` |
+| [soak-runner.md](soak-runner.md) | setting up the AWS soak runner and running the OSS-05 soak |
 
 Roles used below: **platform operator** (OIDC role `platform_operator`, MFA), **tenant admin**
 (`tenant_admin`), **DBA** (holds `SURYA_ADMIN_DSN`, the database owner/superuser), **auditor**

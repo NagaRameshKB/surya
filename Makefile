@@ -23,7 +23,7 @@ PG := scripts/pg-test.sh
         web-deps web-build check-web test-web test-chaos test-redteam test-sandbox check-deploy airgap-bundle \
         images sec-images sec-images-third-party scan-images check-updates check-pg-pq \
         check-tests coverage-floors eval-detection quickstart quickstart-demo quickstart-down quickstart-trust \
-        test-quickstart test-compat-self test-compat-llm test-compat-mcp sec-vuln-compat
+        test-quickstart test-compat-self test-compat-llm test-compat-mcp sec-vuln-compat test-soak
 
 help: ## List targets
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -47,7 +47,7 @@ lint: tools check-limits check-gen ## gofumpt, vet, staticcheck, buf lint/breaki
 	@test -z "$$(gofumpt -l $(GO_SRC))" || { gofumpt -l $(GO_SRC); echo "run make fmt"; exit 1; }
 	go vet $(GO_PKGS)
 	staticcheck $(GO_PKGS)
-	go vet -tags=rls,integration,dast,bench,web,chaos,redteam,sandbox,quickstart,compat ./test/...
+	go vet -tags=rls,integration,dast,bench,web,chaos,redteam,sandbox,quickstart,compat,soak ./test/...
 	buf lint
 	@scripts/buf-breaking.sh
 	opa fmt --fail -l policy/rego
@@ -198,6 +198,10 @@ test-quickstart: ## Quick start end to end: up within 10 minutes, walkthrough, D
 	  (( rc != 0 )) || go test -tags=quickstart -count=1 -v ./test/quickstart/... || rc=1; \
 	  (( rc == 0 )) || deploy/quickstart/quickstart.sh compose logs --no-color --tail 80 || true; \
 	  deploy/quickstart/quickstart.sh down; exit $$rc
+
+HOURS ?= 2
+test-soak: ## OSS-05 soak: quick start with 3 replicas per gateway, load + faults for HOURS (default 2), checks (Docker, root; EC2 via soak.yml)
+	@test/soak/soak.sh $(HOURS)h $(BUILD)/soak/report.json
 
 airgap-bundle: tools ## Offline install bundle into OUT=<dir> (see docs/runbooks/airgap.md)
 	deploy/airgap/bundle.sh $(OUT) $(BUNDLE_FLAGS)

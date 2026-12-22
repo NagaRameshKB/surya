@@ -1,0 +1,65 @@
+name: soak
+
+# OSS-05 soak (docs/design/horizontal-scale.md, section 8; docs/runbooks/soak-runner.md).
+# Starts one throw-away EC2 instance (spot unless on_demand) that runs test/soak/soak.sh on
+# the commit this run is for, uploads its report to S3 and terminates itself. This job only
+# launches; soak-collect.yml picks the report up hourly, because a 24-hour run outlives a
+# GitHub-hosted job (6 hours). The soak environment needs Ram's approval and allows main only;
+# the AWS role trusts that environment alone. Never triggered by a pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "Soak length in hours"
+        type: choice
+        options: ["2", "24"]
+        default: "2"
+      on_demand:
+        description: "On-demand instead of spot (no interruptions; about 3x the price)"
+        type: boolean
+        default: false
+      attempt:
+        description: "Attempt number (soak-collect sets 2 for the retry after a spot interruption)"
+        type: string
+        default: "1"
+      commit:
+        description: "Commit to soak (soak-collect sets it on a retry; empty means this run's commit)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soak
+  cancel-in-progress: false
+
+jobs:
+  launch:
+    name: launch soak instance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: soak
+    permissions:
+      contents: read
+      id-token: write   # GitHub OIDC -> the surya-soak-launch role; no AWS keys are stored
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: surya-soak-${{ github.run_id }}
+      - name: launch
+        env:
+          SOAK_COMMIT: ${{ inputs.commit || github.sha }}
+          SOAK_HOURS: ${{ inputs.hours }}
+          SOAK_ON_DEMAND: ${{ inputs.on_demand }}
+          SOAK_ATTEMPT: ${{ inputs.attempt }}
+          SOAK_RUN: ${{ github.run_id }}
+          SOAK_BUCKET: ${{ vars.SOAK_BUCKET }}
+          SOAK_SUBNETS: ${{ vars.SOAK_SUBNETS }}
+          SOAK_SECURITY_GROUP: ${{ vars.SOAK_SECURITY_GROUP }}
+        run: test/soak/launch.sh

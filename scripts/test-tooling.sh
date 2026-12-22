@@ -293,5 +293,7 @@ if out=$(scripts/test-regression-gates.sh 2>&1); then ok "regression gates: $(ta
 else grep '^FAIL' <<<"$out"; ko "regression gates: $(tail -1 <<<"$out")"; fi
 
 scripts/test-compat-scripts.sh && ok "compatibility suite scripts pass" || ko "compatibility suite scripts fail"
+if out=$(scripts/test-soak-tooling.sh 2>&1); then ok "soak runner: $(tail -1 <<<"$out")"
+else grep '^FAIL' <<<"$out"; ko "soak runner: $(tail -1 <<<"$out")"; fi
 echo "tooling tests: $pass passed, $fail failed"
 (( fail == 0 ))

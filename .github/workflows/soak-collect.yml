@@ -1,0 +1,73 @@
+name: soak-collect
+
+# Hourly: picks up a finished soak report from S3 (test/soak/collect.sh), attaches it to this
+# run as the soak-report-<run>-a<attempt> artifact and fails the run if the soak failed. After
+# a spot interruption on the first attempt it starts soak.yml once more (attempt 2, another
+# instance type and zone), which waits for approval like any other soak. It also terminates
+# any soak instance running past 27 hours. Its role (soak-watch environment, main only) can
+# read reports and terminate soak instances, and cannot launch anything.
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soak-collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    name: collect soak report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: soak-watch
+    permissions:
+      contents: read
+      id-token: write   # GitHub OIDC -> the surya-soak-watch role
+      actions: write    # read artifacts; dispatch the retry
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: surya-soak-collect-${{ github.run_id }}
+      - name: find a new report
+        id: report
+        env:
+          SOAK_BUCKET: ${{ vars.SOAK_BUCKET }}
+          GH_TOKEN: ${{ github.token }}
+          OUT: ${{ runner.temp }}/soak
+        run: test/soak/collect.sh
+      - name: attach the report
+        if: steps.report.outputs.name != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: soak-report-${{ steps.report.outputs.name }}
+          path: ${{ runner.temp }}/soak/
+          retention-days: 90
+      - name: retry once after a spot interruption
+        if: steps.report.outputs.status == 'interrupted' && steps.report.outputs.attempt == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOURS: ${{ steps.report.outputs.hours }}
+          COMMIT: ${{ steps.report.outputs.commit }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/soak.yml/dispatches" \
+            -f ref=main -f "inputs[hours]=$HOURS" -f "inputs[attempt]=2" -f "inputs[commit]=$COMMIT"
+          echo "Spot interruption: started attempt 2 of the $HOURS-hour soak; approve it in Actions." >> "$GITHUB_STEP_SUMMARY"
+      - name: fail on a failed soak
+        if: steps.report.outputs.name != ''
+        env:
+          STATUS: ${{ steps.report.outputs.status }}
+        run: |
+          case "$STATUS" in
+            pass) echo "soak passed" ;;
+            interrupted) echo "soak interrupted: counts as not run" ;;
+            *) echo "soak $STATUS; see the job summary and the artifact"; exit 1 ;;
+          esac

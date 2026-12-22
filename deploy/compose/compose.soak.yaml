@@ -1,0 +1,21 @@
+# Soak overlay: DEVELOPMENT ONLY (docs/design/horizontal-scale.md, section 8). It goes on top of
+# the quick start (compose.yaml + compose.quickstart.yaml) through test/soak/soak.sh, never on
+# its own and never in production.
+#
+# Three replicas of each gateway share one PostgreSQL, NATS and Temporal, so every cross-replica
+# path is exercised: revocation from a replica that did not issue the lease, the console's
+# stream limit, the halt-audit spool, and halt propagation. Each replica gets its own loopback
+# port so the load driver spreads requests across all of them and can restart one alone.
+# NATS is published on loopback for the end-of-run checks (halt-audit stream, stream slots).
+services:
+  surya-gw:
+    deploy: {replicas: 3}
+    ports: !override ["127.0.0.1:8080-8082:8080"]
+
+  surya-agentgw:
+    deploy: {replicas: 3}
+    ports: !override ["127.0.0.1:8444-8446:8444"]
+
+  nats:
+    networks: [data, edge]   # data is internal: a published port needs a routed network too
+    ports: ["127.0.0.1:4222:4222"]

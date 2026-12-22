@@ -43,8 +43,11 @@ within each section. Last updated: 2026-12-22.
   (migration 0016); `kek_env` is now required in agentgw config. Console stream limit counted
   across replicas in NATS KV `surya_console_streams` (per user and environment). Helm HPA on
   CPU for both gateways (min 2/3, max 10), `/readyz` once the halt plane has synced, 5 s drain
-  before shutdown, reaper jitter. Left: the soak harness (waits for the EC2 spot runner).
-  Ram's soak runner is needed by 12 Jan for the 2-hour dry run by 16 Jan.
+  before shutdown, reaper jitter. Soak harness in review: `test/soak` (tag `soak`), quick start
+  plus `compose.soak.yaml` (three replicas per gateway), `make test-soak`; runs on a throw-away
+  EC2 spot instance through `soak.yml` (approved `soak` environment) and `soak-collect.yml`
+  (hourly, `soak-watch`). Ram created the AWS stack (`deploy/aws/surya-soak.yaml`, runbook
+  `docs/runbooks/soak-runner.md`) on 2026-12-22. Next: the 2-hour dry run by 16 Jan.
 - **OSS-03 PR B:** client runs in `internal/runs` (role `agent_client`, `POST /v1/runs`, run id
   checked by both gateways), approval dedupe, requester's approval status; in review. PR C
   (strict-profile rules, halted run state, console badge) follows.
