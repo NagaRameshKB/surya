@@ -45,6 +45,9 @@ type ToolCall struct {
 	ID        string
 	Name      string
 	Arguments string // a JSON object as text, as the OpenAI wire format carries it
+	// Signature is an opaque provider token some models (Gemini 3) want back with the call.
+	// It is untrusted: size-limited, sent only to models configured for it, never logged.
+	Signature string `json:",omitempty"`
 }
 
 // Tool choices besides a function name.
@@ -132,6 +135,7 @@ func IsRetryable(err error) bool {
 // Sentinel errors surfaced to the HTTP layer.
 var (
 	ErrNoCandidate     = errors.New("llmgw: no eligible model")
+	ErrForcedTool      = errors.New("llmgw: no eligible model accepts a forced tool choice")
 	ErrAllFailed       = errors.New("llmgw: all candidates failed")
 	ErrStreamBroken    = errors.New("llmgw: stream failed after first token")
 	ErrBadRequest      = errors.New("llmgw: invalid request")

@@ -4,6 +4,7 @@
     "pkg:github/actions/checkout": {"license": "MIT", "source": "https://github.com/actions/checkout/blob/main/LICENSE"},
     "pkg:github/actions/setup-go": {"license": "MIT", "source": "https://github.com/actions/setup-go/blob/main/LICENSE"},
     "pkg:github/actions/setup-node": {"license": "MIT", "source": "https://github.com/actions/setup-node/blob/main/LICENSE"},
+    "pkg:github/actions/download-artifact": {"license": "MIT", "source": "https://github.com/actions/download-artifact/blob/main/LICENSE"},
     "pkg:github/actions/upload-artifact": {"license": "MIT", "source": "https://github.com/actions/upload-artifact/blob/main/LICENSE"},
     "pkg:github/dependabot/fetch-metadata": {"license": "MIT", "source": "https://github.com/dependabot/fetch-metadata/blob/main/LICENSE"},
     "pkg:golang/github.com/nexus-rpc/nexus-proto-annotations": {"license": "MIT", "source": "https://github.com/nexus-rpc/nexus-proto-annotations/blob/main/LICENSE", "note": "v0.1.0 module zip predates the LICENSE file; upstream (Temporal Technologies) licenses the repository MIT. Transitive via go.temporal.io/api (M3 orchestrator)."}

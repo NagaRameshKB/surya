@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Files the daily security scan's findings as one GitHub issue (label security-scan): creates it,
 # or comments on the open one, so a finding is never lost in a workflow log and never spams.
-# Inputs (from .github/workflows/security-scan.yml): DEPS, IMAGES, UPDATES = step outcomes;
-# build-{deps,images,updates}.log; RUN_URL; GH_TOKEN (issues: write). Logs are trimmed to the
+# Inputs (from .github/workflows/security-scan.yml): DEPS, COMPAT, IMAGES, UPDATES = step outcomes;
+# build-{deps,compat,images,updates}.log; RUN_URL; GH_TOKEN (issues: write). Logs are trimmed to the
 # finding lines; the full output stays in the run.
 set -euo pipefail
 label=security-scan
@@ -15,9 +15,10 @@ section() { # <title> <outcome> <log>
   printf '\n### %s\n\n```\n%s\n```\n' "$1" "$(excerpt "$3")"
 }
 severity="updates available"
-[[ "${DEPS:-}" == failure || "${IMAGES:-}" == failure ]] && severity="vulnerabilities found"
+[[ "${DEPS:-}" == failure || "${COMPAT:-}" == failure || "${IMAGES:-}" == failure ]] && severity="vulnerabilities found"
 body="Daily security scan: **${severity}**. Run: ${RUN_URL:-local}
 $(section 'Go and npm dependencies' "${DEPS:-}" build-deps.log)
+$(section 'Compatibility suite servers (never shipped)' "${COMPAT:-}" build-compat.log)
 $(section 'Container images' "${IMAGES:-}" build-images.log)
 $(section 'Pinned toolchain and tools' "${UPDATES:-}" build-updates.log)
 

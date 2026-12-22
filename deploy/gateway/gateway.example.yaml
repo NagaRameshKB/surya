@@ -64,6 +64,7 @@ models:
     tier: mid
     injection_hardened: true
     effort: medium
+    thinking: always   # this model refuses disabled thinking and a forced tool choice
     input_micro_usd_per_mtok: 2000000
     output_micro_usd_per_mtok: 10000000
     context_window_tokens: 1000000
@@ -76,10 +77,26 @@ models:
     tier: frontier
     injection_hardened: true
     effort: high
+    thinking: always
     input_micro_usd_per_mtok: 4000000
     output_micro_usd_per_mtok: 20000000
     context_window_tokens: 1000000
     p50_latency_ms: 3000
+  # OpenAI and Gemini speak the openai_compatible protocol with small differences:
+  # - name: gpt-luna
+  #   provider: openai_compatible
+  #   base_url: https://api.openai.com/v1
+  #   upstream_model: gpt-6-luna
+  #   api_key_env: OPENAI_API_KEY
+  #   max_tokens_field: max_completion_tokens   # OpenAI's own models
+  #   effort: none                              # this model calls tools only without reasoning
+  #   (tier, prices, context window and latency as above)
+  # - name: gemini-flash
+  #   provider: openai_compatible
+  #   base_url: https://generativelanguage.googleapis.com/v1beta/openai
+  #   upstream_model: gemini-3.5-flash-lite
+  #   api_key_env: GEMINI_API_KEY
+  #   tool_call_signatures: true                # Gemini 3 wants its signatures back in tool loops
 # Kill switch and supervisory governor (M4). The gateway refuses every call until it reaches
 # NATS and sees a signed RESUMED state plus controller heartbeats (fail closed).
 nats: {url: "tls://nats.surya.svc:4222", creds_file: /etc/surya/nats/gateway.creds}

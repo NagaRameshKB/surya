@@ -113,3 +113,31 @@ func TestHaltErrorsCarryScope(t *testing.T) {
 		t.Fatalf("scope on a non-halt error: %s", w.Body)
 	}
 }
+
+func TestToolCallSignaturePassesThrough(t *testing.T) {
+	inv := &fakeInv{res: llmgw.Result{Response: llmgw.Response{
+		FinishReason: llmgw.FinishToolCalls, ToolCalls: []llmgw.ToolCall{{ID: "c2", Name: "a", Arguments: "{}", Signature: "b3V0"}, {ID: "c3", Name: "b", Arguments: "{}"}},
+	}}}
+	h := New(inv, allow, quiet())
+	body := strings.Replace(toolBody, `"id":"c1","type":"function"`, `"id":"c1","type":"function","extra_content":{"google":{"thought_signature":"aW4="}}`, 1)
+	for _, b := range []string{body, strings.Replace(body, `"model":"auto"`, `"model":"auto","stream":true`, 1)} {
+		w := do(h, "POST", "/v1/chat/completions", "application/json", b)
+		if w.Code != 200 || inv.got.Messages[1].ToolCalls[0].Signature != "aW4=" {
+			t.Fatalf("signature not accepted: %d %s", w.Code, w.Body)
+		}
+		if out := w.Body.String(); strings.Count(out, `"extra_content":{"google":{"thought_signature":"b3V0"}}`) != 1 || strings.Count(out, "extra_content") != 1 {
+			t.Fatalf("signature not returned once: %s", out)
+		}
+	}
+	bad := strings.Replace(body, `"google":{`, `"google":{"x":1,`, 1)
+	if w := do(h, "POST", "/v1/chat/completions", "application/json", bad); w.Code != 400 {
+		t.Fatalf("unknown extra_content field: %d", w.Code)
+	}
+}
+
+func TestForcedToolChoiceErrorSaysWhatToChange(t *testing.T) {
+	w := do(New(&fakeInv{err: llmgw.ErrForcedTool}, allow, quiet()), "POST", "/v1/chat/completions", "application/json", toolBody)
+	if w.Code != 422 || !strings.Contains(w.Body.String(), "use tool_choice auto") {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}

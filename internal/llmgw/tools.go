@@ -15,11 +15,13 @@ const (
 	MaxToolParameters  = 16 << 10
 	MaxToolCalls       = 64
 	MaxToolArguments   = 64 << 10
+	MaxToolSignature   = 32 << 10
 )
 
 var (
 	toolNameRE   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 	toolCallIDRE = regexp.MustCompile(`^[A-Za-z0-9_.:-]{1,128}$`)
+	signatureRE  = regexp.MustCompile(`^[A-Za-z0-9+/_=-]*$`) // Base64, either alphabet
 )
 
 // validateTools checks the offered tools and the tool choice, and returns the definitions
@@ -63,6 +65,11 @@ func validateTools(defs []ToolDef, choice string) ([]ToolDef, error) {
 	return out, nil
 }
 
+// forcesTool reports whether a tool choice makes the model call a tool.
+func forcesTool(choice string) bool {
+	return choice != "" && choice != ToolChoiceAuto && choice != ToolChoiceNone
+}
+
 // jsonObject returns raw compacted if it is one JSON object of at most limit bytes.
 func jsonObject(raw []byte, limit int) ([]byte, error) {
 	raw = bytes.TrimSpace(raw)
@@ -99,8 +106,11 @@ func (t *toolTurns) assistant(m Message) (Message, error) {
 		if err != nil {
 			return m, fmt.Errorf("%w: tool call arguments must be a JSON object", ErrBadRequest)
 		}
+		if len(c.Signature) > MaxToolSignature || !signatureRE.MatchString(c.Signature) {
+			return m, fmt.Errorf("%w: malformed tool call signature", ErrBadRequest)
+		}
 		t.open[c.ID] = true
-		calls = append(calls, ToolCall{ID: c.ID, Name: c.Name, Arguments: string(args)})
+		calls = append(calls, ToolCall{ID: c.ID, Name: c.Name, Arguments: string(args), Signature: c.Signature})
 	}
 	if len(calls) > 0 {
 		m.ToolCalls = calls

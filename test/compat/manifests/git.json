@@ -1,0 +1,59 @@
+{
+  "tools": [
+    {
+      "access_mode": "read",
+      "description": "Shows the working tree status",
+      "destructive": false,
+      "input_schema": {
+        "properties": {
+          "repo_path": {
+            "description": "The path to the Git repository.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_path"
+        ],
+        "type": "object"
+      },
+      "name": "git/git_status",
+      "requires_hitl": false
+    },
+    {
+      "access_mode": "write",
+      "description": "Creates a branch",
+      "destructive": false,
+      "input_schema": {
+        "properties": {
+          "base_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Branch, tag or commit SHA to create the branch from. Defaults to the current branch, or to the current commit when HEAD is detached"
+          },
+          "branch_name": {
+            "description": "The name of the new branch to create",
+            "type": "string"
+          },
+          "repo_path": {
+            "description": "The path to the Git repository.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_path",
+          "branch_name"
+        ],
+        "type": "object"
+      },
+      "name": "git/git_create_branch",
+      "requires_hitl": true
+    }
+  ]
+}

@@ -17,6 +17,7 @@ type Model struct {
 	OutPerMTok    int64
 	ContextWindow int64
 	P50LatencyMS  int64
+	NoForcedTool  bool // refuses requests that force a tool choice
 }
 
 // Input is everything the router may consider. It never sees tenant identity.
@@ -30,6 +31,7 @@ type Input struct {
 	SLAms       int64 // 0 = no latency requirement
 	Headroom    int64 // remaining budget in micro-USD
 	MinTier     suryav1.ModelTier
+	ForcedTool  bool   // the request makes the model call a tool
 	Pinned      string // explicit model name; "" or "auto" routes freely
 }
 
@@ -44,6 +46,7 @@ type Decision struct {
 // Errors.
 var (
 	ErrNoCandidate = errors.New("router: no eligible model")
+	ErrForcedTool  = errors.New("router: no eligible model accepts a forced tool choice")
 	ErrBudget      = errors.New("router: no eligible model fits the remaining budget")
 )
 
@@ -92,6 +95,9 @@ func (r *Router) eligible(in Input) []Model {
 		if m.ContextWindow < in.EstInTokens+in.MaxTokens {
 			continue
 		}
+		if in.ForcedTool && m.NoForcedTool {
+			continue
+		}
 		if in.Pinned != "" && in.Pinned != "auto" && m.Name != in.Pinned {
 			continue
 		}
@@ -109,6 +115,12 @@ func (r *Router) Route(in Input) (Decision, error) {
 	}
 	models := r.eligible(in)
 	if len(models) == 0 {
+		if in.ForcedTool {
+			in.ForcedTool = false
+			if len(r.eligible(in)) > 0 {
+				return d, ErrForcedTool // tell the caller what to change
+			}
+		}
 		return d, ErrNoCandidate
 	}
 	worst := func(m Model) int64 { return Cost(m, in.EstInTokens, in.MaxTokens) }

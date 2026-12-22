@@ -1,0 +1,148 @@
+name: compat
+
+# Nightly: the real gateways against real model providers and third-party MCP servers
+# (docs/design/compatibility-suite.md, docs/runbooks/compatibility.md). main only and never on a
+# pull request. Provider keys live in the environment "compat" and exist in one job, which runs
+# no third-party server; scripts/test-compat-scripts.sh checks that.
+on:
+  schedule:
+    - cron: "43 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compat
+  cancel-in-progress: false
+
+jobs:
+  providers:
+    name: hosted model providers
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: compat
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: PostgreSQL 18 server binaries + pgvector
+        run: scripts/install-pg18.sh
+      - name: build and self check (no keys)
+        run: make test-compat-self
+      - name: provider checks
+        env:
+          COMPAT_RESULTS: ${{ runner.temp }}
+          COMPAT_PROVIDERS: hosted
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: make test-compat-llm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: compat-llm
+          path: ${{ runner.temp }}/llm.json
+          retention-days: 30
+
+  local-models:
+    name: local model servers
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: PostgreSQL 18 server binaries + pgvector
+        run: scripts/install-pg18.sh
+      - name: Ollama, the image that SURYA ships in compose
+        run: scripts/compat-ollama.sh
+      - name: provider checks
+        env:
+          COMPAT_RESULTS: ${{ runner.temp }}
+          COMPAT_PROVIDERS: local
+          COMPAT_OLLAMA_URL: http://127.0.0.1:11434/v1
+        run: make test-compat-llm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: compat-llm-local
+          path: ${{ runner.temp }}/llm-local.json
+          retention-days: 30
+
+  mcp:
+    name: third-party MCP servers
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24" # the reference servers need it
+      - name: PostgreSQL 18 server binaries + pgvector
+        run: scripts/install-pg18.sh
+      - name: install the servers from their lock files
+        run: scripts/compat-servers.sh "$RUNNER_TEMP/servers"
+      - name: MCP checks
+        env:
+          COMPAT_RESULTS: ${{ runner.temp }}
+          COMPAT_SERVERS: ${{ runner.temp }}/servers
+          COMPAT_BROWSER: /usr/bin/google-chrome # preinstalled on the runner
+          COMPAT_GITHUB_TOKEN: ${{ github.token }} # this job's token: contents: read
+        run: make test-compat-mcp
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: compat-mcp
+          path: ${{ runner.temp }}/mcp.json
+          retention-days: 30
+
+  report:
+    name: publish the matrix
+    needs: [providers, local-models, mcp]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the compat-results branch
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: compat-*
+          path: ${{ runner.temp }}/results
+          merge-multiple: true
+      - name: write the matrix
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          JOB_RESULTS: llm=${{ needs.providers.result }} llm-local=${{ needs.local-models.result }} mcp=${{ needs.mcp.result }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          scripts/compat-report.sh "$RUNNER_TEMP/results" "$RUNNER_TEMP/matrix"
+          cat "$RUNNER_TEMP/matrix/README.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: publish to the compat-results branch
+        run: scripts/compat-publish.sh "$RUNNER_TEMP/matrix"
+      - name: open or update the compat issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/compat-issue.sh "$RUNNER_TEMP/matrix/compat.json"

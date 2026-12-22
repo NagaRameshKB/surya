@@ -123,6 +123,15 @@ Every pull request runs `make verify-all`:
 - **Images:** CI also scans SURYA's own images and proves the shipped PostgreSQL negotiates
   post-quantum TLS.
 
+### Compatibility
+
+Every night SURYA runs against real model providers and ten third-party MCP servers: streaming,
+tool calls, failover, caching, human approval, tool drift and the audit trail. The full table with
+notes is on the [`compat-results`](https://github.com/NagaRameshKB/surya/tree/compat-results)
+branch; the [runbook](docs/runbooks/compatibility.md) explains each status.
+
+[![Compatibility matrix with the date of the last run](https://raw.githubusercontent.com/NagaRameshKB/surya/compat-results/compat.svg)](https://github.com/NagaRameshKB/surya/tree/compat-results)
+
 Security patches move fast: a daily scan, Dependabot on every ecosystem, auto-merge for green
 patch updates, and signed releases ([patching runbook](docs/runbooks/patching.md)).
 
@@ -167,9 +176,9 @@ runbook). **Air-gapped:** `make airgap-bundle OUT=<dir>`, then
 ## Status
 
 SURYA is **pre-production**. All seven milestones (M0–M6) are complete and verified in CI,
-but it has not yet run against real model providers and third-party MCP servers at scale.
-That testing is under way and the results will be published here. Please try it, break it,
-and open issues.
+and a nightly suite checks it against real model providers and MCP servers
+([results](#compatibility)), but it has not yet run at scale. Please try it, break it, and open
+issues.
 
 Roadmap items waiting on outside standards:
 - [#11](https://github.com/NagaRameshKB/surya/issues/11): post-quantum login tokens and A2A

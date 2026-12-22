@@ -101,6 +101,8 @@ jobs:
         run: make test-chaos
       - name: red-team corpus through real runs
         run: make test-redteam
+      - name: compatibility suite checks itself (no keys; the real run is nightly, compat.yml)
+        run: make test-compat-self
       - name: sentinel detection evaluation (catch rate, false positives)
         run: make eval-detection
       - name: kill-switch latency (p99 < 100 ms)

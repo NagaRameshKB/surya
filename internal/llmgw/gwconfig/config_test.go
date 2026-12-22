@@ -55,6 +55,12 @@ func TestConfigRejectsUnsafeValues(t *testing.T) {
 		"model tls without ca":   {"base_url: http://vllm.models.svc:8000/v1", "base_url: https://vllm.models.svc:8443/v1\n    tls: {cert_file: /c, key_file: /k}"},
 		"model tls cert no key":  {"base_url: http://vllm.models.svc:8000/v1", "base_url: https://vllm.models.svc:8443/v1\n    tls: {ca_file: /ca.crt, cert_file: /c}"},
 		"model tls unknown key":  {"base_url: http://vllm.models.svc:8000/v1", "base_url: https://vllm.models.svc:8443/v1\n    tls: {ca_file: /ca.crt, insecure: true}"},
+		"thinking on openai":     {"upstream_model: Qwen/Qwen3-32B", "upstream_model: Qwen/Qwen3-32B\n    thinking: always"},
+		"unknown thinking":       {"thinking: always", "thinking: never"},
+		"anthropic effort none":  {"effort: medium", "effort: none"},
+		"anthropic token field":  {"effort: medium", "max_tokens_field: max_tokens"},
+		"anthropic signatures":   {"effort: medium", "tool_call_signatures: true"},
+		"unknown token field":    {"upstream_model: Qwen/Qwen3-32B", "upstream_model: Qwen/Qwen3-32B\n    max_tokens_field: tokens"},
 	}
 	for name, c := range cases {
 		if err := mutate(t, c[0], c[1]); err == nil {

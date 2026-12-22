@@ -1,0 +1,14 @@
+{
+  "name": "surya-compat-servers",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Third-party MCP servers that make test-compat-mcp runs against. Never shipped with SURYA.",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@modelcontextprotocol/server-everything": "2.5.0",
+    "@modelcontextprotocol/server-filesystem": "2.5.0",
+    "@modelcontextprotocol/server-memory": "2.2.4",
+    "@modelcontextprotocol/server-sequential-thinking": "2.2.2",
+    "@playwright/mcp": "0.0.88"
+  }
+}

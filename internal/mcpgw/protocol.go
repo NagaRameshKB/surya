@@ -5,8 +5,12 @@ import (
 	"net/http"
 )
 
-// Version is the only MCP protocol revision this gateway speaks.
-const Version = "2026-07-28"
+// Version is the only MCP protocol revision this gateway serves, and the one it speaks to tool
+// servers. VersionLegacy is spoken only to servers the operator configured for it.
+const (
+	Version       = "2026-07-28"
+	VersionLegacy = "2025-11-25"
+)
 
 // JSON-RPC and MCP error codes. -32010..-32013 are SURYA's, in the implementation-defined
 // range -32000..-32019.

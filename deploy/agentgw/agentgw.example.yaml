@@ -23,6 +23,7 @@ mcp_servers:
   - {name: demo-ops, credential: none}
   # A server that needs a credential: `credential: environment` leases a 60-300 s token per
   # call from the backend the calling environment's secret_backend names (Rule 26, M6).
+  # A server that only speaks the older MCP 2025-11-25 needs `protocol: "2025-11-25"`.
 # Platform-defined secret backends; environments choose one by name (secret_backend).
 secret_backends:
   - name: idp-dev

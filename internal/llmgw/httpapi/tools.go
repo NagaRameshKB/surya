@@ -26,6 +26,11 @@ type wireToolCall struct {
 		Name      string `json:"name"`
 		Arguments string `json:"arguments"`
 	} `json:"function"`
+	Extra struct {
+		Google struct {
+			ThoughtSignature string `json:"thought_signature"`
+		} `json:"google"`
+	} `json:"extra_content"` // Google's field; clients of Gemini 3 send it back unchanged
 }
 
 func toolDefs(tools []wireTool) ([]llmgw.ToolDef, error) {
@@ -76,7 +81,9 @@ func toolCalls(calls []wireToolCall) ([]llmgw.ToolCall, error) {
 		if c.Type != "" && c.Type != "function" {
 			return nil, errDecode
 		}
-		out = append(out, llmgw.ToolCall{ID: c.ID, Name: c.Function.Name, Arguments: c.Function.Arguments})
+		out = append(out, llmgw.ToolCall{
+			ID: c.ID, Name: c.Function.Name, Arguments: c.Function.Arguments, Signature: c.Extra.Google.ThoughtSignature,
+		})
 	}
 	return out, nil
 }
@@ -88,6 +95,9 @@ func wireCalls(calls []llmgw.ToolCall, stream bool) []map[string]any {
 		m := map[string]any{
 			"id": c.ID, "type": "function",
 			"function": map[string]any{"name": c.Name, "arguments": c.Arguments},
+		}
+		if c.Signature != "" {
+			m["extra_content"] = map[string]any{"google": map[string]any{"thought_signature": c.Signature}}
 		}
 		if stream {
 			m["index"] = i

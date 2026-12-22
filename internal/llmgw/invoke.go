@@ -149,9 +149,13 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 		return Result{}, budgetErr(err)
 	}
 	d, err := g.Router.Route(router.Input{
-		Text: p.text, Turns: len(p.msgs), EstInTokens: estimateTokens(p.systemPrompt() + p.text), MaxTokens: int64(p.maxTokens),
+		Text: p.text, Turns: len(p.msgs), EstInTokens: p.estimate(), MaxTokens: int64(p.maxTokens),
 		Tainted: p.tainted, Quarantined: c.Quarantined, SLAms: g.SLAms, Headroom: headroom, Pinned: p.model,
+		ForcedTool: forcesTool(p.choice),
 	})
+	if errors.Is(err, router.ErrForcedTool) {
+		return Result{}, errors.Join(ErrForcedTool, err)
+	}
 	if errors.Is(err, router.ErrBudget) {
 		return Result{}, errors.Join(ErrBudgetExhausted, err)
 	}
@@ -264,6 +268,17 @@ func (p prepared) systemPrompt() string {
 // covers everything sent, the system prompt included, at 3 bytes per token: above the real
 // count for ordinary text, so reservations err on the safe side.
 func estimateTokens(s string) int64 { return int64(len(s)/3 + 1) }
+
+// estimate covers the whole request, tool call signatures included.
+func (p prepared) estimate() int64 {
+	n := estimateTokens(p.systemPrompt() + p.text)
+	for _, m := range p.msgs {
+		for _, c := range m.ToolCalls {
+			n += int64(len(c.Signature) / 3)
+		}
+	}
+	return n
+}
 
 // toolNames lists the offered tools for the audit record (definitions are in the digest).
 func toolNames(defs []ToolDef) []string {

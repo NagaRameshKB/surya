@@ -19,6 +19,7 @@ through the same verified path as any other change. No step is skipped to go fas
 | Go modules (`go.mod`) | Dependabot security + weekly updates; daily govulncheck | Dependabot PR |
 | Console npm packages (`web/package-lock.json`) | Dependabot; daily trivy | Dependabot PR |
 | Go build image (`Dockerfile`) | Dependabot `docker` | Dependabot PR |
+| MCP servers of the compatibility suite (`test/compat/servers`) | Dependabot; daily trivy (`make sec-vuln-compat`) | Dependabot PR. Not a PR gate: they never ship |
 | PostgreSQL, NATS, Temporal, Ollama (`deploy/compose`) | Dependabot `docker-compose`; daily trivy image scan (`make sec-images-third-party`) | Dependabot PR (the air-gap list derives from compose). Not a PR gate: upstream images often carry fixable CVEs even in their newest release, which would block every PR on something no PR can fix |
 | GitHub Actions | Dependabot | Dependabot PR |
 | Go toolchain / standard library | daily govulncheck (stdlib CVEs); `scripts/check-updates.sh` | `security-scan` issue: bump `toolchain` in `go.mod` and the `FROM golang:` line together |

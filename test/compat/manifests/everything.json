@@ -1,0 +1,93 @@
+{
+  "tools": [
+    {
+      "access_mode": "read",
+      "description": "Echoes a message",
+      "destructive": false,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "message": {
+            "description": "Message to echo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "name": "everything/echo",
+      "requires_hitl": false
+    },
+    {
+      "access_mode": "read",
+      "description": "Reads an argument that must also arrive as a header",
+      "destructive": false,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "region": {
+            "description": "A region name, e.g. eu-west. Mirrored into the Mcp-Param-Region HTTP header.",
+            "type": "string",
+            "x-mcp-header": "Region"
+          },
+          "repeat": {
+            "default": 1,
+            "description": "How many times to repeat the region in the result (1-3)",
+            "maximum": 3,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "region"
+        ],
+        "type": "object"
+      },
+      "name": "everything/get-header-params",
+      "requires_hitl": false
+    },
+    {
+      "access_mode": "write",
+      "description": "Raises a custom event",
+      "destructive": false,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "kind": {
+            "default": "event",
+            "description": "event: deliver a custom-event occurrence; error: send notifications/events/error and keep the streams open; terminate: send notifications/events/terminated and close the streams, and end webhook subscriptions with a terminated envelope",
+            "enum": [
+              "event",
+              "error",
+              "terminate"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "default": "Hello from trigger-event",
+            "description": "The event's message, or the reason given for an error or termination",
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "severity": {
+            "default": "info",
+            "description": "The event's severity, matched against each stream's minSeverity (kind event only)",
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "everything/trigger-event",
+      "requires_hitl": true
+    }
+  ]
+}
