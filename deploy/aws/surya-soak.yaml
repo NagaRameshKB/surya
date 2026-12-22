@@ -1,6 +1,6 @@
-# SURYA soak runner on AWS (docs/runbooks/soak-runner.md; docs/design/horizontal-scale.md, section 8).
-# One CloudFormation stack: GitHub OIDC trust, the launch and watch roles, the launch template, a
-# security group with no inbound rules, the report bucket and a budget alert. Check: cfn-lint.
+# SURYA soak runner (docs/runbooks/soak-runner.md, horizontal-scale.md section 8). Check: cfn-lint.
+# Trivy exceptions: AWS-0104 egress 80/443 anywhere (apt, GitHub, registries have no fixed ranges;
+# nothing inbound); AWS-0132 SSE-S3, not a KMS key (soak reports only, no customer data).
 AWSTemplateFormatVersion: '2010-09-09'
 Description: SURYA soak runner (OSS-05). Lets the soak workflow in GitHub launch one throw-away EC2 spot instance
   per run through GitHub OIDC (no AWS keys stored in GitHub). The instance runs the soak, writes its report to S3
@@ -56,7 +56,7 @@ Resources:
     Type: AWS::IAM::OIDCProvider
     Condition: CreateOidcProvider
     Properties: {Url: 'https://token.actions.githubusercontent.com', ClientIdList: [sts.amazonaws.com]}
-  ReportBucket:
+  ReportBucket:  #trivy:ignore:AVD-AWS-0132
     Type: AWS::S3::Bucket
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
@@ -111,10 +111,10 @@ Resources:
       GroupDescription: SURYA soak instance - no inbound, outbound 80/443 only
       VpcId: !Ref 'VpcId'
       SecurityGroupEgress:
-      - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS}
-      - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: Ubuntu apt mirrors}
-      - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIpv6: '::/0', Description: HTTPS IPv6}
-      - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIpv6: '::/0', Description: apt IPv6}
+      - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS}  #trivy:ignore:AVD-AWS-0104
+      - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: Ubuntu apt mirrors}  #trivy:ignore:AVD-AWS-0104
+      - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIpv6: '::/0', Description: HTTPS IPv6}  #trivy:ignore:AVD-AWS-0104
+      - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIpv6: '::/0', Description: apt IPv6}  #trivy:ignore:AVD-AWS-0104
       Tags: [{Key: Name, Value: surya-soak}, {Key: surya-soak, Value: 'true'}]
   LaunchTemplate:
     Type: AWS::EC2::LaunchTemplate
