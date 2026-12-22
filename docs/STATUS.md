@@ -5,6 +5,11 @@ within each section. Last updated: 2026-12-22.
 
 ## In flight
 
+- **OSS-04 compatibility suite (#41):** design proposed in `docs/design/compatibility-suite.md`,
+  waiting for approval. Ram chose OpenAI and Gemini, capped at $20 a month each (2026-12-22). A
+  trial of nine real MCP servers through the gateway found two gaps: `x-mcp-header` arguments are
+  not sent as headers, and servers that only speak MCP 2025-11-25 (Playwright) are unreachable.
+  The provider docs show three more, for OpenAI token and effort fields and Gemini signatures.
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
   by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37

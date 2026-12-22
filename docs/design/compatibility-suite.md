@@ -1,0 +1,173 @@
+# Design: real-provider and MCP compatibility suite (OSS-04, #41)
+
+Status: **proposed** 2026-12-22, waiting for Ram's approval. No code yet (CLAUDE.md, Rule 22).
+Ram chose OpenAI and Gemini (AI Studio key) and a cap of $20 a month per provider on 2026-12-22.
+That answers the provider and spend part of question 4 in
+[v0.2-plan.md](../requirements/v0.2-plan.md).
+
+## What was checked first
+
+SURYA has only ever met stand-in servers. Before designing the suite, nine of the ten proposed
+MCP servers were started at their current releases and called through the real `mcpgw.Gateway`
+(signed manifests, OPA, audit, approvals, a throw-away PostgreSQL). The model providers were
+checked against their documentation only: no API key was available.
+
+### MCP servers (run on 2026-12-22)
+
+| Server | Version | Result through the gateway |
+|---|---|---|
+| Everything | 2.5.0 | lists and calls work; **`get-header-params` fails** (gap G3); elicitation tools are refused, as designed (the gateway does not support `input_required`) |
+| Filesystem | 2.5.0 | read works; `write_file` pauses, is approved, then writes |
+| Memory | 2.2.4 | `create_entities` pauses, is approved, then `read_graph` shows it |
+| Sequential Thinking | 2.2.2 | works after approval (it declares itself not read-only) |
+| Git | 2026.12.18 | `git_status` works; `git_create_branch` pauses and is forwarded once approved |
+| Fetch | 2026.12.18 | forwarded; the server's own robots.txt refusal comes back as a tool error |
+| Time | 2026.12.18 | works |
+| GitHub | 1.14.0 | all 27 read-only tools register. Calls not run (no token); they are likely to hit G3, because the server lists `Mcp-Param-owner` and `Mcp-Param-repo` among its headers |
+| Playwright | 0.0.88 | **fails**: HTTP 400, "Server not initialized". It speaks MCP 2025-11-25 only (gap G4) |
+| Remote server | – | not run: this environment's network blocks it |
+
+All of these serve Streamable HTTP themselves, so no stdio bridge is needed. The four npm
+reference servers need Node 24. None of the tools was quarantined by the drift check.
+
+### Gaps found in the gateways
+
+| # | Gap | Evidence |
+|---|---|---|
+| G1 | **OpenAI:** the adapter sends `max_tokens`. OpenAI has deprecated it for `max_completion_tokens`, and GPT-5.x models are reported to answer 400. The gateway always sets a limit, so every call would be affected. | [API reference](https://developers.openai.com/api/reference/python/resources/chat/subresources/completions/methods/create); [report](https://dev.to/oolongtea2026/the-one-parameter-that-broke-every-gpt-5-call-5ead). Not yet confirmed on `gpt-6-luna` |
+| G2 | **OpenAI:** on Chat Completions, `gpt-6-luna` calls functions only with `reasoning_effort: none`, and its default is `medium`. The adapter never sends the field. | [model page](https://developers.openai.com/api/docs/models/gpt-6-luna.md) |
+| G3 | **MCP:** the gateway ignores `x-mcp-header`. The 2026-07-28 spec says clients MUST copy such arguments into `Mcp-Param-*` headers and servers MUST reject a call without them. | [spec](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http); reproduced with Everything |
+| G4 | **MCP:** servers that only speak 2025-11-25 (`initialize` and sessions) cannot be reached. | reproduced with Playwright |
+| G5 | **Gemini:** Gemini 3 models attach a thought signature to tool calls (`extra_content.google.thought_signature`) and reject the next turn without it. The gateway drops it. | [Google forum](https://discuss.ai.google.dev/t/openai-api-compatibility-broken-due-to-thought-signature-on-gemini-3-pro-preview/109823). Not yet confirmed on `gemini-3.5-flash-lite` |
+
+`gemini-2.5-flash-lite` would avoid G5, but since 18 September 2026 Google limits the 2.5 models
+to users who already used them ([changelog](https://ai.google.dev/gemini-api/docs/changelog)).
+New SURYA users could not repeat the result, so the suite uses `gemini-3.5-flash-lite`.
+
+## Decision
+
+### 1. Fix the gateway gaps first (PR A)
+
+- **G1, G2.** `openai_compatible` models get two optional settings in `gatewayconfig.v1.json`:
+  `max_tokens_field` (`max_tokens`, the default, or `max_completion_tokens`) and `effort`, which
+  exists for Anthropic today and gains `none`. With `effort` set, the adapter sends
+  `reasoning_effort`. Defaults do not change, so Ollama, vLLM and llama.cpp are unaffected.
+- **G3.** `mcpgw` reads `x-mcp-header` from the **signed** schema, never from the server's own
+  list, and sets the headers from the canonical arguments, encoded as the spec requires (Base64
+  form for anything that is not plain ASCII, which also stops header injection). A manifest with
+  an invalid annotation is refused at registration.
+- **G5.** Tool calls carry an opaque, size-limited provider signature. It goes to the client and
+  back as Google's `extra_content`, and is sent upstream only to a model whose config says it
+  uses signatures. It is never logged, traced or read as an instruction. If a live call shows
+  that `gemini-3.5-flash-lite` does not need it, this part is dropped.
+
+### 2. Older MCP servers, by opt-in (PR B)
+
+`mcp_servers[]` in the agentgw config gains `protocol: "2025-11-25"`; the default stays
+2026-07-28. For such a server each governed call opens its own session: `initialize`, the call,
+then `DELETE`. The gateway stays stateless, and policy, approval, audit, leases and the halt path
+do not change. The operator picks the version; a server can never talk the gateway down to it.
+Requests that the server sends on the stream are ignored. Cost: two or three extra round trips
+per call, and server state such as an open browser page does not survive between calls unless the
+server shares it (Playwright has `--shared-browser-context`).
+
+### 3. The suite (PR C)
+
+`test/compat/` (build tag `compat`), `make test-compat-mcp` and `make test-compat-llm`. Both run
+the real gateways from their shipped constructors, on a throw-away PostgreSQL.
+
+**Providers:** each feature is one row in the matrix.
+
+| Feature | Passes when |
+|---|---|
+| Completion | an answer and non-zero token usage come back, and the budget ledger is charged |
+| Streaming | more than one chunk arrives, usage is reported, the stream ends with `[DONE]` |
+| Tool calls | a forced tool call has valid arguments and the model answers after the result, streamed and not |
+| Failover | with a dead first model, the provider serves the call |
+| Caching | the same question again is a cache hit with no upstream call |
+| HITL | a write tool that the model asked for pauses, is approved, runs once, and the model finishes |
+
+Models: `gpt-6-luna`, `gemini-3.5-flash-lite`, and Ollama with a small open model on the runner
+(free, no key). Anthropic and vLLM are in the requirement too: the matrix lists them as **not
+tested** until there is an Anthropic key and a machine that can serve vLLM. #41 stays open for them.
+
+Tool results count as untrusted input, which SURYA routes only to models marked
+`injection_hardened`. The suite's own config sets that flag to reach the models under test. The
+shipped example configs will not, and the matrix will say it is not a security rating.
+
+**MCP servers:** discovery and drift check, a read call, a write call that pauses and runs once
+after approval, a wrong argument refused before it reaches the server, and an audit record for
+each call. Read-only servers show "n/a" for the write row. The tenth server is **Cloudflare
+Docs** (`https://docs.mcp.cloudflare.com/mcp`): public, apparently without an account, and
+[reported](https://contextiq.trango-compute.com/blog/mcp-2026-07-28-spec-stateless-server-discover)
+to speak 2026-07-28. Its first run in CI has to confirm both.
+
+Manifests are written once from each pinned version, reviewed, committed under
+`test/compat/manifests/`, and signed with a test key at run time. Risk levels are set by us, not
+copied from the server. When a version bump changes a tool, the drift check fails the row, which
+is the behaviour an operator would see.
+
+Assertions check structure, never wording, because model output varies. A call is retried once
+only on 429 or 5xx, and the matrix then marks the row "passed on retry".
+
+### 4. The nightly workflow
+
+`.github/workflows/compat.yml`: nightly and by hand, on `main` only, Actions pinned by SHA.
+
+| Job | Runs | Has |
+|---|---|---|
+| `providers` | SURYA's own code only | environment `compat`: `OPENAI_API_KEY`, `GEMINI_API_KEY` |
+| `mcp` | third-party servers | no provider keys; the job's read-only `GITHUB_TOKEN` for the GitHub server only |
+| `report` | the matrix and issue scripts | `contents: write`, `issues: write`; no keys, no third-party code |
+
+Third-party code and provider keys never share a job. npm packages are installed from a lock file
+with `--ignore-scripts`, Python packages with `--require-hashes`, and the GitHub server through
+the Go checksum database. Dependabot bumps all three.
+
+**Spending.** Three limits, tightest first: a fixed number of calls with small `max_tokens`;
+SURYA's own budget ledger, set to $0.20 per provider per run, which refuses further calls; and
+Ram's $20 cap at the provider. About 25 calls of 800 input and 200 output tokens cost roughly
+$0.02 a night on Gemini ($0.30 / $2.50 per million tokens) and less than $0.01 on OpenAI ($0.10 /
+$0.50), so under $1 a month each. The ledger limit bounds nightly runs at about $6 a month each.
+
+**Results.** `report` writes the matrix (Markdown, JSON, SVG, with the date of the run) to a
+data-only branch, `compat-results`. The README shows the SVG and links to the table. The workflow
+therefore never pushes to `main`. A failed row opens one issue labelled `compat`, or comments on
+the open one, like `scan-report.sh`. A missing key shows "not run", never "pass". Error text is
+passed through the PII redactor and never includes request headers.
+
+## Threats
+
+| Threat | Control |
+|---|---|
+| A compromised MCP package steals the provider keys | separate jobs; the keys exist only in `providers` |
+| A pull request reads the keys | no `pull_request` trigger; the `compat` environment allows `main` only |
+| A run spends without limit | call count, SURYA budget, provider cap |
+| A hostile server result changes the report | `report` reads JSON checked against a schema and escapes every value |
+| Header injection through a tool argument (G3) | the spec's Base64 form, tested with CR/LF and non-ASCII input |
+| A server downgrades the protocol (G4) | the version comes from config only |
+
+## Tests (regression gates)
+
+| Test | Suite |
+|---|---|
+| G1, G2, G5: request bodies per setting, signature round trip, not sent to other models, size limit | unit, `internal/llmgw` |
+| G3: header set, nested, omitted when null, encoded, invalid annotation refused | unit, `internal/mcpgw` and `registry/tools`; attack in `test/dast` |
+| G4: handshake, session closed on error and on halt, server requests ignored, no downgrade | unit, `internal/mcpgw`; attack in `test/dast` |
+| Matrix and issue scripts: pass, fail, not run, hostile text | tooling |
+| Workflow: no job has both keys and third-party code | tooling |
+
+## Open decisions
+
+- **D1.** Support 2025-11-25 servers by opt-in (PR B)? Recommended: many servers have not moved
+  yet, and Playwright is on the list. Otherwise Playwright is listed as "not supported".
+- **D2.** Ship with OpenAI, Gemini and Ollama, and list Anthropic and vLLM as "not tested"?
+  Recommended.
+- **D3.** Publish results on the `compat-results` branch? Recommended, because `main` takes
+  changes only through pull requests, and a pull request every night would be noise.
+
+## Order
+
+PR A (G1, G2, G3, G5), PR B (G4), PR C (suite, workflow, README matrix, runbook).
+PR C needs the `compat` environment and its two secrets for its first provider run; everything
+else can be built and tested without them.
