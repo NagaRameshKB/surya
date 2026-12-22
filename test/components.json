@@ -36,7 +36,7 @@
     "surya-demo": {"quickstart": ["TestQuickstartWalkthrough", "TestQuickstartMockModelOutageFailsClosed"]}
   },
   "modules": {
-    "a2agw": {"dast": ["TestA2AIsolationAndCards"]},
+    "a2agw": {"chaos": ["TestPostgresOutageAgentRunStart"], "dast": ["TestA2AIsolationAndCards"]},
     "agentgw": {"chaos": ["TestNATSOutageHaltsToolCalls"], "dast": ["TestAgentGatewayAuthentication"], "integration": ["TestAgentSlice"], "web": ["TestConsoleInBrowser"]},
     "audit": {"chaos": ["TestPostgresOutageNoActionWithoutAudit"], "rls": ["TestAuditLedgerIsAppendOnly", "TestAuditScopeRules"], "integration": ["TestVerticalSlice"]},
     "authn": {"chaos": ["TestIdPOutageNoNewSessions"], "dast": ["TestAuthenticationAttacks"], "integration": ["TestVerticalSlice"]},

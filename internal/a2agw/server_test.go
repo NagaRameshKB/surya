@@ -208,4 +208,30 @@ func TestSendRefusals(t *testing.T) {
 	}
 }
 
+// A policy check that cannot be evaluated (the database holding the environment's kind and
+// profile is down) refuses the run as 503, so clients know to retry; a denial stays 403.
+func TestSendPolicyOutageIsUnavailableNotForbidden(t *testing.T) {
+	f := newA2A(t)
+	az, err := authz.New(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookup := errors.New("dial tcp 10.0.0.5:5432: connection refused")
+	az.Kinds = func(context.Context, string, string) (string, error) { return "", lookup }
+	f.srv.Authz = az
+	peer := f.as("dev", "peer-a", "developer")
+	code, out := f.do(peer, "POST", "/message:send", msg, "1.0")
+	if code != http.StatusServiceUnavailable || errReason(out) != "UNAVAILABLE" || strings.Contains(mustJSON(out), "5432") {
+		t.Fatalf("send with the policy lookup down: %d %v", code, out)
+	}
+	lookup = authz.ErrUnknownEnvironment // a decision, not an outage
+	if code, out := f.do(peer, "POST", "/message:send", msg, "1.0"); code != http.StatusForbidden {
+		t.Fatalf("send to an unknown environment: %d %v", code, out)
+	}
+	var n int
+	if err := f.db.Admin.QueryRow(context.Background(), `SELECT count(*) FROM surya.a2a_tasks`).Scan(&n); err != nil || n != 0 || len(f.runs.started) != 0 {
+		t.Fatalf("refused sends left %d tasks and %d runs (%v)", n, len(f.runs.started), err)
+	}
+}
+
 func mustJSON(v any) string { b, _ := json.Marshal(v); return string(b) }

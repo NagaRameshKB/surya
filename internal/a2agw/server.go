@@ -115,13 +115,19 @@ func notFound(w http.ResponseWriter) {
 	writeErr(w, http.StatusNotFound, "NOT_FOUND", "TASK_NOT_FOUND", "task not found")
 }
 
-func (s *Server) allowed(ctx context.Context, action string) bool {
+// allowed reports whether the caller may perform action in its own environment. An error means
+// the policy could not be evaluated (its environment lookup needs the database): never allowed,
+// but not a denial either, so send can answer 503 instead of 403.
+func (s *Server) allowed(ctx context.Context, action string) (bool, error) {
 	p, err := tenancy.From(ctx)
 	if err != nil {
-		return false
+		return false, nil // no principal: a plain denial
 	}
 	d, err := s.Authz.Decide(ctx, action, authz.Resource{TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind})
-	return err == nil && d.Allow
+	if err != nil {
+		return false, err
+	}
+	return d.Allow, nil
 }
 
 type sendRequest struct {
@@ -178,7 +184,13 @@ func (r sendRequest) goal() (string, bool) {
 
 func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if !s.allowed(ctx, "run.start") {
+	may, err := s.allowed(ctx, "run.start")
+	if err != nil {
+		s.log().Error("a2a policy check failed", "err", err.Error())
+		writeErr(w, http.StatusServiceUnavailable, "UNAVAILABLE", "UNAVAILABLE", "unavailable")
+		return
+	}
+	if !may {
 		writeErr(w, http.StatusForbidden, "PERMISSION_DENIED", "PERMISSION_DENIED", "not permitted")
 		return
 	}
@@ -230,7 +242,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) get(w http.ResponseWriter, r *http.Request) {
-	if !s.allowed(r.Context(), "run.read") {
+	if may, err := s.allowed(r.Context(), "run.read"); err != nil || !may {
 		notFound(w) // a caller without read rights learns nothing either
 		return
 	}
@@ -245,7 +257,7 @@ func (s *Server) get(w http.ResponseWriter, r *http.Request) {
 func (s *Server) cancel(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id, ok := strings.CutSuffix(r.PathValue("op"), ":cancel")
-	if !ok || !s.allowed(ctx, "run.start") {
+	if may, err := s.allowed(ctx, "run.start"); !ok || err != nil || !may {
 		notFound(w)
 		return
 	}
