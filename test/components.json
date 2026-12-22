@@ -16,6 +16,8 @@
     "postgres": {"chaos": ["TestPostgresOutageNoActionWithoutAudit", "TestLLMGatewayPostgresOutageNoCallWithoutAudit"]},
     "nats": {"chaos": ["TestNATSOutageHaltsToolCalls", "TestLLMGatewayNATSOutageRefusesCalls"]},
     "temporal": {"chaos": ["TestTemporalOutageRefusesNewWork"]},
+    "temporal-schema": {"chaos": ["TestTemporalOutageRefusesNewWork"], "quickstart": ["TestQuickstartWalkthrough"]},
+    "temporal-namespace": {"chaos": ["TestTemporalOutageRefusesNewWork"], "quickstart": ["TestQuickstartWalkthrough"]},
     "ollama": {"chaos": ["TestLLMProviderOutageFailsClosed"]},
     "idp": {"chaos": ["TestIdPOutageNoNewSessions"]},
     "dex": {"quickstart": ["TestQuickstartDexOutageFailsClosed"]}

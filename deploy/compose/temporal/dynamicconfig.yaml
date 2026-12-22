@@ -1,0 +1,3 @@
+# Temporal dynamic config for the compose server (temporalio/server reads it at start and
+# polls it for changes). Empty: Temporal's defaults. Keys: https://docs.temporal.io/references/dynamic-configuration
+{}

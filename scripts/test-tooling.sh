@@ -154,10 +154,8 @@ csvc() { POSTGRES_PASSWORD=x TEMPORAL_DB_PASSWORD=x SURYA_ADMIN_DSN=x SURYA_DB_D
 if command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then
   grep -q 'verify_and_map: true' deploy/compose/config/nats.conf && grep -q 'user: "CN=surya-gw"' deploy/compose/config/nats.conf \
     && ok "compose NATS authenticates clients by certificate" || ko "compose NATS accepts anonymous clients"
-  t="$(csvc temporal)"
-  [[ "$(jq -r '.environment.TEMPORAL_TLS_REQUIRE_CLIENT_AUTH' <<<"$t")" == true && "$(jq -r '.environment.SQL_TLS_ENABLED' <<<"$t")" == true ]] \
-    && ok "compose Temporal requires mutual TLS and a TLS database link" || ko "compose Temporal without mutual TLS"
-  [[ "$(jq -r '.environment.POSTGRES_USER' <<<"$t")" == surya_temporal ]] && ok "compose Temporal uses its own database role" || ko "compose Temporal uses the superuser"
+  scripts/test-temporal-compose.sh >/dev/null && ok "compose Temporal: mutual TLS, own role, setup jobs (scripts/test-temporal-compose.sh)" \
+    || ko "compose Temporal tests fail (scripts/test-temporal-compose.sh)"
   [[ "$(jq -c '.networks | keys' <<<"$(csvc ollama)")" == '["models"]' ]] \
     && ok "compose model server is isolated from NATS, Temporal and PostgreSQL" || ko "compose model server shares the data network"
 else

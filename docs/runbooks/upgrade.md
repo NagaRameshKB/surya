@@ -44,6 +44,26 @@ Compose pins PostgreSQL, NATS, Temporal and Ollama by digest, and Dependabot pro
 ([patching.md](patching.md)). Most need nothing beyond `docker compose pull` and `up -d`. Two
 need a step after the restart:
 
+**Temporal.** Compose runs three services at one Temporal version: `temporal-schema`
+(`temporalio/admin-tools`, moves the database schema), `temporal` (`temporalio/server`) and
+`temporal-namespace` (creates the `surya` namespace, applies `TEMPORAL_RETENTION`). Dependabot
+bumps their digests together. `docker compose up -d` runs the schema job first, so a patch or the
+next minor version needs nothing more. Temporal supports data only between consecutive minor
+versions: never skip one.
+
+*From `temporalio/auto-setup` 1.29 (compose files before this change).* The databases, role and
+certificates stay. Move one minor version at a time, each a full `up` before the next:
+
+1. Back up the `temporal` and `temporal_visibility` databases ([backup-restore.md](backup-restore.md)).
+2. Stop the old service: `docker compose stop temporal`.
+3. For each of `1.30.10`, `1.31.7`, `1.32.4`, then this release's `1.33.0`: set the tag (and its
+   digest, from `docker buildx imagetools inspect temporalio/server:<tag>`) on the three Temporal
+   services in `compose.yaml`, then
+   `docker compose up -d temporal-namespace` and wait until `docker compose ps -a` shows
+   `temporal-namespace` exited 0. Check `docker compose logs temporal-schema` ends with
+   "at this image's schema version".
+4. `docker compose up -d` starts the gateways against Temporal 1.33.
+
 **pgvector major version (for example 0.8 to 1.0).** The image carries the new extension
 library, but each database keeps the old extension version until it is updated. As the DBA:
 ```sql
