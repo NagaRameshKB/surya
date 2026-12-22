@@ -204,10 +204,15 @@ func TestRelayConnectionLimitAndIdle(t *testing.T) {
 	if _, err := c.Read(make([]byte, 1)); err == nil {
 		t.Error("idle connection still open")
 	}
-	// Its slot is free again.
-	if _, err := f.dial(t, f.ca, "surya-gw", nil); err != nil {
-		t.Errorf("slot not released after idle close: %v", err)
+	// Its slot is free again. The relay closes the client connection before its handler
+	// returns and gives the slot back, so the client can see EOF first: wait, bounded.
+	var err2 error
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		if _, err2 = f.dial(t, f.ca, "surya-gw", nil); err2 == nil {
+			return
+		}
 	}
+	t.Errorf("slot not released within 2 s of the idle close: %v", err2)
 }
 
 func TestRelayRunStopsWithContext(t *testing.T) {
