@@ -3,6 +3,7 @@
 package chaos
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -46,4 +47,30 @@ func TestPostgresOutageClientRuns(t *testing.T) {
 	waitFor(t, "the halt to stop the client run", func() bool {
 		return strings.Contains(call(run.ID).body, "-32014")
 	})
+}
+
+// Starting an agent run over A2A with PostgreSQL down is refused as an outage (503, retry),
+// not as a denial (403), leaves no task behind, and works again when the database returns.
+// The database goes down before the first request: a warm environment cache (envmgr.ProfileTTL)
+// would let the policy check pass and hide the lookup failure.
+func TestPostgresOutageAgentRunStart(t *testing.T) {
+	tg := start(t)
+	peer := tg.tok("peer-a", "developer")
+	send := func(tok string) reply {
+		return tg.send("POST", "/message:send", tok, `{"message":{"messageId":"m","role":"ROLE_USER","parts":[{"text":"status?"}]}}`,
+			map[string]string{"A2A-Version": "1.0"})
+	}
+	tg.pg.cut()
+	if r := send(peer); r.status != 503 || !strings.Contains(r.body, "UNAVAILABLE") {
+		t.Fatalf("run start with the database down: %d %s", r.status, r.body)
+	}
+	tg.pg.restore()
+	var tasks int
+	if err := tg.db.Admin.QueryRow(context.Background(), `SELECT count(*) FROM surya.a2a_tasks`).Scan(&tasks); err != nil || tasks != 0 {
+		t.Fatalf("a refused start left %d tasks (%v)", tasks, err)
+	}
+	waitFor(t, "run starts to recover", func() bool { return send(peer).status == 200 })
+	if r := send(tg.tok("vic", "viewer")); r.status != 403 {
+		t.Fatalf("a denial must stay a denial: %d %s", r.status, r.body)
+	}
 }
