@@ -1,6 +1,5 @@
 # SURYA soak runner (docs/runbooks/soak-runner.md, horizontal-scale.md section 8). Check: cfn-lint.
-# Trivy exceptions: AWS-0104 egress 80/443 anywhere (apt, GitHub, registries have no fixed ranges;
-# nothing inbound); AWS-0132 SSE-S3, not a KMS key (soak reports only, no customer data).
+# Trivy exceptions: AWS-0104 egress 80/443 anywhere (apt, GitHub, registries: no fixed ranges); AWS-0132 SSE-S3.
 AWSTemplateFormatVersion: '2010-09-09'
 Description: SURYA soak runner (OSS-05). Lets the soak workflow in GitHub launch one throw-away EC2 spot instance
   per run through GitHub OIDC (no AWS keys stored in GitHub). The instance runs the soak, writes its report to S3
@@ -178,11 +177,12 @@ Resources:
             Effect: Allow
             Action: ec2:RunInstances
             Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:launch-template/${LaunchTemplate}'
-          - Sid: CanonicalImagesOnly
+          - Sid: ImageFromTemplateOnly  # the template resolves Canonical's SSM parameter; ec2:Owner did not match
             Effect: Allow
             Action: ec2:RunInstances
-            Resource: !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}::image/*'
-            Condition: {StringEquals: {'ec2:Owner': '099720109477'}}
+            Resource: [!Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}::image/*', !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}::snapshot/*']
+            Condition:
+              ArnEquals: {'ec2:LaunchTemplate': !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:launch-template/${LaunchTemplate}'}
           - Sid: ThisVpcsSubnetsOnly
             Effect: Allow
             Action: ec2:RunInstances
