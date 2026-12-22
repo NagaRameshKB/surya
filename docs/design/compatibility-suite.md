@@ -2,7 +2,8 @@
 
 Status: **proposed** 2026-12-22, waiting for Ram's approval. No code yet (CLAUDE.md, Rule 22).
 Ram chose OpenAI and Gemini (AI Studio key) and a cap of $20 a month per provider on 2026-12-22.
-That answers the provider and spend part of question 4 in
+Ram can also get an Anthropic key, so Anthropic is tested too, with the same limits. That
+answers the provider and spend part of question 4 in
 [v0.2-plan.md](../requirements/v0.2-plan.md).
 
 ## What was checked first
@@ -39,6 +40,7 @@ reference servers need Node 24. None of the tools was quarantined by the drift c
 | G3 | **MCP:** the gateway ignores `x-mcp-header`. The 2026-07-28 spec says clients MUST copy such arguments into `Mcp-Param-*` headers and servers MUST reject a call without them. | [spec](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http); reproduced with Everything |
 | G4 | **MCP:** servers that only speak 2025-11-25 (`initialize` and sessions) cannot be reached. | reproduced with Playwright |
 | G5 | **Gemini:** Gemini 3 models attach a thought signature to tool calls (`extra_content.google.thought_signature`) and reject the next turn without it. The gateway drops it. | [Google forum](https://discuss.ai.google.dev/t/openai-api-compatibility-broken-due-to-thought-signature-on-gemini-3-pro-preview/109823). Not yet confirmed on `gemini-3.5-flash-lite` |
+| G6 | **Anthropic:** on every request with tools the adapter sends `thinking: disabled`. Claude Opus 5.5 and Sonnet 5.5, the two models in our shipped example config, answer 400 to that, as do Opus 5.6 and Sonnet 5.6. They also refuse a forced tool choice (`required` or a named tool). | [migration guide](https://platform.claude.com/docs/en/models/sonnet-5-5/migration-guide). Not yet confirmed with a live call |
 
 `gemini-2.5-flash-lite` would avoid G5, but since 18 September 2026 Google limits the 2.5 models
 to users who already used them ([changelog](https://ai.google.dev/gemini-api/docs/changelog)).
@@ -60,6 +62,15 @@ New SURYA users could not repeat the result, so the suite uses `gemini-3.5-flash
   back as Google's `extra_content`, and is sent upstream only to a model whose config says it
   uses signatures. It is never logged, traced or read as an instruction. If a live call shows
   that `gemini-3.5-flash-lite` does not need it, this part is dropped.
+- **G6.** Anthropic models get an optional `thinking: always` setting, for models that cannot turn
+  it off. The adapter then leaves adaptive thinking on for tool requests and, as today, sends no
+  earlier thinking blocks back, for every turn alike. The router does not offer such a model a
+  request that forces a tool choice; if no other model fits, the caller gets a clear error. The
+  shipped example config sets it for its two Claude models. Without the setting nothing changes.
+  Anthropic advises returning the thinking blocks in a tool loop. They are only valid while the
+  system prompt is unchanged, and SURYA adds its untrusted-content instruction to it as soon as
+  a tool result arrives, so returning them could fail the call. The cost is that the model loses
+  its earlier reasoning between tool steps. The live Sonnet row has to confirm this works.
 
 ### 2. Older MCP servers, by opt-in (PR B)
 
@@ -87,13 +98,15 @@ the real gateways from their shipped constructors, on a throw-away PostgreSQL.
 | Caching | the same question again is a cache hit with no upstream call |
 | HITL | a write tool that the model asked for pauses, is approved, runs once, and the model finishes |
 
-Models: `gpt-6-luna`, `gemini-3.5-flash-lite`, and Ollama with a small open model on the runner
-(free, no key). Anthropic and vLLM are in the requirement too: the matrix lists them as **not
-tested** until there is an Anthropic key and a machine that can serve vLLM. #41 stays open for them.
+Models: `gpt-6-luna`, `gemini-3.5-flash-lite`, `claude-haiku-5-5`, and Ollama with a small open
+model on the runner (free, no key). Haiku 5.5 still accepts disabled thinking and forced tools, so
+it cannot show G6. The tool-call row therefore also runs on `claude-sonnet-5-5`, with the tool
+choice left to the model. vLLM is in the requirement too: the matrix lists it as **not tested**
+until there is a machine that can serve it, and #41 stays open for it.
 
 Tool results count as untrusted input, which SURYA routes only to models marked
 `injection_hardened`. The suite's own config sets that flag to reach the models under test. The
-shipped example configs will not, and the matrix will say it is not a security rating.
+matrix will say that it is not a security rating, and the flag does not change in the shipped configs.
 
 **MCP servers:** discovery and drift check, a read call, a write call that pauses and runs once
 after approval, a wrong argument refused before it reaches the server, and an audit record for
@@ -116,7 +129,7 @@ only on 429 or 5xx, and the matrix then marks the row "passed on retry".
 
 | Job | Runs | Has |
 |---|---|---|
-| `providers` | SURYA's own code only | environment `compat`: `OPENAI_API_KEY`, `GEMINI_API_KEY` |
+| `providers` | SURYA's own code only | environment `compat`: `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` |
 | `mcp` | third-party servers | no provider keys; the job's read-only `GITHUB_TOKEN` for the GitHub server only |
 | `report` | the matrix and issue scripts | `contents: write`, `issues: write`; no keys, no third-party code |
 
@@ -127,8 +140,9 @@ the Go checksum database. Dependabot bumps all three.
 **Spending.** Three limits, tightest first: a fixed number of calls with small `max_tokens`;
 SURYA's own budget ledger, set to $0.20 per provider per run, which refuses further calls; and
 Ram's $20 cap at the provider. About 25 calls of 800 input and 200 output tokens cost roughly
-$0.02 a night on Gemini ($0.30 / $2.50 per million tokens) and less than $0.01 on OpenAI ($0.10 /
-$0.50), so under $1 a month each. The ledger limit bounds nightly runs at about $6 a month each.
+$0.02 a night on Gemini ($0.30 / $2.50 per million tokens) and less than $0.01 on OpenAI and on
+Haiku 5.5 (both $0.10 / $0.50). The Sonnet 5.5 row ($2 / $10) adds about $0.02 for four calls. That
+is about $1 a month or less each. The ledger limit bounds nightly runs at about $6 a month each.
 
 **Results.** `report` writes the matrix (Markdown, JSON, SVG, with the date of the run) to a
 data-only branch, `compat-results`. The README shows the SVG and links to the table. The workflow
@@ -151,6 +165,7 @@ passed through the PII redactor and never includes request headers.
 
 | Test | Suite |
 |---|---|
+| G6: thinking per setting, no forced choice sent, router skips the model, clear error | unit, `internal/llmgw` |
 | G1, G2, G5: request bodies per setting, signature round trip, not sent to other models, size limit | unit, `internal/llmgw` |
 | G3: header set, nested, omitted when null, encoded, invalid annotation refused | unit, `internal/mcpgw` and `registry/tools`; attack in `test/dast` |
 | G4: handshake, session closed on error and on halt, server requests ignored, no downgrade | unit, `internal/mcpgw`; attack in `test/dast` |
@@ -161,13 +176,13 @@ passed through the PII redactor and never includes request headers.
 
 - **D1.** Support 2025-11-25 servers by opt-in (PR B)? Recommended: many servers have not moved
   yet, and Playwright is on the list. Otherwise Playwright is listed as "not supported".
-- **D2.** Ship with OpenAI, Gemini and Ollama, and list Anthropic and vLLM as "not tested"?
+- **D2.** Ship with OpenAI, Gemini, Anthropic and Ollama, and list vLLM as "not tested"?
   Recommended.
 - **D3.** Publish results on the `compat-results` branch? Recommended, because `main` takes
   changes only through pull requests, and a pull request every night would be noise.
 
 ## Order
 
-PR A (G1, G2, G3, G5), PR B (G4), PR C (suite, workflow, README matrix, runbook).
-PR C needs the `compat` environment and its two secrets for its first provider run; everything
+PR A (G1, G2, G3, G5, G6), PR B (G4), PR C (suite, workflow, README matrix, runbook).
+PR C needs the `compat` environment and its three secrets for its first provider run; everything
 else can be built and tested without them.
