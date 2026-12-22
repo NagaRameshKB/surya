@@ -204,8 +204,14 @@ func TestRelayConnectionLimitAndIdle(t *testing.T) {
 	if _, err := c.Read(make([]byte, 1)); err == nil {
 		t.Error("idle connection still open")
 	}
-	// Its slot is free again.
-	if _, err := f.dial(t, f.ca, "surya-gw", nil); err != nil {
+	// Its slot is free again. The relay closes the connection first and frees the slot a moment
+	// later, so a redial in between is still refused: wait for the slot, not for the close.
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err = f.dial(t, f.ca, "surya-gw", nil); err == nil || time.Now().After(deadline) {
+			break
+		}
+	}
+	if err != nil {
 		t.Errorf("slot not released after idle close: %v", err)
 	}
 }
