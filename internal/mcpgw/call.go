@@ -47,6 +47,10 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	if err != nil {
 		return nil, rpcErr(codeInvalidParams, "arguments do not match the tool schema", nil)
 	}
+	headers, err := paramHeaders(t.InputSchema, canon)
+	if err != nil {
+		return nil, rpcErr(codeInvalidParams, "an argument cannot be sent as the header this tool asks for", nil)
+	}
 	digest := signing.Digest(canon)
 	requester, runID := pr.Subject, ""
 	if pr.HasRole("agent_runtime") && p.metaString(metaOnBehalfOf) != "" {
@@ -98,7 +102,7 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	if t.Protocol == "a2a" {
 		return g.delegate(ctx, t, canon, digest, approvalID, delegationChain(pr, p))
 	}
-	return g.forward(ctx, t, canon, digest, approvalID)
+	return g.forward(ctx, t, canon, headers, digest, approvalID)
 }
 
 // halted is the -32014 answer. Its scope tells a client whether this run is over ("run") or
@@ -143,7 +147,9 @@ func (g *Gateway) gate(ctx context.Context, t tools.Tool, digest string, canon [
 }
 
 // forward audits, leases a credential and calls the upstream server named by the registry.
-func (g *Gateway) forward(ctx context.Context, t tools.Tool, args json.RawMessage, digest, approvalID string) (any, *rpcError) {
+func (g *Gateway) forward(ctx context.Context, t tools.Tool, args json.RawMessage, headers map[string]string,
+	digest, approvalID string,
+) (any, *rpcError) {
 	if _, ok := g.Backends[t.Server]; !ok {
 		g.log().Error("tool call refused", "tool", t.Name, "err", errNoBackend.Error())
 		return nil, rpcErr(codeUnavailable, "server not configured", nil)
@@ -168,8 +174,10 @@ func (g *Gateway) forward(ctx context.Context, t tools.Tool, args json.RawMessag
 	defer release()
 	cctx, cancel := context.WithTimeout(ctx, g.callTimeout())
 	defer cancel()
-	raw, err := g.Upstream.Do(cctx, t.ServerURL, bearer, "tools/call", shortName(t.Name),
-		map[string]any{"name": shortName(t.Name), "arguments": args})
+	raw, err := g.Upstream.Do(cctx, UpstreamCall{
+		URL: t.ServerURL, Bearer: bearer, Method: "tools/call", Name: shortName(t.Name), Headers: headers,
+		Params: map[string]any{"name": shortName(t.Name), "arguments": args},
+	})
 	if err != nil {
 		g.result(ctx, callID, t.Name, digest, nil, err.Error())
 		if g.Halt != nil {

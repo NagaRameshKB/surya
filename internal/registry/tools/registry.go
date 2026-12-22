@@ -121,6 +121,9 @@ func (r *Registry) RegisterTx(ctx context.Context, tx pgx.Tx, manifestJSON []byt
 	var m manifest
 	_ = json.Unmarshal(canon, &m)
 	schema, _ := canonical(m.InputSchema)
+	if _, err := HeaderParams(schema); err != nil {
+		return Tool{}, err
+	}
 	t := Tool{
 		Name: m.Name, Server: strings.SplitN(m.Name, "/", 2)[0], ServerURL: m.Server, Description: m.Description,
 		AccessMode: m.AccessMode, Destructive: m.Destructive, RequiresHITL: m.RequiresHITL,

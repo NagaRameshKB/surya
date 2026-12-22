@@ -21,7 +21,7 @@ func (g *Gateway) reconcile(ctx context.Context, server string) {
 		return
 	}
 	defer release()
-	raw, err := g.Upstream.Do(ctx, ts[0].ServerURL, bearer, "tools/list", "", map[string]any{})
+	raw, err := g.Upstream.Do(ctx, UpstreamCall{URL: ts[0].ServerURL, Bearer: bearer, Method: "tools/list"})
 	if err != nil {
 		g.log().Warn("drift check skipped", "server", server, "err", err.Error())
 		return

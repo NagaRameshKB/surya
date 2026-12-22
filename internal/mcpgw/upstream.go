@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"mime"
 	"net/http"
 	"strings"
@@ -40,17 +41,29 @@ func (u *Upstream) limit() int64 {
 	return 1 << 20
 }
 
+// UpstreamCall is one MCP request to a tool server.
+type UpstreamCall struct {
+	URL     string
+	Bearer  string // "" sends no credential
+	Method  string
+	Name    string // Mcp-Name, for tools/call
+	Params  map[string]any
+	Headers map[string]string // encoded Mcp-Param-* headers
+}
+
 // Do sends one MCP request and returns its result object.
-func (u *Upstream) Do(ctx context.Context, url, bearer, method, name string, p map[string]any) (json.RawMessage, error) {
+func (u *Upstream) Do(ctx context.Context, c UpstreamCall) (json.RawMessage, error) {
+	p := map[string]any{}
+	maps.Copy(p, c.Params)
 	p["_meta"] = map[string]any{
 		metaVersion: Version, metaCapabilities: map[string]any{},
 		"io.modelcontextprotocol/clientInfo": map[string]string{"name": "surya-mcpgw", "version": "m3"},
 	}
-	body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": method, "params": p})
+	body, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": 1, "method": c.Method, "params": p})
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.URL, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -58,12 +71,15 @@ func (u *Upstream) Do(ctx context.Context, url, bearer, method, name string, p m
 	h.Set("Content-Type", "application/json")
 	h.Set("Accept", "application/json, text/event-stream")
 	h.Set("MCP-Protocol-Version", Version)
-	h.Set("Mcp-Method", method)
-	if name != "" {
-		h.Set("Mcp-Name", name)
+	h.Set("Mcp-Method", c.Method)
+	if c.Name != "" { // manifest names are plain ASCII, so no encoding is needed
+		h.Set("Mcp-Name", c.Name)
 	}
-	if bearer != "" {
-		h.Set("Authorization", "Bearer "+bearer)
+	for k, v := range c.Headers {
+		h.Set(k, v)
+	}
+	if c.Bearer != "" {
+		h.Set("Authorization", "Bearer "+c.Bearer)
 	}
 	resp, err := u.Client.Do(req)
 	if err != nil {

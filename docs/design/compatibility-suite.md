@@ -1,6 +1,7 @@
 # Design: real-provider and MCP compatibility suite (OSS-04, #41)
 
-Status: **proposed** 2026-12-22, waiting for Ram's approval. No code yet (CLAUDE.md, Rule 22).
+Status: **approved** by Ram on 2026-12-22, decisions D1 to D3 as recommended. PR A is built;
+PR B and PR C follow.
 Ram chose OpenAI and Gemini (AI Studio key) and a cap of $20 a month per provider on 2026-12-22.
 Ram can also get an Anthropic key, so Anthropic is tested too, with the same limits. That
 answers the provider and spend part of question 4 in
@@ -57,8 +58,9 @@ New SURYA users could not repeat the result, so the suite uses `gemini-3.5-flash
 - **G3.** `mcpgw` reads `x-mcp-header` from the **signed** schema, never from the server's own
   list, and sets the headers from the canonical arguments, encoded as the spec requires (Base64
   form for anything that is not plain ASCII, which also stops header injection). A manifest with
-  an invalid annotation is refused at registration.
-- **G5.** Tool calls carry an opaque, size-limited provider signature. It goes to the client and
+  an invalid annotation is refused at registration. The gateway removes the annotation from its
+  own `tools/list`, because it reads arguments from the body: its clients need not send headers.
+- **G5.** (`tool_call_signatures: true`) Tool calls carry an opaque, size-limited provider signature. It goes to the client and
   back as Google's `extra_content`, and is sent upstream only to a model whose config says it
   uses signatures. It is never logged, traced or read as an instruction. If a live call shows
   that `gemini-3.5-flash-lite` does not need it, this part is dropped.
@@ -172,13 +174,12 @@ passed through the PII redactor and never includes request headers.
 | Matrix and issue scripts: pass, fail, not run, hostile text | tooling |
 | Workflow: no job has both keys and third-party code | tooling |
 
-## Open decisions
+## Decisions (Ram, 2026-12-22: all as recommended)
 
-- **D1.** Support 2025-11-25 servers by opt-in (PR B)? Recommended: many servers have not moved
-  yet, and Playwright is on the list. Otherwise Playwright is listed as "not supported".
-- **D2.** Ship with OpenAI, Gemini, Anthropic and Ollama, and list vLLM as "not tested"?
-  Recommended.
-- **D3.** Publish results on the `compat-results` branch? Recommended, because `main` takes
+- **D1.** Support 2025-11-25 servers by opt-in (PR B): yes. Many servers have not moved
+  yet, and Playwright is on the list.
+- **D2.** Ship with OpenAI, Gemini, Anthropic and Ollama, and list vLLM as "not tested": yes.
+- **D3.** Publish results on the `compat-results` branch: yes, because `main` takes
   changes only through pull requests, and a pull request every night would be noise.
 
 ## Order

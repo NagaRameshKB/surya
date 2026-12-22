@@ -5,12 +5,13 @@ within each section. Last updated: 2026-12-22.
 
 ## In flight
 
-- **OSS-04 compatibility suite (#41):** design proposed in `docs/design/compatibility-suite.md`,
-  waiting for approval. Ram chose OpenAI and Gemini, capped at $20 a month each (2026-12-22). A
-  trial of nine real MCP servers through the gateway found two gaps: `x-mcp-header` arguments are
-  not sent as headers, and servers that only speak MCP 2025-11-25 (Playwright) are unreachable.
-  The provider docs show four more: OpenAI token and effort fields, Gemini signatures, and
-  Claude 5.5 models refusing tool requests with thinking disabled. Anthropic is tested too.
+- **OSS-04 compatibility suite (#41):** design approved 2026-12-22
+  (`docs/design/compatibility-suite.md`): OpenAI, Gemini and Anthropic capped at $20 a month each,
+  plus keyless Ollama; vLLM listed as not tested. PR A built (PR #96): `max_tokens_field`,
+  `effort`, `tool_call_signatures` and `thinking: always` per model, a router that skips models
+  refusing a forced tool choice, and `x-mcp-header` arguments sent as `Mcp-Param-*`. The provider
+  parts follow the providers' documentation; live calls come with the suite. Next: PR B (opt-in
+  MCP 2025-11-25 servers), PR C (nightly suite; needs the `compat` environment and three secrets).
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
   by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37

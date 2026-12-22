@@ -198,7 +198,7 @@ func (g *Gateway) list(ctx context.Context, server string) (any, *rpcError) {
 	out := make([]map[string]any, 0, len(ts))
 	for _, t := range ts {
 		out = append(out, map[string]any{
-			"name": shortName(t.Name), "description": t.Description, "inputSchema": t.InputSchema,
+			"name": shortName(t.Name), "description": t.Description, "inputSchema": tools.WithoutHeaderParams(t.InputSchema),
 			"annotations": map[string]bool{"readOnlyHint": t.AccessMode == "read", "destructiveHint": t.Destructive},
 		})
 	}
