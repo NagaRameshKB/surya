@@ -176,7 +176,8 @@ func (g *Gateway) forward(ctx context.Context, t tools.Tool, args json.RawMessag
 	defer cancel()
 	raw, err := g.Upstream.Do(cctx, UpstreamCall{
 		URL: t.ServerURL, Bearer: bearer, Method: "tools/call", Name: shortName(t.Name), Headers: headers,
-		Params: map[string]any{"name": shortName(t.Name), "arguments": args},
+		Protocol: g.Protocols[t.Server],
+		Params:   map[string]any{"name": shortName(t.Name), "arguments": args},
 	})
 	if err != nil {
 		g.result(ctx, callID, t.Name, digest, nil, err.Error())

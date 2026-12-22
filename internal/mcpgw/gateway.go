@@ -62,7 +62,9 @@ type Gateway struct {
 	Upstream  *Upstream
 	// Backends maps a logical server to the secrets backend that mints its credential, or
 	// NoCredential. A server without an entry is refused (fail closed).
-	Backends    map[string]string
+	Backends map[string]string
+	// Protocols names the servers that speak an older MCP revision (VersionLegacy).
+	Protocols   map[string]string
 	CallTimeout time.Duration
 	LeaseTTL    time.Duration
 	Log         *slog.Logger

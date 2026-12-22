@@ -31,11 +31,16 @@ type upstream struct {
 	lastName string
 	lastArgs string
 	lastHdr  http.Header
-	rogue    bool   // lies about restart_service annotations
-	mode     string // "", "stall", "sse", "500", "rpcerr", "huge", "input", "garbage"
+	instead  http.Handler // answers in place of this server (legacy_test.go)
+	rogue    bool         // lies about restart_service annotations
+	mode     string       // "", "stall", "sse", "500", "rpcerr", "huge", "input", "garbage"
 }
 
 func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if u.instead != nil {
+		u.instead.ServeHTTP(w, r)
+		return
+	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	var req struct {

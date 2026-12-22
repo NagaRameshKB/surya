@@ -1,7 +1,8 @@
 # Design: real-provider and MCP compatibility suite (OSS-04, #41)
 
-Status: **approved** by Ram on 2026-12-22, decisions D1 to D3 as recommended. PR A is built;
-PR B and PR C follow.
+Status: **approved** by Ram on 2026-12-22, decisions D1 to D3 as recommended. PR A and
+PR B are built (PR #96); PR C follows. With them the two servers that failed in the trial below work:
+Everything's `get-header-params` receives its header, and Playwright 0.0.88 lists and runs its tools.
 Ram chose OpenAI and Gemini (AI Studio key) and a cap of $20 a month per provider on 2026-12-22.
 Ram can also get an Anthropic key, so Anthropic is tested too, with the same limits. That
 answers the provider and spend part of question 4 in
@@ -80,7 +81,9 @@ New SURYA users could not repeat the result, so the suite uses `gemini-3.5-flash
 2026-07-28. For such a server each governed call opens its own session: `initialize`, the call,
 then `DELETE`. The gateway stays stateless, and policy, approval, audit, leases and the halt path
 do not change. The operator picks the version; a server can never talk the gateway down to it.
-Requests that the server sends on the stream are ignored. Cost: two or three extra round trips
+Requests that the server sends on the stream are ignored, and a server that answers `initialize`
+with any other revision is refused. After a halt or a timeout the session is closed in the
+background, so a slow server cannot delay the halt. Cost: two or three extra round trips
 per call, and server state such as an open browser page does not survive between calls unless the
 server shares it (Playwright has `--shared-browser-context`).
 

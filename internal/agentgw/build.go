@@ -91,9 +91,9 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	rec := audit.Recorder{DB: d.DB}
 	b := &Built{HITL: &hitl.Store{DB: d.DB, Authz: az, TTL: time.Duration(cfg.HITLTTLSeconds) * time.Second}}
 	b.Traces, b.OTLP = buildTraces(ctx, cfg, d)
-	backends := map[string]string{}
+	backends, protocols := map[string]string{}, map[string]string{}
 	for _, s := range cfg.MCPServers {
-		backends[s.Name] = s.Credential
+		backends[s.Name], protocols[s.Name] = s.Credential, s.Protocol
 	}
 	up := d.Upstream
 	if up == nil {
@@ -113,7 +113,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	b.Runs = &runs.Store{DB: d.DB, Authz: az}
 	b.MCP = &mcpgw.Gateway{
 		Registry: reg, Authz: az, Approvals: b.HITL, Runs: b.Runs,
-		Leases: broker, Audit: rec, Upstream: mcpgw.NewUpstream(up), Backends: backends,
+		Leases: broker, Audit: rec, Upstream: mcpgw.NewUpstream(up), Backends: backends, Protocols: protocols,
 		CallTimeout: time.Duration(cfg.CallTimeoutSeconds) * time.Second, Log: d.Log,
 		Halt: d.Plane.State, Governor: d.Plane.Bus,
 	}
