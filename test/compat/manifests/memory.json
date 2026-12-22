@@ -1,0 +1,76 @@
+{
+  "tools": [
+    {
+      "access_mode": "read",
+      "description": "Reads the knowledge graph",
+      "destructive": false,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "entityTypes": {
+            "description": "Return only entities whose entityType is one of these (exact match), and only the relations that touch one of them. Omit to return every entity.",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "observationLimit": {
+            "description": "Return at most this many observations per entity (the first ones, in the order they were added) and add each entity's total as observationCount. Use 0 for names, types and counts only: a cheap overview of a large graph, after which open_nodes reads the entities you need in full. Omit to return every observation.",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "memory/read_graph",
+      "requires_hitl": false
+    },
+    {
+      "access_mode": "write",
+      "description": "Adds entities to the knowledge graph",
+      "destructive": false,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "entities": {
+            "description": "The entities to create, each with a name unique in the graph",
+            "items": {
+              "properties": {
+                "entityType": {
+                  "description": "The type of the entity",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The name of the entity",
+                  "type": "string"
+                },
+                "observations": {
+                  "description": "An array of observation contents associated with the entity",
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "name",
+                "entityType",
+                "observations"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entities"
+        ],
+        "type": "object"
+      },
+      "name": "memory/create_entities",
+      "requires_hitl": true
+    }
+  ]
+}

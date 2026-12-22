@@ -9,7 +9,8 @@
     "web": "test/web",
     "bench": "test/bench",
     "quickstart": "test/quickstart",
-    "sandbox": "test/sandbox"
+    "sandbox": "test/sandbox",
+    "compat": "test/compat"
   },
   "helpers": ["testpg", "testoidc", "testnats"],
   "dependencies": {

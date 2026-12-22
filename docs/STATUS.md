@@ -7,12 +7,14 @@ within each section. Last updated: 2026-12-22.
 
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22
   (`docs/design/compatibility-suite.md`): OpenAI, Gemini and Anthropic capped at $20 a month each,
-  plus keyless Ollama; vLLM listed as not tested. PR A and B built (PR #96):
+  plus keyless Ollama; vLLM listed as not tested. PRs A, B and C built (PR #96):
   `max_tokens_field`, `effort`, `tool_call_signatures` and `thinking: always` per model, a router
   that skips models refusing a forced tool choice, `x-mcp-header` arguments sent as `Mcp-Param-*`,
-  and opt-in MCP 2025-11-25 servers (`mcp_servers[].protocol`, one session per call). Playwright
-  and Everything work with them; the provider parts follow the providers' documentation until the
-  suite makes live calls. Next: PR C (nightly suite; needs the `compat` environment, three secrets).
+  and opt-in MCP 2025-11-25 servers (`mcp_servers[].protocol`, one session per call). The nightly
+  suite is `test/compat` + `.github/workflows/compat.yml` (runbook `docs/runbooks/compatibility.md`):
+  nine of ten MCP servers pass locally; no live provider call yet. Next: Ram adds the `compat`
+  environment with three keys, then the first run confirms the provider options (G1, G2, G5, G6)
+  and Cloudflare Docs. #41 stays open for vLLM.
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
   by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37
@@ -53,8 +55,6 @@ within each section. Last updated: 2026-12-22.
 
 ## Next (unscheduled; each needs a design doc and approval first)
 
-- **Real-world testing:** real model providers and third-party MCP servers. Publish the results
-  in the README.
 - **Scalability gaps** (from the component review on 2026-12-13):
   5. No load or soak test beyond the kill-switch benchmark.
 - **PostgreSQL 16 → 18 `pg_upgrade` tooling:** designed in `docs/design/postgres-18-upgrade.md`.

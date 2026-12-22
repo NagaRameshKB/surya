@@ -1,7 +1,7 @@
 # Design: real-provider and MCP compatibility suite (OSS-04, #41)
 
-Status: **approved** by Ram on 2026-12-22, decisions D1 to D3 as recommended. PR A and
-PR B are built (PR #96); PR C follows. With them the two servers that failed in the trial below work:
+Status: **approved** by Ram on 2026-12-22, decisions D1 to D3 as recommended. PRs A, B
+and C are built (PR #96); the first live provider run waits for the `compat` environment. With them the two servers that failed in the trial below work:
 Everything's `get-header-params` receives its header, and Playwright 0.0.88 lists and runs its tools.
 Ram chose OpenAI and Gemini (AI Studio key) and a cap of $20 a month per provider on 2026-12-22.
 Ram can also get an Anthropic key, so Anthropic is tested too, with the same limits. That
@@ -134,11 +134,13 @@ only on 429 or 5xx, and the matrix then marks the row "passed on retry".
 
 | Job | Runs | Has |
 |---|---|---|
-| `providers` | SURYA's own code only | environment `compat`: `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` |
+| `providers` | SURYA's own code only; writes against our own small MCP server | environment `compat`: `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` |
+| `local-models` | Ollama, from the pinned compose image | no provider keys |
 | `mcp` | third-party servers | no provider keys; the job's read-only `GITHUB_TOKEN` for the GitHub server only |
 | `report` | the matrix and issue scripts | `contents: write`, `issues: write`; no keys, no third-party code |
 
-Third-party code and provider keys never share a job. npm packages are installed from a lock file
+Third-party code and provider keys never share a job (built with a fourth job, so that Ollama
+does not run beside the keys). npm packages are installed from a lock file
 with `--ignore-scripts`, Python packages with `--require-hashes`, and the GitHub server through
 the Go checksum database. Dependabot bumps all three.
 
@@ -165,6 +167,16 @@ passed through the PII redactor and never includes request headers.
 | A hostile server result changes the report | `report` reads JSON checked against a schema and escapes every value |
 | Header injection through a tool argument (G3) | the spec's Base64 form, tested with CR/LF and non-ASCII input |
 | A server downgrades the protocol (G4) | the version comes from config only |
+
+## Found while building PR C (2026-12-22)
+
+- Nine servers pass every row that applies, GitHub 1.14.0 included: it reads this repository
+  through the gateway with the `Mcp-Param-*` headers of G3. Cloudflare Docs is unreachable from
+  the development network, so its manifest is unconfirmed until the first nightly run.
+- GitHub 1.14.0 refuses `get_file_contents` on repositories with SHA-256 object ids, such as this
+  one ("malformed Git blob SHA"). That is a limit of the server; the suite uses `list_branches`.
+- `make test-compat-self` runs on every pull request: a stand-in model with one defect at a time
+  proves that each provider check can fail, and that both spending limits in our hands hold.
 
 ## Tests (regression gates)
 

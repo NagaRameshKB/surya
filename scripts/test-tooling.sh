@@ -212,10 +212,10 @@ plan() { (cd "$rp" && EVENT=$1 REF=$2 INPUT_VERSION=${3:-} "$OLDPWD/scripts/rele
 [[ "$(plan push refs/tags/v1.x)" == "release=false "* ]] && ok "non-semver tag not released" || ko "non-semver tag released"
 
 echo "== workflows that run DB tests install PostgreSQL 18 + pgvector first"
-for wf in ci release; do
+for wf in ci release compat; do
   f=".github/workflows/$wf.yml"
   pg=$(grep -n 'scripts/install-pg18.sh' "$f" | head -1 | cut -d: -f1)
-  db=$(grep -nE 'run: .*make (test-unit|verify-all)' "$f" | head -1 | cut -d: -f1)
+  db=$(grep -nE 'run: .*make (test-unit|verify-all|test-compat-self)' "$f" | head -1 | cut -d: -f1)
   [[ -n "$pg" && -n "$db" && "$pg" -lt "$db" ]] && ok "$wf.yml installs PostgreSQL 18 before its DB tests" ||
     ko "$wf.yml runs DB tests without scripts/install-pg18.sh first"
 done
@@ -292,5 +292,6 @@ echo "== regression gates (docs/design/regression-gates.md)"
 if out=$(scripts/test-regression-gates.sh 2>&1); then ok "regression gates: $(tail -1 <<<"$out")"
 else grep '^FAIL' <<<"$out"; ko "regression gates: $(tail -1 <<<"$out")"; fi
 
+scripts/test-compat-scripts.sh && ok "compatibility suite scripts pass" || ko "compatibility suite scripts fail"
 echo "tooling tests: $pass passed, $fail failed"
 (( fail == 0 ))

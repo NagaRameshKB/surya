@@ -1,0 +1,61 @@
+{
+  "tools": [
+    {
+      "access_mode": "read",
+      "description": "Reads a text file",
+      "destructive": false,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "head": {
+            "description": "If provided, returns only the first N lines of the file",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "description": "The file to read as text. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+            "type": "string"
+          },
+          "tail": {
+            "description": "If provided, returns only the last N lines of the file",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "name": "filesystem/read_text_file",
+      "requires_hitl": false
+    },
+    {
+      "access_mode": "write",
+      "description": "Creates or overwrites a file",
+      "destructive": true,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "content": {
+            "description": "The complete text the file will contain, replacing any it had",
+            "type": "string"
+          },
+          "path": {
+            "description": "The file to create, or to overwrite if it exists; its parent directory must exist. Absolute, or relative to an allowed directory; it must resolve inside the allowed directories.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "type": "object"
+      },
+      "name": "filesystem/write_file",
+      "requires_hitl": true
+    }
+  ]
+}

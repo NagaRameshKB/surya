@@ -1,0 +1,25 @@
+{
+  "tools": [
+    {
+      "access_mode": "write",
+      "description": "Opens a page in the browser",
+      "destructive": true,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "description": "The URL to navigate to",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "playwright/browser_navigate",
+      "requires_hitl": true
+    }
+  ]
+}

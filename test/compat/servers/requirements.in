@@ -1,0 +1,5 @@
+# Third-party MCP servers for make test-compat-mcp. Regenerate requirements.txt with:
+#   uv pip compile --universal --python-version 3.12 --generate-hashes requirements.in -o requirements.txt
+mcp-server-fetch==2026.12.18
+mcp-server-git==2026.12.18
+mcp-server-time==2026.12.18
