@@ -5,7 +5,7 @@
 # is mounted from the customer's CA bundle at runtime (SSL_CERT_FILE).
 # Build image pinned by digest on the FROM line itself, so Dependabot can update it.
 # Built natively and cross-compiled for the target platform (no emulation for arm64).
-FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
 ARG TARGETOS=linux TARGETARCH=amd64
 WORKDIR /src
 ENV CGO_ENABLED=0 GOFLAGS=-trimpath GOTOOLCHAIN=local
