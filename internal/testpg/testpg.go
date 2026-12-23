@@ -28,6 +28,9 @@ type DB struct {
 	adminCf *pgx.ConnConfig
 }
 
+// The advisory lock that serialises migrations across test packages (roles are cluster-wide).
+const lockSQL, unlockSQL = `SELECT pg_advisory_lock(7419)`, `SELECT pg_advisory_unlock(7419)`
+
 // New creates and migrates a fresh database and drops it when the test ends.
 func New(t testing.TB) *DB {
 	t.Helper()
@@ -43,10 +46,10 @@ func New(t testing.TB) *DB {
 	}
 	defer root.Close(ctx)
 	// Roles are cluster-wide; serialise migrations across concurrently running test packages.
-	if _, err := root.Exec(ctx, `SELECT pg_advisory_lock(7419)`); err != nil {
+	if _, err := root.Exec(ctx, lockSQL); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _, _ = root.Exec(context.Background(), `SELECT pg_advisory_unlock(7419)`) }()
+	defer func() { _, _ = root.Exec(context.Background(), unlockSQL) }()
 
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
@@ -80,6 +83,27 @@ func New(t testing.TB) *DB {
 		}
 	})
 	return db
+}
+
+// LockMigrations serialises a test's own migration runs with every other test package's:
+// roles are cluster-wide, and two migrations creating or granting them at once fail with
+// "tuple concurrently updated". It takes the advisory lock New takes, on the same server
+// database (advisory locks are per database), and returns the unlock.
+func LockMigrations(t testing.TB) func() {
+	t.Helper()
+	ctx := context.Background()
+	root, err := pgx.Connect(ctx, os.Getenv("SURYA_TEST_PG_DSN"))
+	if err != nil {
+		t.Fatalf("testpg: connect admin: %v", err)
+	}
+	if _, err := root.Exec(ctx, lockSQL); err != nil {
+		_ = root.Close(ctx)
+		t.Fatal(err)
+	}
+	return func() {
+		_, _ = root.Exec(ctx, unlockSQL)
+		_ = root.Close(ctx)
+	}
 }
 
 // ConnConfigAs returns a connection config for user on this database.

@@ -46,13 +46,18 @@ func TestAgentRegistrationBackfill(t *testing.T) {
 			before[n] = &fstest.MapFile{Data: raw}
 		}
 	}
-	if _, err := dbmigrate.Apply(ctx, conn, before); err != nil {
-		t.Fatal(err)
+	// The migrations create and grant cluster-wide roles: run them under testpg's lock, or a
+	// test package migrating at the same time fails one of them ("tuple concurrently updated").
+	unlock := testpg.LockMigrations(t)
+	_, err = dbmigrate.Apply(ctx, conn, before)
+	if err == nil {
+		_, err = conn.Exec(ctx, oldInstall)
 	}
-	if _, err := conn.Exec(ctx, oldInstall); err != nil {
-		t.Fatal(err)
+	if err == nil {
+		_, err = dbmigrate.Apply(ctx, conn, migrations.FS)
 	}
-	if _, err := dbmigrate.Apply(ctx, conn, migrations.FS); err != nil {
+	unlock()
+	if err != nil {
 		t.Fatal(err)
 	}
 	for what, c := range map[string]struct{ sql, want string }{
