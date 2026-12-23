@@ -31,10 +31,16 @@ type Auditor interface {
 	Record(ctx context.Context, ev audit.Event) error
 }
 
+// RunLimiter is satisfied by *runs.Store: nil only while the run in ctx is within the limits of
+// the agent's record.
+type RunLimiter interface {
+	Live(ctx context.Context, a authz.Agent, toolCalls int) error
+}
+
 // Budget is satisfied by *budget.Ledger.
 type Budget interface {
-	Headroom(ctx context.Context) (int64, error)
-	Reserve(ctx context.Context, amount int64) (budget.Reservation, error)
+	Headroom(ctx context.Context, a budget.Agent) (int64, error)
+	Reserve(ctx context.Context, amount int64, a budget.Agent) (budget.Reservation, error)
 	Settle(ctx context.Context, r budget.Reservation, actual int64) error
 }
 
@@ -78,6 +84,7 @@ type Gateway struct {
 	Models   map[string]ModelEntry
 	Failover *Failover
 	Prompts  PromptLoader // nil: calls naming an agent are refused
+	Runs     RunLimiter   // nil: agents held to their record are refused
 	Governor Governor     // nil: no supervisory admission (single-process tests only)
 	Log      *slog.Logger
 

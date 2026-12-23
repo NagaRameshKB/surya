@@ -38,8 +38,8 @@ func TestUnregisteredAgentsRefusedByModelGateway(t *testing.T) {
 	run := func(subject string) map[string]string { // a run as surya-agentgw records it
 		id := ""
 		if err := tg.db.Admin.QueryRow(context.Background(), `INSERT INTO surya.agent_runs (tenant_id, environment_id, id, agent,
-			requested_by, state, kind, started_at, updated_at) VALUES ($1, $2, gen_random_uuid(), 'a', $3, 'TASK_STATE_WORKING', 'client', now(), now())
-			RETURNING id::text`, ids[0], ids[1], subject).Scan(&id); err != nil {
+			requested_by, state, kind, started_at, updated_at) VALUES ($1, $2, gen_random_uuid(), $4, $3, 'TASK_STATE_WORKING', 'client', now(), now())
+			RETURNING id::text`, ids[0], ids[1], subject, strings.TrimPrefix(subject, "svc-")).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
 		return map[string]string{"X-Surya-Run-Id": id}

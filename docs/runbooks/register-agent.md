@@ -95,8 +95,21 @@ Where registration is required, a registered agent is also held to its record:
   version than the reviewed one is refused: release the new version first.
 - **Functions offered to a model.** Only its recorded tools, named `server__tool`, and its
   `local_tools`. Anything else is refused.
+- **Budget.** Its model calls must fit its own month and its own run limit, and the environment's budget
+  on top. Otherwise the model gateway answers 402.
+- **Run limits.** After `max_run_minutes`, or at the tool call after `max_tool_calls`, the run ends as
+  failed and does nothing more: `-32014` with scope `run`, or 403 `run_ended` from the model gateway.
+  A call already under way finishes. The agent may start a new run.
 - **Agents that SURYA runs** use the tools of their record. `a2a.allowed_tools` in the gateway's
   configuration applies only in `report` environments.
+
+A tenant admin can lower an agent's month in one environment, down to 0, and back up to the reviewed
+amount. More than that needs a release. `GET` shows the limit and what is spent:
+
+```bash
+curl -X PUT "$AGENTGW/v1/agents/refund-assistant/budget" -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"limit_micro_usd": 50000000}'
+```
 
 With `required`, people's own logins are refused too, and so is an agent's login that holds a second
 SURYA role. Experiments belong in a `report` environment. To close an environment, bind the logins

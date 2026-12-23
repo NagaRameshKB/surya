@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/llmgw/budget"
+	"github.com/NagaRameshKB/surya/internal/runs"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -52,5 +54,38 @@ func TestRegisteredAgentIsTakenFromTheLogin(t *testing.T) {
 	c.Agent = "judge"
 	if _, err := f.gw.Invoke(tenancy.WithPrincipal(context.Background(), p), c, nil); err != nil || az.asked.Agent != "" {
 		t.Fatalf("in process: %v, policy asked about %q", err, az.asked.Agent)
+	}
+}
+
+type fakeRuns struct{ err error }
+
+func (f *fakeRuns) Live(context.Context, authz.Agent, int) error { return f.err }
+
+// An agent held to its record spends its own budget, and a run that is over gets nothing, not
+// even a cached answer.
+func TestRunAndBudgetOfTheRecord(t *testing.T) {
+	f := newGW(t)
+	a := authz.Agent{Registration: "required", Name: "refunds", MonthMicroUSD: 200, RunMicroUSD: 20}
+	f.gw.Authz = &agentAuthz{agent: a}
+	if _, err := f.gw.Invoke(f.ctx, userCall("one"), nil); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("no run registry: %v", err)
+	}
+	r := &fakeRuns{}
+	f.gw.Runs = r
+	if _, err := f.gw.Invoke(f.ctx, userCall("one"), nil); err != nil || f.budget.payer != (budget.Agent{Name: "refunds", MonthLimit: 200, RunLimit: 20}) {
+		t.Fatalf("%v, paid by %+v", err, f.budget.payer)
+	}
+	for _, c := range []struct{ got, want error }{
+		{runs.ErrOver, ErrRunEnded}, {runs.ErrOver, ErrForbidden}, {runs.ErrNotFound, ErrForbidden}, {runs.ErrUnavailable, ErrUnavailable},
+	} {
+		r.err = c.got
+		if res, err := f.gw.Invoke(f.ctx, userCall("one"), nil); !errors.Is(err, c.want) || res.CacheHit {
+			t.Errorf("%v: %v", c.got, err)
+		}
+	}
+	a.Registration = "report"
+	f.gw.Authz = &agentAuthz{agent: a}
+	if _, err := f.gw.Invoke(f.ctx, userCall("two"), nil); err != nil || f.budget.payer.Name != "" {
+		t.Fatalf("report environment: %v, paid by %+v", err, f.budget.payer)
 	}
 }

@@ -63,11 +63,15 @@ type fakeBudget struct {
 	headroom, reserved, spent int64
 	headErr, resErr           error
 	settled                   int
+	payer                     budget.Agent // of the last reservation
 }
 
-func (f *fakeBudget) Headroom(context.Context) (int64, error) { return f.headroom, f.headErr }
+func (f *fakeBudget) Headroom(context.Context, budget.Agent) (int64, error) {
+	return f.headroom, f.headErr
+}
 
-func (f *fakeBudget) Reserve(_ context.Context, a int64) (budget.Reservation, error) {
+func (f *fakeBudget) Reserve(_ context.Context, a int64, who budget.Agent) (budget.Reservation, error) {
+	f.payer = who
 	if f.resErr != nil {
 		return budget.Reservation{}, f.resErr
 	}

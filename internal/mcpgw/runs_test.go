@@ -87,6 +87,10 @@ type downRuns struct{}
 
 func (downRuns) Check(context.Context, string) error { return runs.ErrUnavailable }
 
+func (downRuns) Live(context.Context, authz.Agent, int) error { return runs.ErrUnavailable }
+
+func (downRuns) CountTool(context.Context, authz.Agent) error { return runs.ErrUnavailable }
+
 type openPlane struct{}
 
 func (openPlane) Halted(context.Context) error { return nil }

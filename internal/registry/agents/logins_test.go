@@ -255,7 +255,8 @@ func TestLookupCarriesTheRecord(t *testing.T) {
 	}
 	r, _ := f.resolver("required")
 	a, err := r.Lookup(f.who("dev", "svc", "", "agent_client"))
-	if err != nil || !a.Enforced() || !a.External || a.HasPrompt || a.Version != "sha256:abc" || !a.ForceHITL["pay/read"] ||
+	if err != nil || !a.Enforced() || !a.External || a.HasPrompt || a.Version != "sha256:abc" ||
+		a.MonthMicroUSD != 200 || a.RunMicroUSD != 20 || a.MaxRun != time.Hour || a.MaxToolCalls != 9 || !a.ForceHITL["pay/read"] ||
 		!slices.Equal(a.Tools, []string{"pay/read"}) || !slices.Equal(a.Functions, []string{"tax", "pay__read"}) {
 		t.Fatalf("%+v %v", a, err)
 	}

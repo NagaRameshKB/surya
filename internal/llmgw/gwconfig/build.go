@@ -145,7 +145,7 @@ func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, erro
 	g := &llmgw.Gateway{
 		Authz: az, Audit: llmgw.PGAuditor{DB: d.DB}, Budget: &budget.Ledger{DB: d.DB},
 		Router: &router.Router{}, Models: map[string]llmgw.ModelEntry{},
-		Failover: &llmgw.Failover{Halt: d.Halt}, Governor: d.Gov, Log: d.Log, CacheSecret: ck,
+		Failover: &llmgw.Failover{Halt: d.Halt}, Runs: &runs.Store{DB: d.DB}, Governor: d.Gov, Log: d.Log, CacheSecret: ck,
 		Scope:            cache.Scope{CommitSHA: cfg.CommitSHA, PolicyVersion: PolicyVersion()},
 		DefaultMaxTokens: 1024, MaxTokensCap: cfg.Router.MaxTokensCap, SLAms: cfg.Router.LatencySLAms,
 	}

@@ -381,3 +381,18 @@ Second part, tools and runs:
 - **New client runs** ask the kill switch and the governor first, in every environment.
 - **Built-in agents over A2A** get their tools from the record in `required` environments. An
   unregistered or edited one is refused before a task exists.
+
+Third part, budgets and run limits:
+
+- **The limit is read from the signed record**, not from a budget row, so a changed row cannot raise
+  it. `surya.agent_budgets` holds only what was spent and is reserved in a month;
+  `surya.agent_budget_limits` holds a tenant admin's lower limit, and the smaller one applies.
+- **One transaction** reserves the run, the agent's month and the environment's month, always in that
+  order, so parallel runs neither overspend nor block each other for good.
+- **Limits read the run's row on every model and tool call.** The 30 second cache for client runs only
+  answers whose run it is. A cached model answer is refused too once the run is over.
+- **A call under way finishes.** The limit stops the next call. Nobody is asked to approve a tool call
+  that the run can no longer make.
+- **Built-in agents** have the same limits: their next call is refused and the run ends as failed.
+  Time spent waiting for a person counts towards `max_run_minutes`.
+- **Only where required**, like the tool list: in a `report` environment only the environment's budget applies.

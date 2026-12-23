@@ -128,7 +128,7 @@ func TestRejectsMalformedRequests(t *testing.T) {
 
 func TestErrorMapping(t *testing.T) {
 	cases := map[error]int{
-		llmgw.ErrBadRequest: 400, llmgw.ErrForbidden: 403, llmgw.ErrBudgetExhausted: 402,
+		llmgw.ErrBadRequest: 400, llmgw.ErrForbidden: 403, llmgw.ErrRunEnded: 403, llmgw.ErrBudgetExhausted: 402,
 		llmgw.ErrNoCandidate: 422, llmgw.ErrHalted: 503, llmgw.ErrUnavailable: 503,
 		llmgw.ErrAllFailed: 502, llmgw.ErrStreamBroken: 502, context.Canceled: 504,
 		&llmgw.ProviderError{Status: 400}: 502, errors.New("pq: secret internal detail 10.1.2.3"): 500,
@@ -210,5 +210,13 @@ func TestStreaming(t *testing.T) {
 	sseEvent(&b, map[string]any{"a": "<b>"})
 	if !strings.Contains(b.String(), `\u003cb\u003e`) { // HTML-escaped: inert if ever rendered
 		t.Fatalf("sse encoding %q", b.String())
+	}
+}
+
+// A client can tell a run that reached its limit from a plain refusal, and must not retry it.
+func TestRunEndedSaysSo(t *testing.T) {
+	w := do(New(&fakeInv{err: errors.Join(llmgw.ErrRunEnded, errors.New("detail"))}, allow, quiet()), "POST", "/v1/chat/completions", "application/json", okBody)
+	if b := w.Body.String(); w.Code != 403 || !strings.Contains(b, `"type":"run_ended"`) || !strings.Contains(b, `"scope":"run"`) || strings.Contains(b, "detail") {
+		t.Fatalf("%d %s", w.Code, b)
 	}
 }
