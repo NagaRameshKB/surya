@@ -3,12 +3,13 @@
 // the Helm chart, the production Compose file or the air-gap bundle.
 //
 //	surya-demo llm -listen :8443 -cert f -key f -client-ca f -allow-cn surya-gw,surya-agentgw
-//	surya-demo mcp -listen :443 -cert f -key f
+//	surya-demo mcp -listen :443 -cert f -key f [-sts-clients surya-agentgw]
 //
 // llm is a deterministic OpenAI-compatible model (chat completions and embeddings) scripted
 // for the core-ops-demo triage agent, so no API key or model download is needed. mcp is the
 // demo-ops MCP server (read_metrics, restart_service). Both listen with TLS 1.3 and hybrid
 // post-quantum key exchange only; llm also requires a client certificate from the gateways.
+// mcp -sts-clients adds a demo token-exchange service (sts.go) for the soak's secret leases.
 package main
 
 import (
@@ -44,7 +45,7 @@ func main() {
 
 type options struct {
 	listen, cert, key, clientCA string
-	allowCN                     []string
+	allowCN, stsClients         []string
 }
 
 func run(ctx context.Context, args []string, stderr io.Writer) error {
@@ -55,20 +56,28 @@ func run(ctx context.Context, args []string, stderr io.Writer) error {
 	fs := flag.NewFlagSet("surya-demo "+mode, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	var o options
-	var allow string
+	var allow, stsClients string
 	fs.StringVar(&o.listen, "listen", "", "listen address, e.g. :8443")
 	fs.StringVar(&o.cert, "cert", "", "server certificate (PEM)")
 	fs.StringVar(&o.key, "key", "", "server key (PEM)")
 	fs.StringVar(&o.clientCA, "client-ca", "", "require client certificates from this CA (llm)")
 	fs.StringVar(&allow, "allow-cn", "", "client certificate common names allowed, comma-separated (llm)")
+	fs.StringVar(&stsClients, "sts-clients", "", "serve a demo token service to these client ids, comma-separated (mcp)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
 	if allow != "" {
 		o.allowCN = strings.Split(allow, ",")
 	}
+	if stsClients != "" {
+		o.stsClients = strings.Split(stsClients, ",")
+	}
 	log := slog.New(slog.NewJSONHandler(stderr, nil))
-	var h http.Handler = mcpHandler(log)
+	var tokens *sts
+	if len(o.stsClients) > 0 {
+		tokens = newSTS(o.stsClients)
+	}
+	var h http.Handler = mcpHandler(log, tokens)
 	if mode == "llm" {
 		if o.clientCA == "" || len(o.allowCN) == 0 {
 			return errors.New("llm needs -client-ca and -allow-cn: only the gateways may call the model")

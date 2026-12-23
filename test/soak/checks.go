@@ -55,16 +55,35 @@ func count(ctx context.Context, q string) (int, error) {
 	return strconv.Atoi(rows[0])
 }
 
-// checkLeases: no lease is left past expiry plus the revocation retry grace (30 s) without
-// both its own revocation and the backend's.
+// checkLeases: every tenant leased credentials (each demo-ops call takes one), and no lease is
+// left past expiry plus the revocation retry grace (30 s) without both its own revocation and
+// the backend's (the demo token service confirmed it).
 func checkLeases(ctx context.Context) check {
 	n, err := count(ctx, `SELECT count(*) FROM surya.secret_leases WHERE expires_at + interval '30 seconds' < now()
 		AND (revoked_at IS NULL OR backend_revoked_at IS NULL)`)
-	total, err2 := count(ctx, `SELECT count(*) FROM surya.secret_leases`)
-	if err = errors.Join(err, err2); err == nil && n > 0 {
-		err = fmt.Errorf("%d of %d leases past expiry without full revocation", n, total)
+	rows, err2 := psql(ctx, `SELECT t.name || '=' || count(l.id) FROM surya.tenants t
+		LEFT JOIN surya.secret_leases l ON l.tenant_id = t.id GROUP BY t.name ORDER BY t.name`)
+	err = errors.Join(err, err2)
+	if err == nil {
+		err = leaseCounts(rows, n)
 	}
-	return result("leases revoked", err, fmt.Sprintf("%d leases, all revoked", total))
+	return result("leases revoked", err, strings.Join(rows, " ")+" leases, all revoked")
+}
+
+// leaseCounts fails when a tenant leased nothing or n leases were left unrevoked.
+func leaseCounts(rows []string, n int) error {
+	if len(rows) < len(tenants) {
+		return fmt.Errorf("%d tenants, want %d", len(rows), len(tenants))
+	}
+	for _, r := range rows {
+		if strings.HasSuffix(r, "=0") {
+			return fmt.Errorf("no lease issued (%s): the soak did not exercise revocation", r)
+		}
+	}
+	if n > 0 {
+		return fmt.Errorf("%d leases past expiry without full revocation (%s)", n, strings.Join(rows, " "))
+	}
+	return nil
 }
 
 // checkHalts: every halt the driver issued is in the ledger exactly once (event_id dedup).
@@ -90,12 +109,15 @@ func checkHalts(ctx context.Context, runs []string) check {
 
 // checkAuditChains runs `surya audit verify` for every tenant against the stack's database.
 func checkAuditChains(ctx context.Context, dir string) check {
-	tenants, err := psql(ctx, `SELECT id FROM surya.tenants ORDER BY id`)
+	ids, err := psql(ctx, `SELECT id FROM surya.tenants ORDER BY id`)
 	dsn := os.Getenv("SURYA_ADMIN_DSN")
 	if err == nil && dsn == "" {
 		err = errors.New("SURYA_ADMIN_DSN is not set (run through test/soak/soak.sh)")
 	}
-	for _, t := range tenants {
+	if err == nil && len(ids) < len(tenants) {
+		err = fmt.Errorf("%d tenants, want %d", len(ids), len(tenants))
+	}
+	for _, t := range ids {
 		if err != nil {
 			break
 		}
@@ -104,7 +126,7 @@ func checkAuditChains(ctx context.Context, dir string) check {
 			"-e", "SURYA_AUDIT_DSN="+dsn, "-e", "SURYA_POST_QUANTUM_TLS=required",
 			image("surya"), "audit", "verify", "--tenant", t)
 	}
-	return result("audit chains verify", err, fmt.Sprintf("%d tenants", len(tenants)))
+	return result("audit chains verify", err, fmt.Sprintf("%d tenants", len(ids)))
 }
 
 func image(bin string) string {

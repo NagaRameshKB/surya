@@ -11,9 +11,11 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/NagaRameshKB/surya/internal/authz"
@@ -44,27 +46,43 @@ var seedUsers = []struct{ name, role string }{
 	{"operator", "operator"}, {"approver", "hitl_reviewer"}, {"admin", "tenant_admin"},
 }
 
+var backendNameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`) // agentgwconfig secret_backends[].name
+
+// seedOpts are the soak's additions (test/soak/soak.sh): a second tenant, whose users carry
+// the suffix "-2" (operator-2, ...), and a secret backend named by every seeded environment.
+type seedOpts struct {
+	tenants       int
+	secretBackend string
+}
+
 // devSeed creates the quick-start tenant, loads core-ops-demo signed with the development
 // release key (release.SeedDevelopment) and writes the Dex configuration for its users.
 //
-//	surya dev seed --src <repo> --dir <quick-start dir>     (SURYA_ADMIN_DSN, SURYA_DB_DSN)
+//	surya dev seed --src <repo> --dir <quick-start dir> [--tenants 2] [--secret-backend name]
 func devSeed(ctx context.Context, args []string, out, errOut io.Writer, env func(string) string) int {
 	fs := flag.NewFlagSet("surya dev seed", flag.ContinueOnError)
 	fs.SetOutput(errOut)
 	src := fs.String("src", "", "repository checkout")
 	dir := fs.String("dir", "", "quick-start directory (surya dev init --out)")
-	if err := fs.Parse(args); err != nil || *src == "" || *dir == "" || env(AdminDSNEnv) == "" || env("SURYA_DB_DSN") == "" {
-		fmt.Fprintln(errOut, "usage: surya dev seed --src <repo> --dir <dir>   (SURYA_ADMIN_DSN and SURYA_DB_DSN set)")
+	var o seedOpts
+	fs.IntVar(&o.tenants, "tenants", 1, "quick-start tenants: 1, or 2 for the soak")
+	fs.StringVar(&o.secretBackend, "secret-backend", "", "secret_backend of the seeded environments (soak)")
+	if err := fs.Parse(args); err != nil || *src == "" || *dir == "" || env(AdminDSNEnv) == "" || env("SURYA_DB_DSN") == "" ||
+		o.tenants < 1 || o.tenants > 2 || (o.secretBackend != "" && !backendNameRE.MatchString(o.secretBackend)) {
+		fmt.Fprintln(errOut, "usage: surya dev seed --src <repo> --dir <dir> [--tenants 1|2] [--secret-backend name]   (SURYA_ADMIN_DSN and SURYA_DB_DSN set)")
 		return 2
 	}
-	if err := seed(ctx, filepath.Clean(*src), filepath.Clean(*dir), env, out); err != nil {
+	if err := seed(ctx, filepath.Clean(*src), filepath.Clean(*dir), env, out, o); err != nil {
 		fmt.Fprintln(errOut, "dev seed:", err)
 		return 1
 	}
 	return 0
 }
 
-func seed(ctx context.Context, src, dir string, env func(string) string, out io.Writer) error {
+// seededTenant is one tenant seed created, and the suffix of its Dex users.
+type seededTenant struct{ id, env, suffix string }
+
+func seed(ctx context.Context, src, dir string, env func(string) string, out io.Writer, o seedOpts) error {
 	sec, err := readSecrets(dir)
 	if err != nil {
 		return err
@@ -73,9 +91,13 @@ func seed(ctx context.Context, src, dir string, env func(string) string, out io.
 	if err != nil || !rel.Dev() {
 		return errors.New("SURYA_RELEASE_SEED is not a development key: seed works only on a quick-start directory")
 	}
-	tid, envID, err := seedTenant(ctx, env, sec["SURYA_APP_PASSWORD"])
-	if err != nil {
-		return err
+	var tenants []seededTenant
+	for i := range o.tenants {
+		t := seededTenant{suffix: tenantSuffix(i)}
+		if t.id, t.env, err = seedTenant(ctx, env, sec["SURYA_APP_PASSWORD"], tenantName+t.suffix); err != nil {
+			return err
+		}
+		tenants = append(tenants, t)
 	}
 	mode, err := tlspolicy.FromEnv(env)
 	if err != nil {
@@ -90,19 +112,43 @@ func seed(ctx context.Context, src, dir string, env func(string) string, out io.
 	if err != nil {
 		return err
 	}
+	raw, err := seedBundle(src)
+	if err != nil {
+		return err
+	}
+	for _, t := range tenants {
+		if err := seedPack(ctx, pool, az, rel, t, o.secretBackend, raw, out); err != nil {
+			return err
+		}
+	}
+	return writeDex(dir, tenants, sec)
+}
+
+func tenantSuffix(i int) string {
+	if i == 0 {
+		return ""
+	}
+	return fmt.Sprintf("-%d", i+1)
+}
+
+// seedPack applies the tenant's environment and deploys the demo pack into it.
+func seedPack(ctx context.Context, pool *pgxpool.Pool, az *authz.Authorizer, rel signing.PrivateKey, t seededTenant,
+	backend string, raw []byte, out io.Writer,
+) error {
+	tid, envID := t.id, t.env
 	admin := tenancy.WithPrincipal(ctx, tenancy.Principal{
 		Issuer: "surya://quickstart", Subject: "seed", TenantID: tid, EnvironmentID: envID, EnvKind: "dev",
 		Roles: []string{"tenant_admin"},
 	})
+	sb := ""
+	if backend != "" {
+		sb = `"secret_backend":"` + backend + `",`
+	}
 	doc := `{"apiVersion":"surya.dev/v1","kind":"Environment","name":"` + seedEnv +
-		`","environment_kind":"dev","mcp_endpoints":["` + demoMCP + `"],` +
+		`","environment_kind":"dev","mcp_endpoints":["` + demoMCP + `"],` + sb +
 		`"budget":{"monthly_limit_micro_usd":10000000,"per_run_limit_micro_usd":1000000}}`
 	if _, _, err := (&envmgr.Manager{DB: pool, Authz: az}).Apply(admin, []byte(doc)); err != nil {
 		return fmt.Errorf("environment: %w", err)
-	}
-	raw, err := seedBundle(src)
-	if err != nil {
-		return err
 	}
 	ring := signing.Keyring{releaseKeyID: rel.Public()}
 	svc := &release.Service{
@@ -113,16 +159,13 @@ func seed(ctx context.Context, src, dir string, env func(string) string, out io.
 	if err != nil {
 		return err
 	}
-	if err := writeDex(dir, tid, envID, sec); err != nil {
-		return err
-	}
-	fmt.Fprintf(out, "tenant %s %s, environment %s %s\npack %s %s deployed\n", tenantName, tid, seedEnv, envID, acc.Pack, acc.Digest)
+	fmt.Fprintf(out, "tenant %s %s, environment %s %s\npack %s %s deployed\n", tenantName+t.suffix, tid, seedEnv, envID, acc.Pack, acc.Digest)
 	return nil
 }
 
 // seedTenant creates the tenant and its environment once, and sets the app role's password
 // (the migration creates surya_app without one; docs/runbooks/install.md, step 2).
-func seedTenant(ctx context.Context, env func(string) string, appPassword string) (string, string, error) {
+func seedTenant(ctx context.Context, env func(string) string, appPassword, name string) (string, string, error) {
 	conn, err := connect(ctx, env, env(AdminDSNEnv))
 	if err != nil {
 		return "", "", err
@@ -133,12 +176,12 @@ func seedTenant(ctx context.Context, env func(string) string, appPassword string
 	}
 	var tid, envID string
 	err = conn.QueryRow(ctx, `SELECT t.id::text, e.id::text FROM surya.tenants t JOIN surya.environments e
-		ON e.tenant_id = t.id AND e.name = $2 WHERE t.name = $1`, tenantName, seedEnv).Scan(&tid, &envID)
+		ON e.tenant_id = t.id AND e.name = $2 WHERE t.name = $1`, name, seedEnv).Scan(&tid, &envID)
 	if err == nil || !errors.Is(err, pgx.ErrNoRows) {
 		return tid, envID, err
 	}
 	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `INSERT INTO surya.tenants (name) VALUES ($1) RETURNING id::text`, tenantName).Scan(&tid); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO surya.tenants (name) VALUES ($1) RETURNING id::text`, name).Scan(&tid); err != nil {
 			return err
 		}
 		return tx.QueryRow(ctx, `INSERT INTO surya.environments (tenant_id, name, kind, requires_approval_for_write,
@@ -187,18 +230,22 @@ func seedBundle(src string) ([]byte, error) {
 }
 
 // writeDex writes the Dex configuration (JSON is YAML): its TLS listener, the console and the
-// two gateway audiences, and the three users with their SURYA scope as groups.
-func writeDex(dir, tid, envID string, sec map[string]string) error {
+// two gateway audiences, and the three users of each tenant with their SURYA scope as groups
+// (a second tenant's users share the first's passwords: development material only).
+func writeDex(dir string, tenants []seededTenant, sec map[string]string) error {
 	var users []map[string]any
-	for _, u := range seedUsers {
-		hash, err := bcrypt.GenerateFromPassword([]byte(sec["QUICKSTART_PASSWORD_"+strings.ToUpper(u.name)]), 10)
-		if err != nil {
-			return err
+	for _, t := range tenants {
+		for _, u := range seedUsers {
+			hash, err := bcrypt.GenerateFromPassword([]byte(sec["QUICKSTART_PASSWORD_"+strings.ToUpper(u.name)]), 10)
+			if err != nil {
+				return err
+			}
+			name := u.name + t.suffix
+			users = append(users, map[string]any{
+				"email": name + userDomain, "username": name, "hash": string(hash), "userID": name,
+				"groups": []string{groupPrefix + "tenant:" + t.id, groupPrefix + "env:" + t.env, groupPrefix + "env-kind:dev", groupPrefix + "role:" + u.role},
+			})
 		}
-		users = append(users, map[string]any{
-			"email": u.name + userDomain, "username": u.name, "hash": string(hash), "userID": u.name,
-			"groups": []string{groupPrefix + "tenant:" + tid, groupPrefix + "env:" + envID, groupPrefix + "env-kind:dev", groupPrefix + "role:" + u.role},
-		})
 	}
 	peers := []string{"surya-console", "surya-quickstart-cli"}
 	cfg := map[string]any{

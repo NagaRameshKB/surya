@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math/rand/v2"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -27,13 +26,14 @@ func container(service string, n int) string { return fmt.Sprintf("%s-%s-%d", pr
 // killable are the replicas the driver may restart. Replica 1 of each gateway is never
 // restarted: it is the memory reference, and runs for the whole soak.
 func killable() []string {
-	return []string{container("surya-gw", 2), container("surya-gw", 3), container("surya-agentgw", 2), container("surya-agentgw", 3)}
+	return []string{container("surya-gw", 2), container("surya-agentgw", 2), container("surya-gw", 3), container("surya-agentgw", 3)}
 }
 
-// restartReplica kills one replica at once (no drain, like a node loss) and starts it again.
-func restartReplica(ctx context.Context) (string, error) {
+// restartReplica kills the n-th killable replica in turn (no drain, like a node loss) and
+// starts it again; going round the list alternates surya-gw and surya-agentgw.
+func restartReplica(ctx context.Context, n int) (string, error) {
 	ks := killable()
-	name := ks[rand.IntN(len(ks))] // #nosec G404 -- picking a test victim, not a secret
+	name := ks[n%len(ks)]
 	_, err := docker(ctx, "restart", "--time", "0", name)
 	return name, err
 }
