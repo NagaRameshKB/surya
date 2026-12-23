@@ -177,3 +177,32 @@ func TestFromRepoAndInvalidPack(t *testing.T) {
 		t.Error("missing pack dir accepted")
 	}
 }
+
+// A new bundle needs a complete registration record per agent; a stored one still opens.
+func TestValidateNewNeedsRegistration(t *testing.T) {
+	b := demo(t)
+	if p, err := ValidateNew(b); err != nil || len(p.Agents) != 1 {
+		t.Fatalf("complete pack: %+v %v", p, err)
+	}
+	files := b.Map()
+	files["CODEOWNERS"] = b.CodeOwners()
+	old, _, _ := strings.Cut(string(files["agents/triage.yaml"]), "purpose:")
+	files["agents/triage.yaml"] = []byte(old)
+	before, err := New(42, "NagaRameshKB/surya", commit, "domain-packs/core-ops-demo", files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Validate(before); err != nil {
+		t.Fatalf("a bundle from before registration must still open: %v", err)
+	}
+	if _, err := ValidateNew(before); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "missing purpose") {
+		t.Fatalf("incomplete record accepted: %v", err)
+	}
+	delete(files, "CODEOWNERS")
+	if bad, err := New(42, "NagaRameshKB/surya", commit, "domain-packs/core-ops-demo", files); err == nil {
+		_, err = ValidateNew(bad)
+		if !errors.Is(err, ErrInvalid) {
+			t.Fatalf("no owners: %v", err)
+		}
+	}
+}
