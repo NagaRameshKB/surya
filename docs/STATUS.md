@@ -10,9 +10,9 @@ within each section. Last updated: 2026-12-23.
   and limits in `agent.v1`, signed records in `internal/registry/agents` (migration 0017), a release
   replaces only its own pack, console page "Agents". Phase 2 in several PRs. 2a merged (PR #109):
   logins per external agent (`agent_logins`, migration 0018), `agent_registration` `report` /
-  `required` per environment, unregistered callers refused, `agent_runtime` tokens refused. 2b in
-  review (PR #111): recorded tools only, run id and reviewed version required, offered functions
-  checked. 2c built on it: each agent's own month and run budget, `max_run_minutes` and
+  `required` per environment, unregistered callers refused, `agent_runtime` tokens refused. 2b merged
+  (PR #111): recorded tools only, run id and reviewed version required, offered functions
+  checked. 2c in review: each agent's own month and run budget, `max_run_minutes` and
   `max_tool_calls` end a run, `PUT /v1/agents/{name}/budget` lowers a month (migration 0019).
   2d: `requires` in `domainpack.v1` for tools of other packs, refused after a change, affected agents
   shown to the owner. Next: the list of unregistered logins (2e). Phases 1 to 5 should merge by about
