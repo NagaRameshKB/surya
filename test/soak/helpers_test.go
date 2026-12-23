@@ -76,8 +76,10 @@ func TestSuccessChecks(t *testing.T) {
 	for _, c := range r.successChecks(0.9) {
 		got[c.Name] = c.OK
 	}
-	want := map[string]bool{"runs succeed": true, "chat succeed": false, "halts succeed": true, "streams succeed": false, "runs complete every hour": false,
-		"runs quickstart succeed": true, "runs quickstart-2 succeed": false}
+	want := map[string]bool{
+		"runs succeed": true, "chat succeed": false, "halts succeed": true, "streams succeed": false, "runs complete every hour": false,
+		"runs quickstart succeed": true, "runs quickstart-2 succeed": false,
+	}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s ok=%v, want %v", k, got[k], v)

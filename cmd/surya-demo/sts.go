@@ -52,7 +52,7 @@ func (s *sts) routes(mux *http.ServeMux, log *slog.Logger) {
 		s.mu.Unlock()
 		log.Info("sts issue", "scope", r.PostForm.Get("scope"))
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{ // #nosec G101 -- RFC 8693 field names; the token is random
 			"access_token": tok, "token_type": "Bearer", "expires_in": int(stsLifetime / time.Second),
 			"issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
 		})
