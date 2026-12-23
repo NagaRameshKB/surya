@@ -75,6 +75,16 @@ message SystemPrompt {
 message ToolBinding {
   string tool = 1;
   bool force_hitl = 2;
+  ReviewedTool reviewed = 3; // set by a release for a tool of another pack
+}
+
+// ReviewedTool is a tool of another pack as an agent's review saw it.
+message ReviewedTool {
+  string digest = 1; // of the whole manifest
+  string interface_sha256 = 2; // of the manifest without its risk class
+  string access_mode = 3;
+  bool destructive = 4;
+  bool requires_hitl = 5;
 }
 
 // DomainPack is a versioned bundle of agents, prompts, tools, policies and schemas.
@@ -85,4 +95,11 @@ message DomainPack {
   repeated string agents = 4;
   repeated string tools = 5;
   repeated string policies = 6;
+  repeated RequiredTool requires = 7;
+}
+
+// RequiredTool is a tool of another pack, with the digest of the manifest it was reviewed with.
+message RequiredTool {
+  string tool = 1;
+  string digest = 2;
 }

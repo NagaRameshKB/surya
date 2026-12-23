@@ -29,10 +29,13 @@ type Tool struct {
 	SchemaSHA256 string
 	EgressAllow  []string // host:port pairs the sandbox may reach for this tool
 	Quarantined  bool
+	Digest       string // of the canonical manifest
 	// A2A peers (M5): protocol "a2a", the pinned Agent Card keys and the token-exchange audience.
 	Protocol string
 	CardKeys map[string]string
 	Audience string
+
+	interfaceSHA256 string // see Reviewed
 }
 
 // Gated reports whether a call needs a human approval (invariant 5).
@@ -118,24 +121,16 @@ func (r *Registry) RegisterTx(ctx context.Context, tx pgx.Tx, manifestJSON []byt
 	if err := r.Keys.Verify(keyID, "tool", canon, sig); err != nil {
 		return Tool{}, err
 	}
-	var m manifest
-	_ = json.Unmarshal(canon, &m)
-	schema, _ := canonical(m.InputSchema)
-	if _, err := HeaderParams(schema); err != nil {
+	t := fromManifest(canon)
+	if _, err := HeaderParams(t.InputSchema); err != nil {
 		return Tool{}, err
-	}
-	t := Tool{
-		Name: m.Name, Server: strings.SplitN(m.Name, "/", 2)[0], ServerURL: m.Server, Description: m.Description,
-		AccessMode: m.AccessMode, Destructive: m.Destructive, RequiresHITL: m.RequiresHITL,
-		InputSchema: schema, SchemaSHA256: signing.Digest(schema), EgressAllow: m.EgressAllow,
-		Protocol: protocol(m.Protocol), CardKeys: m.CardKeys, Audience: m.Audience,
 	}
 	p, err := tenancy.From(ctx)
 	if err != nil {
 		return Tool{}, err
 	}
 	if _, err := audit.Append(ctx, tx, audit.Event{Type: "tool.registered", Payload: map[string]any{
-		"tool": t.Name, "digest": signing.Digest(canon), "key_id": keyID, "access_mode": t.AccessMode,
+		"tool": t.Name, "digest": t.Digest, "key_id": keyID, "access_mode": t.AccessMode,
 		"destructive": t.Destructive, "requires_hitl": t.RequiresHITL,
 	}}); err != nil {
 		return Tool{}, err
@@ -149,8 +144,22 @@ func (r *Registry) RegisterTx(ctx context.Context, tx pgx.Tx, manifestJSON []byt
 		  manifest = EXCLUDED.manifest, digest = EXCLUDED.digest, key_id = EXCLUDED.key_id,
 		  signature = EXCLUDED.signature, status = 'active', status_reason = NULL, registered_at = now()`,
 		p.TenantID, p.EnvironmentID, t.Name, t.ServerURL, t.AccessMode, t.Destructive, t.RequiresHITL,
-		t.SchemaSHA256, string(canon), signing.Digest(canon), keyID, sig)
+		t.SchemaSHA256, string(canon), t.Digest, keyID, sig)
 	return t, err
+}
+
+// fromManifest is the tool of a validated canonical manifest.
+func fromManifest(canon []byte) Tool {
+	var m manifest
+	_ = json.Unmarshal(canon, &m)
+	schema, _ := canonical(m.InputSchema)
+	return Tool{
+		Name: m.Name, Server: strings.SplitN(m.Name, "/", 2)[0], ServerURL: m.Server, Description: m.Description,
+		AccessMode: m.AccessMode, Destructive: m.Destructive, RequiresHITL: m.RequiresHITL,
+		InputSchema: schema, SchemaSHA256: signing.Digest(schema), EgressAllow: m.EgressAllow,
+		Protocol: protocol(m.Protocol), CardKeys: m.CardKeys, Audience: m.Audience,
+		Digest: signing.Digest(canon), interfaceSHA256: interfaceDigest(canon),
+	}
 }
 
 func protocol(p string) string {
@@ -197,6 +206,7 @@ func (r *Registry) scan(row pgx.Row) (Tool, error) {
 	}
 	t.InputSchema = schema
 	t.EgressAllow = m.EgressAllow
+	t.Digest, t.interfaceSHA256 = signing.Digest(canon), interfaceDigest(canon)
 	t.Server = strings.SplitN(t.Name, "/", 2)[0]
 	t.Protocol, t.CardKeys, t.Audience = protocol(m.Protocol), m.CardKeys, m.Audience
 	return t, nil
@@ -207,12 +217,9 @@ func (r *Registry) Lookup(ctx context.Context, name string) (Tool, error) {
 	var t Tool
 	err := tenancy.WithTx(ctx, r.DB, func(tx pgx.Tx) error {
 		var err error
-		t, err = r.scan(tx.QueryRow(ctx, selectTool+` WHERE name = $1`, name))
+		t, err = r.LookupTx(ctx, tx, name)
 		return err
 	})
-	if err == nil && t.Quarantined {
-		return t, ErrQuarantined
-	}
 	return t, err
 }
 

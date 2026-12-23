@@ -69,14 +69,10 @@ func claimNames(ctx context.Context, tx pgx.Tx, pack *contracts.Pack, repository
 	return nil
 }
 
-// claim checks that the pack may be released into the environment and returns the packs this
-// release replaces: the pack itself, and any other pack whose current release came through the
-// same binding (a binding has one pack, so another name there means the pack was renamed).
-func (s *Service) claim(ctx context.Context, tx pgx.Tx, pack *openPack) ([]string, error) {
-	if err := claimNames(ctx, tx, pack.Pack, pack.Repository); err != nil {
-		return nil, err
-	}
-	replaces := []string{pack.Name}
+// replaced returns the packs a release of pack replaces: the pack itself, and any other pack
+// whose current release came through the same binding (a binding has one pack, so another name
+// there means the pack was renamed).
+func replaced(ctx context.Context, tx pgx.Tx, pack *openPack) ([]string, error) {
 	rows, err := tx.Query(ctx, `SELECT c.pack_name FROM surya.release_current c
 		JOIN surya.release_history h ON h.id = c.release_id JOIN surya.release_bundles b ON b.digest = h.digest
 		WHERE b.binding_id = $1 AND c.pack_name <> $2 ORDER BY 1`, pack.Binding, pack.Name)
@@ -87,7 +83,19 @@ func (s *Service) claim(ctx context.Context, tx pgx.Tx, pack *openPack) ([]strin
 	if err != nil {
 		return nil, err
 	}
-	replaces = append(replaces, renamed...)
+	return append([]string{pack.Name}, renamed...), nil
+}
+
+// claim checks that the pack may be released into the environment and returns the packs this
+// release replaces.
+func (s *Service) claim(ctx context.Context, tx pgx.Tx, pack *openPack) ([]string, error) {
+	if err := claimNames(ctx, tx, pack.Pack, pack.Repository); err != nil {
+		return nil, err
+	}
+	replaces, err := replaced(ctx, tx, pack)
+	if err != nil {
+		return nil, err
+	}
 	// A name that another pack is using here is refused: taking it over would change or, on that
 	// pack's next release, remove something the other team reviewed.
 	var kind, name, owner string

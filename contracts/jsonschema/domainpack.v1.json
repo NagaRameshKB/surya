@@ -48,6 +48,27 @@
       },
       "uniqueItems": true
     },
+    "requires": {
+      "description": "Tools of other packs that this pack's agents use, each with the digest of the manifest it was reviewed with.",
+      "type": "array",
+      "maxItems": 128,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool", "digest"],
+        "properties": {
+          "tool": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
     "policies": {
       "type": "array",
       "items": {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/open-policy-agent/opa/v1/rego"
 
+	"github.com/NagaRameshKB/surya/contracts"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 	"github.com/NagaRameshKB/surya/policy"
 )
@@ -69,6 +70,8 @@ type Agent struct {
 	Version   string          `json:"version"`
 	HasPrompt bool            `json:"-"`
 	ForceHITL map[string]bool `json:"-"` // tools that always need a person for this agent
+	// Reviewed is how the tools of other packs were reviewed; the MCP gateway refuses a changed one.
+	Reviewed map[string]contracts.ReviewedTool `json:"-"`
 	// The record's budget and run limits; the gateways apply them (internal/llmgw/budget, internal/runs).
 	MonthMicroUSD int64         `json:"-"`
 	RunMicroUSD   int64         `json:"-"`

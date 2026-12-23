@@ -109,9 +109,17 @@ func (s *Service) materialize(ctx context.Context, tx pgx.Tx, env envmgr.Env, di
 	if err != nil {
 		return Release{}, err
 	}
+	shared, err := s.shared(ctx, tx, pack, replaces)
+	if err != nil {
+		return Release{}, err
+	}
+	affected, err := s.affected(ctx, tx, pack)
+	if err != nil {
+		return Release{}, err
+	}
 	if _, err := audit.Append(ctx, tx, audit.Event{Type: "release." + action, Payload: map[string]any{
 		"digest": digest, "commit_sha": commit, "environment": env.Name, "promotion_id": promotionID,
-		"agents": agents, "tools": toolNames, "pack": pack.Name + "@" + pack.Version,
+		"agents": agents, "tools": toolNames, "pack": pack.Name + "@" + pack.Version, "affected": affected,
 	}}); err != nil {
 		return Release{}, err
 	}
@@ -127,7 +135,11 @@ func (s *Service) materialize(ctx context.Context, tx pgx.Tx, env envmgr.Env, di
 	reg := &agentreg.Registry{DB: s.DB, Keys: s.Trusted}
 	src := agentreg.Source{Pack: pack.Name, CommitSHA: commit, BundleDigest: digest}
 	for _, agent := range agents {
-		if err := reg.RegisterTx(ctx, tx, pack.AgentDocs[agent], src, s.KeyID, s.Key); err != nil {
+		doc, err := withReviewed(pack.AgentDocs[agent], shared)
+		if err == nil {
+			err = reg.RegisterTx(ctx, tx, doc, src, s.KeyID, s.Key)
+		}
+		if err != nil {
 			return Release{}, fmt.Errorf("release: register agent %s: %w", agent, err)
 		}
 	}

@@ -203,7 +203,7 @@ func (g *Gateway) list(ctx context.Context, server string) (any, *rpcError) {
 	}
 	out := make([]map[string]any, 0, len(ts))
 	for _, t := range ts {
-		if d.Agent.Enforced() && !slices.Contains(d.Agent.Tools, t.Name) {
+		if d.Agent.Enforced() && (!slices.Contains(d.Agent.Tools, t.Name) || !asReviewed(d.Agent, t)) {
 			continue // an agent sees only what it was reviewed for
 		}
 		out = append(out, map[string]any{

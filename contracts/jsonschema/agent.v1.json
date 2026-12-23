@@ -43,7 +43,20 @@
         "required": ["tool"],
         "properties": {
           "tool": {"type": "string"},
-          "force_hitl": {"type": "boolean"}
+          "force_hitl": {"type": "boolean"},
+          "reviewed": {
+            "description": "Written by a release, never by a team: how a tool of another pack was reviewed.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["digest", "interface_sha256", "access_mode", "destructive", "requires_hitl"],
+            "properties": {
+              "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+              "interface_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+              "access_mode": {"enum": ["read", "write"]},
+              "destructive": {"type": "boolean"},
+              "requires_hitl": {"type": "boolean"}
+            }
+          }
         }
       }
     },

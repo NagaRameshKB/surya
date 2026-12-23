@@ -14,7 +14,9 @@ type Pack struct {
 	Version string
 	Agents  map[string]AgentSpec
 	Tools   map[string]ToolSpec
-	Evals   []EvalCase // regression cases from evals/*.yaml (M5)
+	// Requires names tools of other packs, each with the digest of the manifest it was reviewed with.
+	Requires map[string]string
+	Evals    []EvalCase // regression cases from evals/*.yaml (M5)
 	// Release material (M5): each tool manifest as validated JSON, and each agent's prompt text.
 	ToolDocs map[string]json.RawMessage
 	Prompts  map[string]string
@@ -38,6 +40,17 @@ type EvalCase struct {
 type ToolBinding struct {
 	Tool      string `json:"tool"`
 	ForceHITL bool   `json:"force_hitl"`
+	// Reviewed is set by a release for a tool of another pack; an agent file cannot set it.
+	Reviewed *ReviewedTool `json:"reviewed,omitempty"`
+}
+
+// ReviewedTool is a tool of another pack as an agent's review saw it.
+type ReviewedTool struct {
+	Digest          string `json:"digest"`           // of the whole manifest
+	InterfaceSHA256 string `json:"interface_sha256"` // of the manifest without its risk class
+	AccessMode      string `json:"access_mode"`
+	Destructive     bool   `json:"destructive"`
+	RequiresHITL    bool   `json:"requires_hitl"`
 }
 
 // ToolSpec is the authoritative risk classification from toolmanifest.v1.
@@ -54,14 +67,18 @@ type ToolSpec struct {
 var ErrInvalidPack = errors.New("invalid domain pack")
 
 // LoadPack validates pack.yaml and every referenced agent and tool against the schemas, and
-// checks cross-references (prompt files exist, agents only bind tools declared by the pack).
+// checks cross-references (prompt files exist, agents only bind tools the pack declares or requires).
 func LoadPack(fsys fs.FS) (*Pack, error) {
 	var manifest struct {
-		Name    string   `json:"name"`
-		Version string   `json:"version"`
-		Agents  []string `json:"agents"`
-		Tools   []string `json:"tools"`
-		Evals   []string `json:"evals"`
+		Name     string   `json:"name"`
+		Version  string   `json:"version"`
+		Agents   []string `json:"agents"`
+		Tools    []string `json:"tools"`
+		Evals    []string `json:"evals"`
+		Requires []struct {
+			Tool   string `json:"tool"`
+			Digest string `json:"digest"`
+		} `json:"requires"`
 	}
 	if _, err := loadInto(fsys, "pack.yaml", SchemaDomainPack, &manifest); err != nil {
 		return nil, err
@@ -69,7 +86,7 @@ func LoadPack(fsys fs.FS) (*Pack, error) {
 	p := &Pack{
 		Name: manifest.Name, Version: manifest.Version, Agents: map[string]AgentSpec{},
 		Tools: map[string]ToolSpec{}, ToolDocs: map[string]json.RawMessage{}, Prompts: map[string]string{},
-		AgentDocs: map[string]json.RawMessage{},
+		AgentDocs: map[string]json.RawMessage{}, Requires: map[string]string{},
 	}
 	for _, f := range manifest.Tools {
 		var t ToolSpec
@@ -81,6 +98,13 @@ func LoadPack(fsys fs.FS) (*Pack, error) {
 			return nil, fmt.Errorf("%w: duplicate tool %q", ErrInvalidPack, t.Name)
 		}
 		p.Tools[t.Name], p.ToolDocs[t.Name] = t, doc
+	}
+	for _, r := range manifest.Requires {
+		_, own := p.Tools[r.Tool]
+		if _, dup := p.Requires[r.Tool]; dup || own {
+			return nil, fmt.Errorf("%w: the required tool %q is listed twice or is the pack's own", ErrInvalidPack, r.Tool)
+		}
+		p.Requires[r.Tool] = r.Digest
 	}
 	for _, f := range manifest.Agents {
 		var a AgentSpec
@@ -96,8 +120,12 @@ func LoadPack(fsys fs.FS) (*Pack, error) {
 			p.Prompts[a.Name] = string(text)
 		}
 		for _, b := range a.Tools {
-			if _, ok := p.Tools[b.Tool]; !ok {
+			_, own := p.Tools[b.Tool]
+			if _, other := p.Requires[b.Tool]; !own && !other {
 				return nil, fmt.Errorf("%w: agent %q binds undeclared tool %q", ErrInvalidPack, a.Name, b.Tool)
+			}
+			if b.Reviewed != nil {
+				return nil, fmt.Errorf("%w: agent %q: only a release sets \"reviewed\"; use the pack's requires", ErrInvalidPack, a.Name)
 			}
 		}
 		if _, dup := p.Agents[a.Name]; dup {

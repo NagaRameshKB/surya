@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NagaRameshKB/surya/contracts"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/runs"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
@@ -80,11 +81,35 @@ func TestAgentIsHeldToItsRecord(t *testing.T) {
 			t.Fatalf("a call after the end: %+v", o.Error)
 		}
 	}
+	// A tool of another pack is refused, and not listed, once it is not the one reviewed.
+	tool, err := f.gw.Registry.Lookup(bot, "demo-ops/read_metrics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.ForceHITL, a.MaxToolCalls = nil, 9
+	seen := tool.Reviewed()
+	for _, c := range []struct {
+		digest, mode string
+		code, listed int
+	}{
+		{seen.InterfaceSHA256, "read", 0, 1}, {seen.InterfaceSHA256, "write", -32012, 0}, {"other", "read", -32012, 0},
+	} {
+		was := seen
+		was.InterfaceSHA256, was.AccessMode = c.digest, c.mode
+		a.Reviewed = map[string]contracts.ReviewedTool{"demo-ops/read_metrics": was}
+		if r, err = st.Register(bot, "", "v1"); err != nil {
+			t.Fatal(err)
+		}
+		if o := call("read_metrics", r.ID); o.code() != c.code || listed() != c.listed {
+			t.Fatalf("%+v: %+v, %d listed", c, o.Error, listed())
+		}
+	}
+	a.Reviewed = nil
 	f.gw.Runs = limitsDown{st}
 	if r, err = st.Register(bot, "", "v1"); err != nil {
 		t.Fatal(err)
 	}
-	if o := call("read_metrics", r.ID); o.code() != -32013 || f.up.calls != 1 {
+	if o := call("read_metrics", r.ID); o.code() != -32013 || f.up.calls != 2 {
 		t.Fatalf("limits unreadable: %+v", o.Error)
 	}
 	f.gw.Runs = st
