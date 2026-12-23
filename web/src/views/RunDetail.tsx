@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type Run, type Trace } from "../api.ts";
 import { getToken } from "../auth.ts";
-import { Badge, ErrorBox, Section, StateBadge, when } from "../components.tsx";
+import { Badge, ErrorBox, Section, StateBadge, Subject, when } from "../components.tsx";
 import { deviations, layoutPlan } from "../dag.ts";
 import { stream } from "../sse.ts";
 import { PlanGraph } from "./PlanGraph.tsx";
@@ -79,7 +79,9 @@ export function RunDetail({ id }: { id: string }) {
             <dt>Agent</dt>
             <dd>{run.agent}</dd>
             <dt>Requested by</dt>
-            <dd>{run.requested_by}</dd>
+            <dd data-testid="requested-by">
+              <Subject sub={run.requested_by} />
+            </dd>
             <dt>Current step</dt>
             <dd>{run.step || "—"}</dd>
             <dt>Sentinel score</dt>

@@ -130,7 +130,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     data = undefined;
   }
   if (!res.ok && res.status !== 422) {
-    const msg = (data as { error?: { message?: string } } | undefined)?.error?.message ?? res.statusText;
+    const msg = (data as { error?: { message?: string } } | undefined)?.error?.message ?? (res.statusText || "request failed"); // HTTP/2 has no status text
     throw new APIError(res.status, msg);
   }
   return data as T;

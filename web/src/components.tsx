@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { APIError } from "./api.ts";
+import { subjectLabel } from "./auth.ts";
 
 export function Tile(props: { label: string; value: string; hint?: string; tone?: "ok" | "warn" | "bad" }) {
   return (
@@ -29,6 +30,11 @@ export function Badge(props: { tone?: string; children: ReactNode; title?: strin
       {props.children}
     </span>
   );
+}
+
+// Subject shows who a recorded subject is; the full subject stays available on hover.
+export function Subject({ sub }: { sub: string }) {
+  return <span title={sub}>{subjectLabel(sub)}</span>;
 }
 
 export function ErrorBox({ error }: { error: unknown }) {

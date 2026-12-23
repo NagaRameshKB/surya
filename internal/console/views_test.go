@@ -208,8 +208,8 @@ func TestConsoleUI(t *testing.T) {
 		t.Fatalf("missing asset %d", r.Code)
 	}
 	r := get("/console/config.json")
-	var cfg map[string]string
-	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &cfg) != nil || cfg["client_id"] != "surya-console" || len(cfg) != 2 {
+	var cfg map[string]any
+	if r.Code != 200 || json.Unmarshal(r.Body.Bytes(), &cfg) != nil || cfg["client_id"] != "surya-console" || cfg["releases"] != false || len(cfg) != 3 {
 		t.Fatalf("config %d %s", r.Code, r.Body.String())
 	}
 }

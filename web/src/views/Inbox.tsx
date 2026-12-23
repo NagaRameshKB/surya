@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, type Approval, type Run, type Trace } from "../api.ts";
-import { Badge, ErrorBox, Section, short, useLoad, when } from "../components.tsx";
+import { Badge, ErrorBox, Section, Subject, short, useLoad, when } from "../components.tsx";
 import { navigate } from "../router.ts";
 
 // Inbox lists pending human approvals; a reviewer sees the exact arguments (anyone else a
@@ -22,7 +22,7 @@ export function Inbox() {
           {items.map((a) => (
             <li key={a.id} className={current?.id === a.id ? "active" : ""} onClick={() => setSel(a.id)}>
               <strong>{a.tool}</strong>
-              <span>by {a.requested_by}</span>
+              <span>by <Subject sub={a.requested_by} /></span>
               <span className="hint">expires {when(a.expires_at)}</span>
             </li>
           ))}
@@ -72,7 +72,9 @@ function Decision({ a, onDone }: { a: Approval; onDone: (a: Approval) => void })
             <code>{a.tool}</code> on <code>{a.server}</code>
           </dd>
           <dt>Requested by</dt>
-          <dd>{a.requested_by}</dd>
+          <dd>
+            <Subject sub={a.requested_by} />
+          </dd>
           <dt>Arguments digest</dt>
           <dd>
             <code title={a.args_sha256}>{short(a.args_sha256, 16)}</code>

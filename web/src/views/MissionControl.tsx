@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, pct, usd, type Metrics, type Run } from "../api.ts";
-import { Badge, ErrorBox, Section, StateBadge, Tile, short, useLoad, when } from "../components.tsx";
+import { Badge, ErrorBox, Section, StateBadge, Subject, Tile, short, useLoad, when } from "../components.tsx";
 import { navigate } from "../router.ts";
 
 export function MissionControl() {
@@ -65,7 +65,7 @@ export function MissionControl() {
                 </td>
                 <td>{r.step || "—"}</td>
                 <td>{r.sentinel_score >= 0.5 ? <Badge tone="bad">{r.sentinel_score.toFixed(2)}</Badge> : r.sentinel_score.toFixed(2)}</td>
-                <td>{r.requested_by}</td>
+                <td><Subject sub={r.requested_by} /></td>
                 <td>{when(r.updated_at)}</td>
               </tr>
             ))}
@@ -112,7 +112,7 @@ function KillSwitch() {
           </button>
         </span>
       ) : (
-        <span className="hint">Lifting needs two operators (request + confirm) through the API or CLI.</span>
+        <span className="hint">Lifting needs two operators (request + confirm) through the API.</span>
       )}
       <ErrorBox error={err ?? status.error} />
     </div>

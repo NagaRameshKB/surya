@@ -12,30 +12,36 @@ const PER_ROW = 4;
 
 const FINAL_OK = "TASK_STATE_COMPLETED";
 
-// layoutPlan places the run's plan as a left-to-right chain (wrapping every PER_ROW nodes):
-// start -> each planned tool -> answer. A tool is done when a tool decision selected it, the
-// current node follows the run's step, and a proposed write waiting for a human is blocked.
-export function layoutPlan(run: Run, traces: Trace[]): Layout {
-  const called = new Map<string, number>();
-  let paused = "";
+// toolOutcomes lists each tool's calls in order. A call that paused for a human is traced twice:
+// blocked at the pause, then its real outcome once approved, which replaces the pause.
+function toolOutcomes(traces: Trace[]): Map<string, NodeStatus[]> {
+  const out = new Map<string, NodeStatus[]>();
   for (const t of traces) {
     if (t.kind !== "tool") continue;
-    called.set(t.selected_action, (called.get(t.selected_action) ?? 0) + 1);
-    if (t.policy_checks.some((c) => c.name === "hitl" && !c.passed)) paused = t.selected_action;
+    const refused = (name: string) => t.policy_checks.some((c) => c.name === name && !c.passed);
+    const status: NodeStatus = refused("hitl") ? "blocked" : refused("gateway") ? "failed" : "done";
+    const calls = out.get(t.selected_action) ?? [];
+    if (calls.at(-1) === "blocked") calls.pop();
+    calls.push(status);
+    out.set(t.selected_action, calls);
   }
+  return out;
+}
+
+// layoutPlan places the run's plan as a left-to-right chain (wrapping every PER_ROW nodes):
+// start -> each planned tool -> answer. A tool's node shows its call's last outcome, the
+// current node follows the run's step, and a proposed write that never ran is blocked.
+export function layoutPlan(run: Run, traces: Trace[]): Layout {
+  const outcomes = toolOutcomes(traces);
   const finished = !!run.finished_at;
   const failed = finished && run.state !== FINAL_OK;
   const proposed = new Set(run.proposed);
   const nodes: PlanNode[] = [{ id: "start", label: run.agent, kind: "start", status: "done", write: false, x: 0, y: 0 }];
   let currentSet = false;
   run.plan.forEach((tool, i) => {
-    const seen = called.get(tool) ?? 0;
-    let status: NodeStatus = "pending";
-    if (seen > 0) {
-      status = "done";
-      called.set(tool, seen - 1);
-    }
-    if (tool === paused || (proposed.has(tool) && status !== "done")) status = "blocked";
+    const outcome = outcomes.get(tool)?.shift();
+    let status: NodeStatus = outcome ?? "pending";
+    if (!outcome && proposed.has(tool)) status = "blocked";
     if (status === "pending" && !currentSet && !finished) {
       status = "current";
       currentSet = true;

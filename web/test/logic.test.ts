@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { b64url, challenge, decodeClaims, displayClaims, scopeParam, userLabel } from "../src/auth.ts";
+import { b64url, challenge, decodeClaims, displayClaims, scopeParam, subjectLabel, userLabel } from "../src/auth.ts";
 import type { Run, Trace } from "../src/api.ts";
 import { deviations, layoutPlan } from "../src/dag.ts";
 import { changed, collect, findManifest, getTopLevel, setTopLevel } from "../src/draft.ts";
@@ -102,6 +102,34 @@ test("plan layout marks done, current, blocked and final states", () => {
   );
   const long = layoutPlan(run({ plan: ["a", "b", "c", "d", "e", "f"] }), []);
   assert.ok(long.nodes[4].y > 0 && long.nodes[4].x === long.nodes[3].x, "rows snake");
+});
+
+test("a write that a human approved and that ran is done, not blocked", () => {
+  const pause = trace(2, { selected_action: "ops/restart", policy_checks: [{ name: "hitl", passed: false }, { name: "gateway", passed: true }] });
+  const ran = trace(3, { selected_action: "ops/restart", policy_checks: [{ name: "hitl", passed: true }, { name: "gateway", passed: true }] });
+  const refused = trace(3, { selected_action: "ops/restart", policy_checks: [{ name: "hitl", passed: true }, { name: "gateway", passed: false }] });
+  const status = (over: Partial<Run>, traces: Trace[]) => layoutPlan(run(over), [trace(1, { selected_action: "ops/read" }), ...traces]).nodes.map((n) => n.status);
+  assert.deepEqual(status({ state: "TASK_STATE_COMPLETED", finished_at: "x" }, [pause, ran]), ["done", "done", "done", "done"]);
+  assert.deepEqual(status({ state: "TASK_STATE_REJECTED", finished_at: "x" }, [pause]), ["done", "done", "blocked", "failed"], "never ran");
+  assert.deepEqual(status({ state: "TASK_STATE_FAILED", finished_at: "x" }, [pause, refused]), ["done", "done", "failed", "failed"], "approved, then refused");
+  const twice = { plan: ["ops/restart", "ops/restart"] };
+  assert.deepEqual(
+    layoutPlan(run(twice), [pause, ran, pause]).nodes.map((n) => n.status),
+    ["done", "done", "blocked", "pending"],
+    "each call has its own outcome",
+  );
+});
+
+test("Dex subjects are shown as their user id; every other subject is unchanged", () => {
+  assert.equal(subjectLabel("CghvcGVyYXRvchIFbG9jYWw"), "operator");
+  const dex = (user: string, conn: string) => {
+    const [u, c] = [Buffer.from(user), Buffer.from(conn)];
+    return Buffer.concat([Buffer.from([0x0a, u.length]), u, Buffer.from([0x12, c.length]), c]).toString("base64url");
+  };
+  assert.equal(subjectLabel(dex("operator", "ldap")), "operator (ldap)", "another connector is named");
+  for (const s of ["alice", "agent:triage", "", "Cg", "CghvcGVyYXRvcg", "CghvcGVyYXRvchIFbG9jYWwx", dex("a\u202eb", "local"), dex("a\nb", "local"), dex("a", "")]) {
+    assert.equal(subjectLabel(s), s);
+  }
 });
 
 test("deviations flag guard verdicts, failed checks and low-confidence external plans", () => {

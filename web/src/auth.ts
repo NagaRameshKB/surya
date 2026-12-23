@@ -15,7 +15,7 @@ export type Claims = {
 };
 
 type Discovery = { issuer: string; authorization_endpoint: string; token_endpoint: string };
-export type Config = { issuer: string; client_id: string; scopes?: string[]; development?: boolean };
+export type Config = { issuer: string; client_id: string; scopes?: string[]; development?: boolean; releases?: boolean };
 
 let token = "";
 let claims: Claims = {};
@@ -78,6 +78,27 @@ export function displayClaims(c: Claims): Claims {
 // opaque encoding), else the subject.
 export function userLabel(c: Claims): string {
   return c.email || c.sub || "?";
+}
+
+// subjectLabel makes a recorded subject readable. Dex encodes its user and connector ids into
+// the subject (base64url protobuf: field 1 user id, field 2 connector id); this shows the user
+// id, with the connector unless it is Dex's own password store. Any other subject is returned
+// unchanged. Display only: policy and audit always compare the full subject.
+export function subjectLabel(sub: string): string {
+  if (!/^Cg[\w-]+$/.test(sub)) return sub;
+  try {
+    const raw = Uint8Array.from(atob(sub.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const n = raw[1];
+    const m = raw[n + 3];
+    if (raw[0] !== 0x0a || raw[n + 2] !== 0x12 || n === 0 || n > 127 || m === 0 || m > 127 || raw.length !== n + m + 4) return sub;
+    const text = new TextDecoder("utf-8", { fatal: true });
+    const user = text.decode(raw.slice(2, n + 2));
+    const connector = text.decode(raw.slice(n + 4));
+    if (/[^\p{L}\p{N}\p{P}\p{S} ]/u.test(user + connector)) return sub;
+    return connector === "local" ? user : `${user} (${connector})`;
+  } catch {
+    return sub;
+  }
 }
 
 let uiConfigOnce: Promise<Config> | undefined;
