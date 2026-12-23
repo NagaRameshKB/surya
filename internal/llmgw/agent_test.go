@@ -57,6 +57,30 @@ func TestRegisteredAgentIsTakenFromTheLogin(t *testing.T) {
 	}
 }
 
+// stoppedAgent is a kill switch that stopped one agent.
+type stoppedAgent string
+
+func (s stoppedAgent) Halted(ctx context.Context) error {
+	if tenancy.AgentFrom(ctx) == string(s) {
+		return ErrHalted
+	}
+	return nil
+}
+
+// The off switch applies to the agent of the login, before anything is audited or reserved.
+func TestStoppedAgentReachesNoModel(t *testing.T) {
+	f := newGW(t)
+	az := &agentAuthz{agent: authz.Agent{Name: "refunds"}}
+	f.gw.Authz, f.gw.Failover.Halt = az, stoppedAgent("refunds")
+	if _, err := f.gw.Invoke(f.ctx, userCall("one"), nil); !errors.Is(err, ErrHalted) || len(f.audit.events) != 0 {
+		t.Fatalf("stopped agent: %v, %d audit records", err, len(f.audit.events))
+	}
+	az.agent.Name = "triage"
+	if _, err := f.gw.Invoke(f.ctx, userCall("one"), nil); err != nil {
+		t.Fatalf("another agent: %v", err)
+	}
+}
+
 type fakeRuns struct{ err error }
 
 func (f *fakeRuns) Live(context.Context, authz.Agent, int) error { return f.err }

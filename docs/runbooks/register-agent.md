@@ -150,6 +150,9 @@ promotion request.
 To retire an agent, remove its file and release. To retire a whole pack, release it with empty
 `agents` and `tools` lists.
 
+To stop an agent at once, without a release, use its off switch on the console page Agents
+([killswitch-drill.md](killswitch-drill.md), "Stop one agent").
+
 ## Agent states in the console
 
 | State | Meaning |

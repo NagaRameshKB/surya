@@ -417,3 +417,22 @@ Fifth part, who is not registered yet:
   Nothing is written during a call. People who used their own login are listed too.
 - **The draft** holds the names and tools that were seen. The fields only the team knows are empty, so it
   does not validate until they are filled in.
+
+## 18. What phase 3 settled
+
+First part, the off switch:
+
+- **Works without PostgreSQL.** Stopping does not ask whether the agent exists; a name that nobody
+  uses stops nobody. The gateways apply it to the agent that the login belongs to, or that SURYA
+  runs itself. In a `report` environment it also applies to the name an unregistered caller states.
+- **The first stop counts.** Stopping a stopped agent again is recorded but does not change who
+  stopped it, so nobody can resume their own stop by having it overwritten.
+- **Resuming ends the old runs first**: each open run is halted for good and closed, then the audit
+  record is written, then the agent is released. If one step fails, the agent stays stopped.
+- **Replay.** A signed value names its agent and carries the stream's sequence number, like the global
+  halt. An old resume, another agent's resume or a deleted value keeps the agent stopped, also in a
+  process that has just started.
+- **Who resumes.** `operator` or `tenant_admin`, never the person who stopped it, MFA in `prod`
+  (action `agent.resume`). Automatic stops, which a security reviewer resumes, come with phases 4 and 5.
+- **Upgrade.** A new `surya-gw` is ready once a new `surya-agentgw` has created the bucket. The NATS
+  users need new permissions first ([upgrade.md](../runbooks/upgrade.md)).

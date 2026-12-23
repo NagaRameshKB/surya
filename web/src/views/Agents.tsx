@@ -1,5 +1,6 @@
-import { api, usd, type Agent, type Unregistered } from "../api.ts";
+import { api, usd, type Agent, type AgentStop, type Unregistered } from "../api.ts";
 import { Badge, ErrorBox, Section, short, Subject, useLoad, when } from "../components.tsx";
+import { AgentSwitch } from "./AgentSwitch.tsx";
 
 const tone = { registered: "ok", unregistered: "warn", retired: "", unverified: "bad" } as const;
 
@@ -7,10 +8,11 @@ const tone = { registered: "ok", unregistered: "warn", retired: "", unverified: 
 // it is for, its tools and its budget. Records change only through a signed release from Git.
 export function Agents() {
   const agents = useLoad(() => api<{ agents: Agent[] }>("/v1/registry/agents"), []);
+  const stops = useLoad(() => api<{ agents: AgentStop[] }>("/v1/halts/agents"), [], 5000);
   return (
     <>
       <Section title="Agents in this environment">
-        <ErrorBox error={agents.error} />
+        <ErrorBox error={agents.error ?? stops.error} />
         <p className="hint">
           Each record comes from the agent&apos;s file in its team&apos;s repository. An environment that requires registration refuses every other agent and holds each one to its
           record: its tools, its budget and its run limits. An environment that only reports lets agents work as before.
@@ -24,11 +26,12 @@ export function Agents() {
               <th>Tools</th>
               <th>Budget and limits</th>
               <th>Released from</th>
+              <th>Off switch</th>
             </tr>
           </thead>
           <tbody>
             {(agents.data?.agents ?? []).map((a) => (
-              <AgentRow key={a.agent} a={a} />
+              <AgentRow key={a.agent} a={a} stop={stops.data?.agents.find((s) => s.agent === a.agent)} changed={stops.reload} />
             ))}
           </tbody>
         </table>
@@ -39,7 +42,7 @@ export function Agents() {
   );
 }
 
-function AgentRow({ a }: { a: Agent }) {
+function AgentRow({ a, stop, changed }: { a: Agent; stop?: AgentStop; changed: () => void }) {
   return (
     <tr>
       <td>
@@ -95,6 +98,9 @@ function AgentRow({ a }: { a: Agent }) {
         <div>
           <small>{a.commit_sha ? when(a.deployed_at) : null}</small>
         </div>
+      </td>
+      <td>
+        <AgentSwitch agent={a.agent} stop={stop} changed={changed} />
       </td>
     </tr>
   );

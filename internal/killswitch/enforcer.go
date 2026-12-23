@@ -18,10 +18,11 @@ type RunRef struct{ TenantID, EnvironmentID, EnvKind, RunID string }
 
 // Effects are the slow, durable consequences of a halt. Each may be nil (not deployed).
 type Effects struct {
-	CancelRun  func(ctx context.Context, runID string) error         // Temporal cancel
-	RevokeTask func(ctx context.Context, taskID string) (int, error) // secrets broker, run principal
-	KillTask   func(ctx context.Context, taskID string) (int, error) // sandboxes ("" = all)
-	OpenRuns   func(ctx context.Context) ([]RunRef, error)           // global halt
+	CancelRun  func(ctx context.Context, runID string) error             // Temporal cancel
+	RevokeTask func(ctx context.Context, taskID string) (int, error)     // secrets broker, run principal
+	KillTask   func(ctx context.Context, taskID string) (int, error)     // sandboxes ("" = all)
+	AgentRuns  func(ctx context.Context, agent string) ([]string, error) // open runs of one agent
+	OpenRuns   func(ctx context.Context) ([]RunRef, error)               // global halt
 }
 
 // Enforcer applies halts it sees in the buckets. It runs next to a Controller and is outside
@@ -39,12 +40,31 @@ func (e *Enforcer) log() *slog.Logger {
 	return e.Log
 }
 
-// HaltRun applies every effect for one run, as a system principal of the run's scope.
-func (e *Enforcer) HaltRun(ctx context.Context, r RunRef) error {
-	ctx = tenancy.WithPrincipal(ctx, tenancy.Principal{
+// system returns ctx with a system principal of r's tenant and environment.
+func (r RunRef) system(ctx context.Context) context.Context {
+	return tenancy.WithPrincipal(ctx, tenancy.Principal{
 		Issuer: "surya://killswitch", Subject: "enforcer", TenantID: r.TenantID,
 		EnvironmentID: r.EnvironmentID, EnvKind: r.EnvKind, Roles: []string{"platform"},
 	})
+}
+
+// HaltAgent applies every effect to each open run of an agent in scope's tenant and environment.
+func (e *Enforcer) HaltAgent(ctx context.Context, scope RunRef, agent string) error {
+	if e.Fx.AgentRuns == nil {
+		return nil
+	}
+	ids, err := e.Fx.AgentRuns(scope.system(ctx), agent)
+	errs := []error{err}
+	for _, id := range ids {
+		scope.RunID = id
+		errs = append(errs, e.HaltRun(ctx, scope))
+	}
+	return errors.Join(errs...)
+}
+
+// HaltRun applies every effect for one run, as a system principal of the run's scope.
+func (e *Enforcer) HaltRun(ctx context.Context, r RunRef) error {
+	ctx = r.system(ctx)
 	var errs []error
 	if e.Fx.CancelRun != nil {
 		errs = append(errs, e.Fx.CancelRun(ctx, r.RunID))
@@ -98,6 +118,8 @@ func (e *Enforcer) apply(ctx context.Context, bucket string, en jetstream.KeyVal
 	switch {
 	case bucket == BucketRuns && p.GetScope() == suryav1.HaltScope_HALT_SCOPE_RUN:
 		err = e.HaltRun(ctx, RunRef{p.GetTenantId(), p.GetEnvironmentId(), p.GetEnvKind(), p.GetRunId()})
+	case bucket == BucketAgents && p.GetScope() == suryav1.HaltScope_HALT_SCOPE_AGENT && p.GetAction() == suryav1.HaltAction_HALT_ACTION_HALT:
+		err = e.HaltAgent(ctx, RunRef{p.GetTenantId(), p.GetEnvironmentId(), p.GetEnvKind(), ""}, p.GetAgent())
 	case bucket == BucketGlobal && en.Key() == KeyGlobal && p.GetAction() == suryav1.HaltAction_HALT_ACTION_HALT:
 		err = e.HaltAll(ctx)
 	}
@@ -136,6 +158,11 @@ func (e *Enforcer) watch(ctx context.Context, nc *nats.Conn) error {
 		return err
 	}
 	defer func() { _ = runs.Stop() }()
+	agents, err := open(BucketAgents)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = agents.Stop() }()
 	global, err := open(BucketGlobal)
 	if err != nil {
 		return err
@@ -151,6 +178,13 @@ func (e *Enforcer) watch(ctx context.Context, nc *nats.Conn) error {
 			}
 			if en != nil {
 				e.apply(ctx, BucketRuns, en)
+			}
+		case en, ok := <-agents.Updates():
+			if !ok {
+				return errWatchClosed
+			}
+			if en != nil {
+				e.apply(ctx, BucketAgents, en)
 			}
 		case en, ok := <-global.Updates():
 			if !ok {

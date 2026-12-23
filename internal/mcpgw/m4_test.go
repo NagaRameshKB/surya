@@ -8,6 +8,7 @@ import (
 	"time"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
+	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
@@ -31,6 +32,9 @@ func (h *halter) Halted(ctx context.Context) error {
 	}
 	if h.halted[tenancy.RunFrom(ctx)] {
 		return killswitch.ErrRunHalted
+	}
+	if h.halted["agent "+tenancy.AgentFrom(ctx)] {
+		return killswitch.ErrAgentHalted
 	}
 	return nil
 }
@@ -98,6 +102,30 @@ func TestHaltedCallsAreRefused(t *testing.T) {
 	}
 	if f.up.calls != 1 {
 		t.Fatalf("upstream calls = %d, want 1", f.up.calls)
+	}
+}
+
+// The off switch of an agent applies to the agent its login belongs to, whatever it sends.
+func TestStoppedAgentIsRefused(t *testing.T) {
+	f := newFx(t)
+	az, err := authz.New(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "refunds"
+	az.Agents = func(context.Context) (authz.Agent, error) {
+		return authz.Agent{Registration: "report", Name: name, External: true}, nil
+	}
+	h := newHalter()
+	f.gw.Authz, f.gw.Halt = az, h
+	h.halt("agent refunds")
+	bot := f.ctx("dev", "svc", "", "agent_client")
+	if o := f.send(bot, "demo-ops", "tools/call", "read_metrics", readArgs(), nil); o.code() != -32014 || o.Error.Data["scope"] != "agent" || f.up.calls != 0 {
+		t.Fatalf("a stopped agent called a tool: %+v, %d upstream calls", o.Error, f.up.calls)
+	}
+	name = "triage"
+	if o := f.send(bot, "demo-ops", "tools/call", "read_metrics", readArgs(), nil); o.code() != 0 {
+		t.Fatalf("another agent: %+v", o.Error)
 	}
 }
 

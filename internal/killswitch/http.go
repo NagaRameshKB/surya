@@ -5,11 +5,15 @@ import (
 	"net/http"
 
 	"github.com/NagaRameshKB/surya/internal/httpx"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
 // Routes registers the kill-switch API on mux behind authn:
 //
 //	POST /v1/halts/runs/{id}                   {"reason"} halt one run (run.halt)
+//	GET  /v1/halts/agents                      stopped agents of the caller's environment (agent.read)
+//	POST /v1/halts/agents/{name}               {"reason"} stop one agent (run.halt)
+//	POST /v1/halts/agents/{name}/resume        {"reason"} a second person resumes it (agent.resume)
 //	POST /v1/halts/global                      {"reason"} halt the platform (MFA)
 //	POST /v1/halts/global/lifts                {"reason"} first operator asks to lift
 //	POST /v1/halts/global/lifts/{id}/confirm   second, different operator confirms
@@ -29,6 +33,27 @@ func (c *Controller) Routes(mux *http.ServeMux, authn func(http.Handler) http.Ha
 		if why, ok := reason(w, r); ok {
 			rc, err := c.HaltRun(r.Context(), r.PathValue("id"), why)
 			reply(w, http.StatusAccepted, rc, err)
+		}
+	})))
+	mux.Handle("GET /v1/halts/agents", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p, err := tenancy.From(r.Context())
+		if err != nil {
+			err = errors.Join(ErrForbidden, err)
+		} else {
+			err = c.authorize(r.Context(), "agent.read", p, "")
+		}
+		reply(w, http.StatusOK, map[string]any{"agents": view.AgentHalts(p.TenantID, p.EnvironmentID)}, err)
+	})))
+	mux.Handle("POST /v1/halts/agents/{name}", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if why, ok := reason(w, r); ok {
+			rc, err := c.HaltAgent(r.Context(), r.PathValue("name"), why)
+			reply(w, http.StatusAccepted, rc, err)
+		}
+	})))
+	mux.Handle("POST /v1/halts/agents/{name}/resume", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if why, ok := reason(w, r); ok {
+			err := c.ResumeAgent(r.Context(), r.PathValue("name"), why)
+			reply(w, http.StatusOK, map[string]string{"agent": "resumed"}, err)
 		}
 	})))
 	mux.Handle("POST /v1/halts/global", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

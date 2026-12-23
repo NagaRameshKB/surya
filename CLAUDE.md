@@ -127,7 +127,7 @@ no cycles; domain packs are data and are never imported by Go code.
   `deploy/agentgw/agentgw.example.yaml`; signing scheme in `internal/registry/signing`
   (Ed25519 or hybrid Ed25519+ML-DSA-65, issues 9/10: `docs/design/hybrid-signatures.md`)
 - Kill switch / governor / sentinel: `docs/milestones/M4-design.md`; protos `killswitch`,
-  `governor`, `sentinel`; halt state lives in NATS KV `surya_halt_{runs,global,lifts}`
+  `governor`, `sentinel`; halt state lives in NATS KV `surya_halt_{runs,agents,global,lifts}`
 - Agent registration (record, packs sharing an environment): `docs/design/agent-registration.md`,
   tables `agent_registry`, `agent_logins` (login -> agent), `release_current`, `release_names`; how: `docs/runbooks/register-agent.md`
 - Release / environments / promotion: `docs/milestones/M5-design.md`; protos `release`, `environment`;

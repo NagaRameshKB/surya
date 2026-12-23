@@ -218,8 +218,8 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "INVALID_ARGUMENT", "INVALID_PARAMS", "invalid delegation metadata")
 		return
 	}
-	if s.Halt == nil || s.Halt.Halted(ctx) != nil {
-		writeErr(w, http.StatusServiceUnavailable, "UNAVAILABLE", "HALTED", "the platform is halted")
+	if s.Halt == nil || s.Halt.Halted(tenancy.WithAgent(ctx, s.Agent)) != nil {
+		writeErr(w, http.StatusServiceUnavailable, "UNAVAILABLE", "HALTED", "the platform or this agent is halted")
 		return
 	}
 	if s.Governor == nil || s.Governor.Check(ctx, suryav1.TelemetryKind_TELEMETRY_KIND_RUN_START, s.Agent, "", "", chain) != nil {

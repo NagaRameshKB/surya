@@ -4,7 +4,7 @@
 |---|---|---|
 | PostgreSQL `surya` database | tenants, environments, registry, leases, audit ledger, cache, budgets, approvals, releases, runs, traces | everything; restore required |
 | Temporal persistence (PostgreSQL `temporal`, `temporal_visibility` in compose; the compose superuser is `surya_admin`) | running workflow state | in-flight runs are lost; finished runs are still in `surya.agent_runs` |
-| NATS JetStream (`natsdata` volume) | halt state (`surya_halt_runs`, `surya_halt_global`, `surya_halt_lifts`), halt-audit spool (`SURYA_HALT_AUDIT`, events still waiting for the ledger), governor bus | platform is halted (fail closed) until two operators lift |
+| NATS JetStream (`natsdata` volume) | halt state (`surya_halt_runs`, `surya_halt_agents`, `surya_halt_global`, `surya_halt_lifts`), halt-audit spool (`SURYA_HALT_AUDIT`, events still waiting for the ledger), governor bus | platform is halted (fail closed) until two operators lift |
 | Secrets (outside the platform) | KEK, cache key, halt/release seeds, DSNs | keep them in the site's secret store; they are not in any backup here |
 
 ## Back up
