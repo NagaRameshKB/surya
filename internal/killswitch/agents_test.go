@@ -65,9 +65,11 @@ func TestAgentStopAndResumeByASecondPerson(t *testing.T) {
 	if err := r.sw.Halted(op("agent:refunds", "dev", "", "agent_runtime")); !errors.Is(err, ErrAgentHalted) {
 		t.Fatalf("built-in agent: %v", err)
 	}
-	prod := tenancy.Principal{Subject: "svc", TenantID: tenantA, EnvironmentID: "env-b"}
-	if err := r.sw.Halted(tenancy.WithAgent(tenancy.WithPrincipal(context.Background(), prod), "refunds")); err != nil {
-		t.Fatalf("the stop reached another environment: %v", err)
+	prod := mustP(op("svc", "prod", "", "agent_client"))
+	prod.EnvironmentID = "33333333-3333-4333-8333-333333333333"
+	inProd := tenancy.WithAgent(tenancy.WithPrincipal(context.Background(), prod), "refunds")
+	if agentKeyFrom(inProd) == "" || r.sw.Halted(inProd) != nil {
+		t.Fatal("the stop reached another environment")
 	}
 	// Someone else stopping it again must not let ann resume her own stop.
 	if _, err := r.ctl.HaltAgent(bob, "refunds", "me too"); err != nil {
