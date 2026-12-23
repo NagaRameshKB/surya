@@ -76,6 +76,9 @@ try {
 
   await page.getByRole("link", { name: "Releases" }).click();
   await page.getByTestId("promotion-path").getByText("dev").first().waitFor();
+  // This gateway has no release section: the page says so instead of showing failed requests.
+  await page.getByTestId("releases-off").waitFor();
+  expect((await page.getByRole("alert").count()) === 0, "no error boxes on the release page");
   await shot("release-manager");
   step("Release Manager");
 

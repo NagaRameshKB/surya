@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, type Environment, type Promotion, type Release } from "../api.ts";
-import { Badge, ErrorBox, Section, short, useLoad, when } from "../components.tsx";
-import { getClaims } from "../auth.ts";
+import { Badge, ErrorBox, Section, Subject, short, useLoad, when } from "../components.tsx";
+import { displayClaims, getClaims, uiConfig } from "../auth.ts";
 
 type Binding = { id: string; repository: string; branch: string; workflow: string; pack_path: string; deploy_environment: string };
 
@@ -12,27 +12,9 @@ const DIGEST = /^sha256:[0-9a-f]{64}$/;
 // (request and approve). The server enforces eval gates, quorum, MFA and segregation of duties.
 export function Releases() {
   const envs = useLoad(() => api<{ environments: Environment[] }>("/v1/environments"), []);
-  const hist = useLoad(() => api<{ releases: Release[] }>("/v1/releases"), [], 5000);
-  const proms = useLoad(() => api<{ promotions: Promotion[] }>("/v1/releases/promotions"), [], 5000);
-  const binds = useLoad(() => api<{ bindings: Binding[] }>("/v1/github/bindings"), []);
-  const [digest, setDigest] = useState("");
-  const [err, setErr] = useState<unknown>(undefined);
-  const [note, setNote] = useState("");
-  const me = getClaims().surya_env;
+  const cfg = useLoad(uiConfig, []);
+  const me = displayClaims(getClaims()).surya_env;
   const here = envs.data?.environments.find((e) => e.id === me);
-  const act = async (what: string, path: string, body?: unknown) => {
-    setErr(undefined);
-    setNote("");
-    try {
-      const out = await api<{ status?: string; action?: string }>(path, { method: "POST", body });
-      setNote(`${what}: ${out?.status ?? out?.action ?? "done"}`);
-      hist.reload();
-      proms.reload();
-    } catch (e) {
-      setErr(e);
-    }
-  };
-  const current = hist.data?.releases[0];
   return (
     <>
       <Section title="Promotion path">
@@ -50,6 +32,43 @@ export function Releases() {
             ))}
         </div>
       </Section>
+      {cfg.data?.releases === true ? <Manager here={here} /> : null}
+      {cfg.data?.releases === false ? (
+        <Section title="Releases">
+          <p className="hint" data-testid="releases-off">
+            Release management is not set up on this gateway. To deploy signed packs from GitHub, promote them and roll back, add a <code>release</code> section to the gateway
+            configuration.
+          </p>
+        </Section>
+      ) : null}
+      <ErrorBox error={cfg.error} />
+    </>
+  );
+}
+
+// Manager holds what needs the release pipeline; the gateway serves its API only when configured.
+function Manager({ here }: { here?: Environment }) {
+  const hist = useLoad(() => api<{ releases: Release[] }>("/v1/releases"), [], 5000);
+  const proms = useLoad(() => api<{ promotions: Promotion[] }>("/v1/releases/promotions"), [], 5000);
+  const binds = useLoad(() => api<{ bindings: Binding[] }>("/v1/github/bindings"), []);
+  const [digest, setDigest] = useState("");
+  const [err, setErr] = useState<unknown>(undefined);
+  const [note, setNote] = useState("");
+  const act = async (what: string, path: string, body?: unknown) => {
+    setErr(undefined);
+    setNote("");
+    try {
+      const out = await api<{ status?: string; action?: string }>(path, { method: "POST", body });
+      setNote(`${what}: ${out?.status ?? out?.action ?? "done"}`);
+      hist.reload();
+      proms.reload();
+    } catch (e) {
+      setErr(e);
+    }
+  };
+  const current = hist.data?.releases[0];
+  return (
+    <>
       <Section title="GitHub bindings">
         <ErrorBox error={binds.error} />
         <table className="grid">
@@ -116,7 +135,9 @@ export function Releases() {
                 <td>
                   <code title={p.digest}>{short(p.digest, 19)}</code>
                 </td>
-                <td>{p.requested_by}</td>
+                <td>
+                  <Subject sub={p.requested_by} />
+                </td>
                 <td>
                   <Badge tone={p.status === "executed" ? "ok" : p.status === "pending" ? "warn" : ""}>{p.status}</Badge>
                 </td>

@@ -1,7 +1,7 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-22.
+within each section. Last updated: 2026-12-23.
 
 ## In flight
 
@@ -73,6 +73,7 @@ within each section. Last updated: 2026-12-22.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-23 | Console fixes found in the quick start: the release page says that release management is not set up instead of three "404:" boxes (`releases` in `/console/config.json`); Dex subjects show their user id, with the full subject on hover (display only); an approved write that ran shows as done in the plan, and one the gateway refused as failed. Tests: `web/test/logic.test.ts`, `TestConfigJSONDevelopmentAndScopes`, browser e2e | (this PR) |
 | 2026-12-22 | Starting a run over A2A (`message:send`) while PostgreSQL is down returns 503 `UNAVAILABLE` instead of 403 `PERMISSION_DENIED`, so clients know to retry; found by the soak test (OSS-05). Still fail closed, and a real denial stays 403. Tests: `TestSendPolicyOutageIsUnavailableNotForbidden` (unit), `TestPostgresOutageAgentRunStart` (chaos) | (this PR) |
 | 2026-12-22 | Compose Temporal off the deprecated `temporalio/auto-setup` 1.29 (96 fixable HIGH/CRITICAL CVEs, no longer updated) onto `temporalio/server` + `admin-tools` 1.33.0 (0): one-shot `temporal-schema` and `temporal-namespace` jobs, same mutual TLS, verified database TLS and `surya_temporal` role; namespace retention is now the setting `TEMPORAL_RETENTION` (default 7 days, was 24 h). Upgrade steps from 1.29 in `upgrade.md`. Design: `docs/design/temporal-server-images.md` (approved). Tests: `scripts/test-temporal-compose.sh`, quick start | (this PR) |
 | 2026-12-21 | Daily scan fixed: `scan-images` folds the newline-separated image lists onto one line, so the third-party images (pgvector, NATS, Temporal, Ollama, Dex) are scanned at last; every scheduled run since 14 Dec had failed on a shell syntax error, not on findings. Release image SBOMs now carry licences (syft reads the module cache, SURYA's own module gets Apache-2.0) and must pass `sbom-licenses.sh` and the licence gate before anything is pushed; v0.1.0's had a licence on 1 of 12/38/55 packages. Tests: `scripts/test-supply-chain-scans.sh` in `make test-tooling` | (this PR) |

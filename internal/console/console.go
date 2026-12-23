@@ -52,7 +52,9 @@ type Service struct {
 	// and the gateway audience). Development shows the development-mode banner (quick start).
 	Scopes      []string
 	Development bool
-	Now         func() time.Time
+	// Releases says that this gateway serves the release API (config section "release").
+	Releases bool
+	Now      func() time.Time
 
 	local localSlots
 }
