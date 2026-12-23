@@ -174,6 +174,24 @@ func TestBudgetFailures(t *testing.T) {
 	}
 }
 
+// A model priced at 0, as the shipped configs price Ollama, holds nothing but still needs an
+// environment with a budget.
+func TestFreeModelNeedsNoReservation(t *testing.T) {
+	f := newGW(t)
+	free := &f.gw.Router.Models[0]
+	free.InPerMTok, free.OutPerMTok = 0, 0
+	f.gw.Models["local"] = ModelEntry{Model: *free, Upstream: "llama3", Provider: f.local}
+	f.budget.headroom, f.budget.resErr = 0, budget.ErrInvalid // what the ledger says to a hold of 0
+	res, err := f.gw.Invoke(f.ctx, userCall("x"), nil)
+	if err != nil || res.Served != "local" || f.budget.settled != 0 || f.budget.spent != 0 {
+		t.Fatalf("free model: %+v %v, budget %+v", res, err, f.budget)
+	}
+	f.budget.headErr = budget.ErrNoBudget
+	if _, err := f.gw.Invoke(f.ctx, userCall("y"), nil); !errors.Is(err, ErrBudgetExhausted) || f.local.Calls() != 1 {
+		t.Fatalf("free model without a budget: %v, %d calls", err, f.local.Calls())
+	}
+}
+
 func TestMidStreamFailureChargesWorstCase(t *testing.T) {
 	f := newGW(t)
 	f.local.midErr = err503

@@ -57,7 +57,7 @@ func newLLMTarget(t *testing.T, p provider, next http.RoundTripper) *llmTarget {
 	cfg.KEKEnv, cfg.CacheKeyEnv, cfg.CommitSHA = "COMPAT_KEK", "COMPAT_CACHE_KEY", strings.Repeat("c", 40)
 	cfg.Cache.Enabled, cfg.Cache.TTLSeconds = true, 600
 	cfg.Router.MaxTokensCap = maxTokens
-	cfg.Models = []gwconfig.Model{m, dead}
+	cfg.Models = []gwconfig.Model{dead, m} // first also when both are free
 	key := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte("k"), 32))
 	h, err := gwconfig.Build(context.Background(), cfg, gwconfig.Deps{
 		DB: l.db.App, Authn: l.authn(gwAud), Halt: l.rig.Plane.State, Gov: l.rig.Plane.Bus,

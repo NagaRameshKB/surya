@@ -24,9 +24,9 @@ within each section. Last updated: 2026-12-23.
   that skips models refusing a forced tool choice, `x-mcp-header` arguments sent as `Mcp-Param-*`,
   and opt-in MCP 2025-11-25 servers (`mcp_servers[].protocol`, one session per call). The nightly
   suite is `test/compat` + `.github/workflows/compat.yml` (runbook `docs/runbooks/compatibility.md`):
-  nine of ten MCP servers pass locally; no live provider call yet. Next: Ram adds the `compat`
-  environment with three keys, then the first run confirms the provider options (G1, G2, G5, G6)
-  and Cloudflare Docs. #41 stays open for vLLM.
+  first live run 2026-12-23: OpenAI, Gemini, Anthropic and eight MCP servers pass. It found that models
+  priced at 0 (the shipped Ollama configs) got HTTP 503; fixed. Next: a run on main that
+  confirms Ollama, Playwright and Cloudflare Docs. #41 stays open for vLLM.
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
   by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37
