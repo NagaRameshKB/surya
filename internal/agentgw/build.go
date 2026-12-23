@@ -23,6 +23,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/mcpgw"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/orchestrator/hitl"
+	"github.com/NagaRameshKB/surya/internal/registry/agents"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/release"
@@ -132,7 +133,10 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	b.HITL.Routes(mux, d.Authn)
 	b.Runs.Routes(mux, d.Authn)
 	(&envmgr.Manager{DB: d.DB, Authz: az, BackendAllowed: grantsOf(cfg).check}).Routes(mux, d.Authn)
-	b.Console = &console.Service{DB: d.DB, Authz: az, Issuer: cfg.OIDC.Issuer, Development: cfg.Development, Releases: cfg.Release != nil, Done: ctx.Done()}
+	b.Console = &console.Service{
+		DB: d.DB, Authz: az, Registry: &agents.Registry{DB: d.DB, Keys: keys},
+		Issuer: cfg.OIDC.Issuer, Development: cfg.Development, Releases: cfg.Release != nil, Done: ctx.Done(),
+	}
 	if c := cfg.Console; c != nil {
 		b.Console.Static, b.Console.ClientID, b.Console.MaxStreams = d.ConsoleUI, c.ClientID, c.MaxStreamsPerUser
 		b.Console.Scopes = c.Scopes

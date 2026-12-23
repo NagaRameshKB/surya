@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { completeLogin, displayClaims, getClaims, getToken, login, logout, uiConfig, userLabel } from "./auth.ts";
 import { navigate, replace, route, usePath } from "./router.ts";
+import { Agents } from "./views/Agents.tsx";
 import { Inbox } from "./views/Inbox.tsx";
 import { MissionControl } from "./views/MissionControl.tsx";
 import { Releases } from "./views/Releases.tsx";
@@ -12,6 +13,7 @@ import "./styles.css";
 const tabs: { path: string; label: string }[] = [
   { path: "/console/", label: "Mission Control" },
   { path: "/console/inbox", label: "Approvals" },
+  { path: "/console/agents", label: "Agents" },
   { path: "/console/studio", label: "Governance Studio" },
   { path: "/console/releases", label: "Releases" },
 ];
@@ -69,6 +71,7 @@ function App() {
         {r.name === "mission" ? <MissionControl /> : null}
         {r.name === "run" ? <RunDetail id={r.id!} /> : null}
         {r.name === "inbox" ? <Inbox /> : null}
+        {r.name === "agents" ? <Agents /> : null}
         {r.name === "studio" ? <Studio /> : null}
         {r.name === "releases" ? <Releases /> : null}
         {r.name === "missing" ? <p className="empty">Not found.</p> : null}

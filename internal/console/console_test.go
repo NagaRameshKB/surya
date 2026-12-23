@@ -2,6 +2,7 @@ package console_test
 
 import (
 	"context"
+	"crypto/ed25519"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -15,6 +16,8 @@ import (
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/console"
+	"github.com/NagaRameshKB/surya/internal/registry/agents"
+	"github.com/NagaRameshKB/surya/internal/registry/regtest"
 	"github.com/NagaRameshKB/surya/internal/telemetry"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 	"github.com/NagaRameshKB/surya/internal/testpg"
@@ -23,6 +26,7 @@ import (
 type env struct {
 	db        *testpg.DB
 	svc       *console.Service
+	key       ed25519.PrivateKey // signs agent records (regtest.KeyID)
 	tid, oid  string
 	envs, oth map[string]string
 }
@@ -37,7 +41,9 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.svc = &console.Service{DB: db.App, Authz: az, Poll: 10 * time.Millisecond, MaxStreams: 1}
+	keys, priv := regtest.Keys(t)
+	e.key = priv
+	e.svc = &console.Service{DB: db.App, Authz: az, Poll: 10 * time.Millisecond, MaxStreams: 1, Registry: &agents.Registry{DB: db.App, Keys: keys}}
 	return e
 }
 

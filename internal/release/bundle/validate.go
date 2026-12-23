@@ -37,6 +37,19 @@ func Validate(b *Bundle) (*contracts.Pack, error) {
 	return p, nil
 }
 
+// ValidateNew is Validate for a bundle that is not stored yet: every agent must also carry a
+// complete registration record. Stored bundles from before registration stay deployable.
+func ValidateNew(b *Bundle) (*contracts.Pack, error) {
+	p, err := Validate(b)
+	if err != nil {
+		return nil, err
+	}
+	if err := p.CheckRegistration(); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalid, err)
+	}
+	return p, nil
+}
+
 // memFS is a read-only fs.FS over the bundle's files (regular files only).
 type memFS map[string][]byte
 

@@ -17,6 +17,39 @@ message Agent {
   repeated string allowed_delegates = 7; // A2A peers this agent may call
   int32 max_delegation_depth = 8;
   string model_tier_hint = 9; // "small" | "mid" | "frontier"
+  // Registration record (docs/design/agent-registration.md).
+  string runtime = 10; // "builtin" (run by SURYA's orchestrator) | "external"
+  string purpose = 11;
+  AgentOwner owner = 12;
+  repeated string local_tools = 13; // external only: run in the agent's own process, uncontrolled
+  AgentBudget budget = 14;
+  AgentLimits limits = 15;
+  AgentArtifact artifact = 16; // external only
+}
+
+// AgentOwner names the team that answers for an agent.
+message AgentOwner {
+  string team = 1;
+  string contact = 2;
+  repeated string operators = 3; // login subjects of the people who build or launch it
+}
+
+// AgentBudget is the reviewed maximum spend of one agent in each environment.
+message AgentBudget {
+  int64 monthly_limit_micro_usd = 1;
+  int64 per_run_limit_micro_usd = 2;
+}
+
+// AgentLimits bounds one run.
+message AgentLimits {
+  int32 max_run_minutes = 1;
+  int32 max_tool_calls = 2;
+}
+
+// AgentArtifact is the reviewed version of an external agent and its team's code review.
+message AgentArtifact {
+  string version = 1;
+  string review_url = 2;
 }
 
 // SystemPrompt is immutable at runtime; the hash is verified before every load.

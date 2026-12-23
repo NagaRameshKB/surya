@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, type Environment, type Promotion, type Release } from "../api.ts";
 import { Badge, ErrorBox, Section, Subject, short, useLoad, when } from "../components.tsx";
 import { displayClaims, getClaims, uiConfig } from "../auth.ts";
+import { currentDigests } from "../releases.ts";
 
 type Binding = { id: string; repository: string; branch: string; workflow: string; pack_path: string; deploy_environment: string };
 
@@ -66,7 +67,7 @@ function Manager({ here }: { here?: Environment }) {
       setErr(e);
     }
   };
-  const current = hist.data?.releases[0];
+  const current = currentDigests(hist.data?.releases ?? []);
   return (
     <>
       <Section title="GitHub bindings">
@@ -91,6 +92,7 @@ function Manager({ here }: { here?: Environment }) {
         <table className="grid" data-testid="releases">
           <thead>
             <tr>
+              <th>Pack</th>
               <th>Digest</th>
               <th>Commit</th>
               <th>Action</th>
@@ -101,6 +103,7 @@ function Manager({ here }: { here?: Environment }) {
           <tbody>
             {(hist.data?.releases ?? []).map((r) => (
               <tr key={r.id}>
+                <td>{r.pack}</td>
                 <td>
                   <code title={r.digest}>{short(r.digest, 19)}</code>
                 </td>
@@ -109,7 +112,7 @@ function Manager({ here }: { here?: Environment }) {
                 </td>
                 <td>{r.action}</td>
                 <td>{when(r.released_at)}</td>
-                <td>{current && r.digest !== current.digest ? <button onClick={() => act("rollback", "/v1/releases/rollback", { digest: r.digest })}>Roll back to this</button> : <Badge tone="ok">current</Badge>}</td>
+                <td>{!current.has(r.digest) ? <button onClick={() => act("rollback", "/v1/releases/rollback", { digest: r.digest })}>Roll back to this</button> : <Badge tone="ok">current</Badge>}</td>
               </tr>
             ))}
           </tbody>

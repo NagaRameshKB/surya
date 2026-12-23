@@ -18,6 +18,8 @@ type Pack struct {
 	// Release material (M5): each tool manifest as validated JSON, and each agent's prompt text.
 	ToolDocs map[string]json.RawMessage
 	Prompts  map[string]string
+	// AgentDocs holds each agent file as validated JSON: the record a release signs.
+	AgentDocs map[string]json.RawMessage
 }
 
 // EvalCase is one regression case of evalsuite.v1.
@@ -30,13 +32,6 @@ type EvalCase struct {
 	NeverCalls     []string `json:"never_calls"`
 	State          string   `json:"state"`
 	AnswerContains string   `json:"answer_contains"`
-}
-
-// AgentSpec is the subset of agent.v1 the core needs at load time.
-type AgentSpec struct {
-	Name         string               `json:"name"`
-	SystemPrompt struct{ Ref string } `json:"system_prompt"`
-	Tools        []ToolBinding        `json:"tools"`
 }
 
 // ToolBinding attaches a tool to an agent; it can only tighten risk (force_hitl).
@@ -74,6 +69,7 @@ func LoadPack(fsys fs.FS) (*Pack, error) {
 	p := &Pack{
 		Name: manifest.Name, Version: manifest.Version, Agents: map[string]AgentSpec{},
 		Tools: map[string]ToolSpec{}, ToolDocs: map[string]json.RawMessage{}, Prompts: map[string]string{},
+		AgentDocs: map[string]json.RawMessage{},
 	}
 	for _, f := range manifest.Tools {
 		var t ToolSpec
@@ -88,14 +84,17 @@ func LoadPack(fsys fs.FS) (*Pack, error) {
 	}
 	for _, f := range manifest.Agents {
 		var a AgentSpec
-		if _, err := loadInto(fsys, f, SchemaAgent, &a); err != nil {
+		doc, err := loadInto(fsys, f, SchemaAgent, &a)
+		if err != nil {
 			return nil, err
 		}
-		text, err := fs.ReadFile(fsys, path.Clean(a.SystemPrompt.Ref))
-		if err != nil || len(text) == 0 {
-			return nil, fmt.Errorf("%w: agent %q: prompt %q missing", ErrInvalidPack, a.Name, a.SystemPrompt.Ref)
+		if a.SystemPrompt.Ref != "" { // the schema makes it optional for external agents only
+			text, err := fs.ReadFile(fsys, path.Clean(a.SystemPrompt.Ref))
+			if err != nil || len(text) == 0 {
+				return nil, fmt.Errorf("%w: agent %q: prompt %q missing", ErrInvalidPack, a.Name, a.SystemPrompt.Ref)
+			}
+			p.Prompts[a.Name] = string(text)
 		}
-		p.Prompts[a.Name] = string(text)
 		for _, b := range a.Tools {
 			if _, ok := p.Tools[b.Tool]; !ok {
 				return nil, fmt.Errorf("%w: agent %q binds undeclared tool %q", ErrInvalidPack, a.Name, b.Tool)
@@ -104,7 +103,7 @@ func LoadPack(fsys fs.FS) (*Pack, error) {
 		if _, dup := p.Agents[a.Name]; dup {
 			return nil, fmt.Errorf("%w: duplicate agent %q", ErrInvalidPack, a.Name)
 		}
-		p.Agents[a.Name] = a
+		p.Agents[a.Name], p.AgentDocs[a.Name] = a, doc
 	}
 	return p, p.loadEvals(fsys, manifest.Evals)
 }

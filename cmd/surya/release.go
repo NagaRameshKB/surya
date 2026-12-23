@@ -41,7 +41,7 @@ func releaseBundle(args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, err)
 		return 1
 	}
-	p, err := bundle.Validate(b)
+	p, err := bundle.ValidateNew(b)
 	if err != nil {
 		fmt.Fprintln(errOut, err)
 		return 1

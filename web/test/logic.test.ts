@@ -1,9 +1,10 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { b64url, challenge, decodeClaims, displayClaims, scopeParam, subjectLabel, userLabel } from "../src/auth.ts";
-import type { Run, Trace } from "../src/api.ts";
+import type { Release, Run, Trace } from "../src/api.ts";
 import { deviations, layoutPlan } from "../src/dag.ts";
 import { changed, collect, findManifest, getTopLevel, setTopLevel } from "../src/draft.ts";
+import { currentDigests } from "../src/releases.ts";
 import { route } from "../src/router.ts";
 import { SSEParser } from "../src/sse.ts";
 
@@ -167,5 +168,12 @@ test("routes", () => {
   assert.deepEqual(route("/console/"), { name: "mission" });
   assert.deepEqual(route("/console/runs/a%2Fb"), { name: "run", id: "a/b" });
   assert.deepEqual(route("/console/inbox/"), { name: "inbox" });
+  assert.deepEqual(route("/console/agents"), { name: "agents" });
   assert.deepEqual(route("/console/nope"), { name: "missing" });
+});
+
+test("each pack has its own current release", () => {
+  const r = (pack: string, digest: string, current: boolean) => ({ pack, digest, current }) as Release;
+  const got = currentDigests([r("payments", "d3", true), r("triage", "d2", false), r("triage", "d1", true)]);
+  assert.deepEqual([...got].sort(), ["d1", "d3"]);
 });

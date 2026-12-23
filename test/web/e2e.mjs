@@ -66,6 +66,16 @@ try {
   await page.getByTestId("decision").getByText("approved").waitFor();
   step("HITL inbox: context, proposed change, approve");
 
+  await page.getByRole("link", { name: "Agents" }).click();
+  const agents = page.getByTestId("agents");
+  await agents.getByText("refund-assistant").waitFor();
+  const list = await agents.innerText();
+  for (const want of ["registered", "external", "payments", "pay@example.com", "Proposes refunds", "pay/refund", "calculate_tax", "not controlled", "$200.00 a month"]) {
+    expect(list.includes(want), "agent record shows " + want + ": " + list);
+  }
+  await shot("agents");
+  step("Agents: registration record with owner, purpose, tools and budget");
+
   await page.getByRole("link", { name: "Governance Studio" }).click();
   await page.getByTestId("registry-tools").getByText("demo-ops/restart_service").waitFor();
   const locked = await page.getByTestId("registry-tools").getByRole("switch").evaluateAll((els) => els.every((e) => e.disabled));
