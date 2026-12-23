@@ -1,5 +1,5 @@
 {
-  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51280403333",
+  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51282953449",
   "suites": [
     {
       "suite": "llm",
@@ -78,28 +78,28 @@
           "version": "claude-haiku-5-5",
           "checks": {
             "Caching": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "pass",
+              "note": ""
             },
             "Completion": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "pass",
+              "note": ""
             },
             "Failover": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "pass",
+              "note": ""
             },
             "Human approval": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "pass",
+              "note": ""
             },
             "Streaming": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "pass",
+              "note": ""
             },
             "Tool calls": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "pass",
+              "note": ""
             }
           }
         },
@@ -108,28 +108,28 @@
           "version": "claude-sonnet-5-5",
           "checks": {
             "Caching": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "n/a",
+              "note": "see the provider's other model"
             },
             "Completion": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "n/a",
+              "note": "see the provider's other model"
             },
             "Failover": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "n/a",
+              "note": "see the provider's other model"
             },
             "Human approval": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "n/a",
+              "note": "see the provider's other model"
             },
             "Streaming": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "n/a",
+              "note": "see the provider's other model"
             },
             "Tool calls": {
-              "status": "not_run",
-              "note": "no key"
+              "status": "pass",
+              "note": ""
             }
           }
         }

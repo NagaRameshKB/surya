@@ -1,6 +1,6 @@
 # SURYA compatibility matrix
 
-Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/51280403333)). "Not run" is not a pass.
+Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/51282953449)). "Not run" is not a pass.
 The suite marks every model as trusted for tool results so that it can test it. That is not a security rating.
 
 ## Model providers
@@ -11,13 +11,12 @@ Last run: 2026-12-23
 |---|---|---|---|---|---|---|---|
 | OpenAI | gpt-6-luna | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
 | Google Gemini | gemini-3&#46;5-flash-lite | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
-| Anthropic | claude-haiku-5-5 | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run |
-| Anthropic | claude-sonnet-5-5 | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run |
+| Anthropic | claude-haiku-5-5 | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
+| Anthropic | claude-sonnet-5-5 | n/a | n/a | ✅ pass | n/a | n/a | n/a |
 
 Notes:
 
-- Anthropic claude-haiku-5-5, all checks: no key
-- Anthropic claude-sonnet-5-5, all checks: no key
+- Anthropic claude-sonnet-5-5, Caching, Completion, Failover, Human approval, Streaming: see the provider&#39;s other model
 
 ## Local model servers
 
