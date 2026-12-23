@@ -100,27 +100,35 @@ func (r *Registry) RegisterTx(ctx context.Context, tx pgx.Tx, doc []byte, src So
 // List returns the environment's records ordered by name, retired ones included. A row whose
 // signature does not verify is listed by name with Verified false and none of its content.
 func (r *Registry) List(ctx context.Context) ([]Agent, error) {
+	var out []Agent
+	err := tenancy.WithTx(ctx, r.DB, func(tx pgx.Tx) error {
+		var err error
+		out, err = r.ListTx(ctx, tx)
+		return err
+	})
+	return out, err
+}
+
+// ListTx is List inside the caller's transaction.
+func (r *Registry) ListTx(ctx context.Context, tx pgx.Tx) ([]Agent, error) {
 	p, err := tenancy.From(ctx)
 	if err != nil {
 		return nil, err
 	}
+	rows, err := tx.Query(ctx, selectAgent+` ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
 	out := []Agent{}
-	err = tenancy.WithTx(ctx, r.DB, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, selectAgent+` ORDER BY name`)
+	for rows.Next() {
+		a, err := r.scan(p, rows)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			a, err := r.scan(p, rows)
-			if err != nil {
-				return err
-			}
-			out = append(out, a)
-		}
-		return rows.Err()
-	})
-	return out, err
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 const selectAgent = `SELECT name, pack_name, commit_sha, bundle_digest, record, key_id, signature,

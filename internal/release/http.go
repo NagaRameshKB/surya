@@ -21,6 +21,7 @@ var digestRE = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 //	POST /v1/github/bundles/{tenant}/{binding}      bundle upload (Bearer = Actions OIDC token)
 //	GET  /v1/github/bindings                        POST /v1/github/bindings (github.bind)
 //	GET  /v1/releases                               history of the caller's environment
+//	POST /v1/releases/affected {"digest"}           agents of other packs that would lose a tool
 //	POST /v1/releases/promotions {"digest"}         GET /v1/releases/promotions
 //	POST /v1/releases/promotions/{id}/approve       POST /v1/releases/rollback {"digest"}
 func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
@@ -70,6 +71,10 @@ func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handl
 	mux.Handle("GET /v1/releases/promotions", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		list, err := s.Promotions(r.Context())
 		reply(w, http.StatusOK, map[string]any{"promotions": list}, err)
+	})))
+	mux.Handle("POST /v1/releases/affected", authn(digestHandler(func(r *http.Request, d string) (any, error) {
+		list, err := s.Affected(r.Context(), d)
+		return map[string]any{"affected": list}, err
 	})))
 	mux.Handle("POST /v1/releases/promotions", authn(digestHandler(func(r *http.Request, d string) (any, error) {
 		return s.Promote(r.Context(), d)

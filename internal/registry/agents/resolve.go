@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/NagaRameshKB/surya/contracts"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
@@ -103,12 +104,16 @@ func facts(a Agent) authz.Agent {
 	f := authz.Agent{
 		Name: a.Name, External: a.External(), HasPrompt: a.SystemPrompt.Ref != "",
 		Tools: []string{}, Functions: append([]string{}, a.LocalTools...), ForceHITL: map[string]bool{},
+		Reviewed: map[string]contracts.ReviewedTool{},
 	}
 	for _, t := range a.Tools {
 		f.Tools = append(f.Tools, t.Tool)
 		f.Functions = append(f.Functions, strings.Replace(t.Tool, "/", "__", 1))
 		if t.ForceHITL {
 			f.ForceHITL[t.Tool] = true
+		}
+		if t.Reviewed != nil {
+			f.Reviewed[t.Tool] = *t.Reviewed
 		}
 	}
 	if a.Artifact != nil {

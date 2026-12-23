@@ -27,6 +27,8 @@ type Promotion struct {
 	Required    int       `json:"approvals_required"`
 	ExpiresAt   time.Time `json:"expires_at"`
 	Release     *Release  `json:"release,omitempty"`
+	// Affected are the agents of other packs that lose a tool with this promotion.
+	Affected []Affected `json:"affected,omitempty"`
 }
 
 // sourceGate checks, in the source environment's own scope, that digest is its current
@@ -99,8 +101,12 @@ func (s *Service) Promote(ctx context.Context, digest string) (Promotion, error)
 			p.TenantID, env.ID, src.ID, digest, eval, p.Subject, pr.ExpiresAt).Scan(&pr.ID); err != nil {
 			return err
 		}
-		if pr.Required > 0 {
-			return nil
+		pack, err := s.open(ctx, tx, digest)
+		if err != nil {
+			return err
+		}
+		if pr.Affected, err = s.affected(ctx, tx, pack); err != nil || pr.Required > 0 {
+			return err
 		}
 		return s.execute(ctx, tx, env, &pr)
 	})

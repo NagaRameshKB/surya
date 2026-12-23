@@ -83,10 +83,11 @@ func (s *Service) Current(ctx context.Context, digest string) (Release, *contrac
 			return err
 		}
 		op, err := s.open(ctx, tx, rel.Digest)
-		if err == nil {
-			pack = op.Pack
+		if err != nil {
+			return err
 		}
-		return err
+		pack = op.Pack
+		return s.addShared(ctx, tx, pack)
 	})
 	return rel, pack, env, err
 }

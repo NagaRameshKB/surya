@@ -125,8 +125,25 @@ Each team binds its own repository. A release changes only the team's own pack.
 | Message | Meaning | What to do |
 |---|---|---|
 | `the agent name "x" belongs to another repository` | Names are unique in the tenant | Pick another name |
-| `the tool "s/x" is already released here by pack "p"` | Two packs cannot release one tool into one environment yet | Let one pack own it, or use another tool name |
+| `the tool "s/x" is already released here by pack "p"` | One pack owns a tool in an environment | Use the owner's tool, see below, or another tool name |
+| `the required tool "s/x" was reviewed as ..., pack "p" has released ... here` | The owner released another version than your team reviewed | Review it and write the new digest under `requires` |
+| `the required tool "s/x" is not released here` | The owner has not released it into this environment | The owner promotes first |
 | `agent "x" is not registered: missing ...` | The record is incomplete | Add the fields |
+
+To use another team's tool, list it in `pack.yaml` with the digest of the manifest your team reviewed.
+`GET /v1/registry/tools` shows the digest; write `sha256:` in front of it. Then bind it in the agent file
+like your own tools:
+
+```yaml
+requires:
+  - {tool: pay/read, digest: "sha256:..."}
+```
+
+Where registration is required, the agent loses the tool as soon as its owner releases a changed one,
+until your team releases again with the new digest. A change that only makes the tool stricter does not
+count. The owner sees who would lose the tool with
+`POST /v1/releases/affected {"digest": "sha256:..."}` in the target environment, and in the answer to its
+promotion request.
 
 To retire an agent, remove its file and release. To retire a whole pack, release it with empty
 `agents` and `tools` lists.

@@ -567,6 +567,7 @@ type ToolBinding struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Tool          string                 `protobuf:"bytes,1,opt,name=tool,proto3" json:"tool,omitempty"`
 	ForceHitl     bool                   `protobuf:"varint,2,opt,name=force_hitl,json=forceHitl,proto3" json:"force_hitl,omitempty"`
+	Reviewed      *ReviewedTool          `protobuf:"bytes,3,opt,name=reviewed,proto3" json:"reviewed,omitempty"` // set by a release for a tool of another pack
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -615,6 +616,90 @@ func (x *ToolBinding) GetForceHitl() bool {
 	return false
 }
 
+func (x *ToolBinding) GetReviewed() *ReviewedTool {
+	if x != nil {
+		return x.Reviewed
+	}
+	return nil
+}
+
+// ReviewedTool is a tool of another pack as an agent's review saw it.
+type ReviewedTool struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Digest          string                 `protobuf:"bytes,1,opt,name=digest,proto3" json:"digest,omitempty"`                                          // of the whole manifest
+	InterfaceSha256 string                 `protobuf:"bytes,2,opt,name=interface_sha256,json=interfaceSha256,proto3" json:"interface_sha256,omitempty"` // of the manifest without its risk class
+	AccessMode      string                 `protobuf:"bytes,3,opt,name=access_mode,json=accessMode,proto3" json:"access_mode,omitempty"`
+	Destructive     bool                   `protobuf:"varint,4,opt,name=destructive,proto3" json:"destructive,omitempty"`
+	RequiresHitl    bool                   `protobuf:"varint,5,opt,name=requires_hitl,json=requiresHitl,proto3" json:"requires_hitl,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ReviewedTool) Reset() {
+	*x = ReviewedTool{}
+	mi := &file_surya_v1_agent_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewedTool) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewedTool) ProtoMessage() {}
+
+func (x *ReviewedTool) ProtoReflect() protoreflect.Message {
+	mi := &file_surya_v1_agent_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewedTool.ProtoReflect.Descriptor instead.
+func (*ReviewedTool) Descriptor() ([]byte, []int) {
+	return file_surya_v1_agent_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ReviewedTool) GetDigest() string {
+	if x != nil {
+		return x.Digest
+	}
+	return ""
+}
+
+func (x *ReviewedTool) GetInterfaceSha256() string {
+	if x != nil {
+		return x.InterfaceSha256
+	}
+	return ""
+}
+
+func (x *ReviewedTool) GetAccessMode() string {
+	if x != nil {
+		return x.AccessMode
+	}
+	return ""
+}
+
+func (x *ReviewedTool) GetDestructive() bool {
+	if x != nil {
+		return x.Destructive
+	}
+	return false
+}
+
+func (x *ReviewedTool) GetRequiresHitl() bool {
+	if x != nil {
+		return x.RequiresHitl
+	}
+	return false
+}
+
 // DomainPack is a versioned bundle of agents, prompts, tools, policies and schemas.
 type DomainPack struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -624,13 +709,14 @@ type DomainPack struct {
 	Agents        []string               `protobuf:"bytes,4,rep,name=agents,proto3" json:"agents,omitempty"`
 	Tools         []string               `protobuf:"bytes,5,rep,name=tools,proto3" json:"tools,omitempty"`
 	Policies      []string               `protobuf:"bytes,6,rep,name=policies,proto3" json:"policies,omitempty"`
+	Requires      []*RequiredTool        `protobuf:"bytes,7,rep,name=requires,proto3" json:"requires,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DomainPack) Reset() {
 	*x = DomainPack{}
-	mi := &file_surya_v1_agent_proto_msgTypes[8]
+	mi := &file_surya_v1_agent_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -642,7 +728,7 @@ func (x *DomainPack) String() string {
 func (*DomainPack) ProtoMessage() {}
 
 func (x *DomainPack) ProtoReflect() protoreflect.Message {
-	mi := &file_surya_v1_agent_proto_msgTypes[8]
+	mi := &file_surya_v1_agent_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -655,7 +741,7 @@ func (x *DomainPack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DomainPack.ProtoReflect.Descriptor instead.
 func (*DomainPack) Descriptor() ([]byte, []int) {
-	return file_surya_v1_agent_proto_rawDescGZIP(), []int{8}
+	return file_surya_v1_agent_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DomainPack) GetName() string {
@@ -698,6 +784,66 @@ func (x *DomainPack) GetPolicies() []string {
 		return x.Policies
 	}
 	return nil
+}
+
+func (x *DomainPack) GetRequires() []*RequiredTool {
+	if x != nil {
+		return x.Requires
+	}
+	return nil
+}
+
+// RequiredTool is a tool of another pack, with the digest of the manifest it was reviewed with.
+type RequiredTool struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Tool          string                 `protobuf:"bytes,1,opt,name=tool,proto3" json:"tool,omitempty"`
+	Digest        string                 `protobuf:"bytes,2,opt,name=digest,proto3" json:"digest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequiredTool) Reset() {
+	*x = RequiredTool{}
+	mi := &file_surya_v1_agent_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequiredTool) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequiredTool) ProtoMessage() {}
+
+func (x *RequiredTool) ProtoReflect() protoreflect.Message {
+	mi := &file_surya_v1_agent_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequiredTool.ProtoReflect.Descriptor instead.
+func (*RequiredTool) Descriptor() ([]byte, []int) {
+	return file_surya_v1_agent_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RequiredTool) GetTool() string {
+	if x != nil {
+		return x.Tool
+	}
+	return ""
+}
+
+func (x *RequiredTool) GetDigest() string {
+	if x != nil {
+		return x.Digest
+	}
+	return ""
 }
 
 var File_surya_v1_agent_proto protoreflect.FileDescriptor
@@ -752,11 +898,19 @@ const file_surya_v1_agent_proto_rawDesc = "" +
 	"\fSystemPrompt\x12\x10\n" +
 	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x16\n" +
 	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x1c\n" +
-	"\tsignature\x18\x03 \x01(\tR\tsignature\"@\n" +
+	"\tsignature\x18\x03 \x01(\tR\tsignature\"t\n" +
 	"\vToolBinding\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12\x1d\n" +
 	"\n" +
-	"force_hitl\x18\x02 \x01(\bR\tforceHitl\"\xb3\x01\n" +
+	"force_hitl\x18\x02 \x01(\bR\tforceHitl\x122\n" +
+	"\breviewed\x18\x03 \x01(\v2\x16.surya.v1.ReviewedToolR\breviewed\"\xb9\x01\n" +
+	"\fReviewedTool\x12\x16\n" +
+	"\x06digest\x18\x01 \x01(\tR\x06digest\x12)\n" +
+	"\x10interface_sha256\x18\x02 \x01(\tR\x0finterfaceSha256\x12\x1f\n" +
+	"\vaccess_mode\x18\x03 \x01(\tR\n" +
+	"accessMode\x12 \n" +
+	"\vdestructive\x18\x04 \x01(\bR\vdestructive\x12#\n" +
+	"\rrequires_hitl\x18\x05 \x01(\bR\frequiresHitl\"\xe7\x01\n" +
 	"\n" +
 	"DomainPack\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
@@ -764,7 +918,11 @@ const file_surya_v1_agent_proto_rawDesc = "" +
 	"\x06source\x18\x03 \x01(\v2\x15.surya.v1.ArtifactRefR\x06source\x12\x16\n" +
 	"\x06agents\x18\x04 \x03(\tR\x06agents\x12\x14\n" +
 	"\x05tools\x18\x05 \x03(\tR\x05tools\x12\x1a\n" +
-	"\bpolicies\x18\x06 \x03(\tR\bpoliciesB7Z5github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1b\x06proto3"
+	"\bpolicies\x18\x06 \x03(\tR\bpolicies\x122\n" +
+	"\brequires\x18\a \x03(\v2\x16.surya.v1.RequiredToolR\brequires\":\n" +
+	"\fRequiredTool\x12\x12\n" +
+	"\x04tool\x18\x01 \x01(\tR\x04tool\x12\x16\n" +
+	"\x06digest\x18\x02 \x01(\tR\x06digestB7Z5github.com/NagaRameshKB/surya/gen/go/surya/v1;suryav1b\x06proto3"
 
 var (
 	file_surya_v1_agent_proto_rawDescOnce sync.Once
@@ -778,7 +936,7 @@ func file_surya_v1_agent_proto_rawDescGZIP() []byte {
 	return file_surya_v1_agent_proto_rawDescData
 }
 
-var file_surya_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_surya_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_surya_v1_agent_proto_goTypes = []any{
 	(*Agent)(nil),         // 0: surya.v1.Agent
 	(*AgentOwner)(nil),    // 1: surya.v1.AgentOwner
@@ -788,25 +946,29 @@ var file_surya_v1_agent_proto_goTypes = []any{
 	(*AgentLogin)(nil),    // 5: surya.v1.AgentLogin
 	(*SystemPrompt)(nil),  // 6: surya.v1.SystemPrompt
 	(*ToolBinding)(nil),   // 7: surya.v1.ToolBinding
-	(*DomainPack)(nil),    // 8: surya.v1.DomainPack
-	(*Scope)(nil),         // 9: surya.v1.Scope
-	(*ArtifactRef)(nil),   // 10: surya.v1.ArtifactRef
+	(*ReviewedTool)(nil),  // 8: surya.v1.ReviewedTool
+	(*DomainPack)(nil),    // 9: surya.v1.DomainPack
+	(*RequiredTool)(nil),  // 10: surya.v1.RequiredTool
+	(*Scope)(nil),         // 11: surya.v1.Scope
+	(*ArtifactRef)(nil),   // 12: surya.v1.ArtifactRef
 }
 var file_surya_v1_agent_proto_depIdxs = []int32{
-	9,  // 0: surya.v1.Agent.scope:type_name -> surya.v1.Scope
-	10, // 1: surya.v1.Agent.source:type_name -> surya.v1.ArtifactRef
+	11, // 0: surya.v1.Agent.scope:type_name -> surya.v1.Scope
+	12, // 1: surya.v1.Agent.source:type_name -> surya.v1.ArtifactRef
 	6,  // 2: surya.v1.Agent.system_prompt:type_name -> surya.v1.SystemPrompt
 	7,  // 3: surya.v1.Agent.tools:type_name -> surya.v1.ToolBinding
 	1,  // 4: surya.v1.Agent.owner:type_name -> surya.v1.AgentOwner
 	2,  // 5: surya.v1.Agent.budget:type_name -> surya.v1.AgentBudget
 	3,  // 6: surya.v1.Agent.limits:type_name -> surya.v1.AgentLimits
 	4,  // 7: surya.v1.Agent.artifact:type_name -> surya.v1.AgentArtifact
-	10, // 8: surya.v1.DomainPack.source:type_name -> surya.v1.ArtifactRef
-	9,  // [9:9] is the sub-list for method output_type
-	9,  // [9:9] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	8,  // 8: surya.v1.ToolBinding.reviewed:type_name -> surya.v1.ReviewedTool
+	12, // 9: surya.v1.DomainPack.source:type_name -> surya.v1.ArtifactRef
+	10, // 10: surya.v1.DomainPack.requires:type_name -> surya.v1.RequiredTool
+	11, // [11:11] is the sub-list for method output_type
+	11, // [11:11] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_surya_v1_agent_proto_init() }
@@ -821,7 +983,7 @@ func file_surya_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_surya_v1_agent_proto_rawDesc), len(file_surya_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -158,6 +158,13 @@ func TestLoadPackRejects(t *testing.T) {
 	if _, err := LoadPack(packFS(good)); err != nil {
 		t.Fatalf("baseline pack must load: %v", err)
 	}
+	shared := map[string]string{
+		"pack.yaml":     packYAML + "requires: [{tool: x/y, digest: 'sha256:" + strings.Repeat("a", 64) + "'}]\n",
+		"agents/a.yaml": strings.Replace(agentYAML, "{tool: s/t}", "{tool: s/t}, {tool: x/y}", 1), "tools/t.yaml": goodTool, "prompts/a.md": "x",
+	}
+	if p, err := LoadPack(packFS(shared)); err != nil || p.Requires["x/y"] != "sha256:"+strings.Repeat("a", 64) {
+		t.Fatalf("a tool of another pack: %+v %v", p, err)
+	}
 	mutate := func(k, v string) map[string]string {
 		m := map[string]string{}
 		for a, b := range good {
@@ -183,6 +190,14 @@ func TestLoadPackRejects(t *testing.T) {
 		"wrong type in tool":  mutate("tools/t.yaml", strings.Replace(goodTool, "destructive: false", "destructive: maybe", 1)),
 		"code file in agents": mutate("pack.yaml", strings.Replace(packYAML, "agents/a.yaml", "agents/a.go", 1)),
 	}
+	digest := "sha256:" + strings.Repeat("a", 64)
+	required := func(list string) string { return packYAML + "requires: [" + list + "]\n" }
+	one := "{tool: x/y, digest: '" + digest + "'}"
+	cases["required twice"] = mutate("pack.yaml", required(one+", "+one))
+	cases["requires its own tool"] = mutate("pack.yaml", required("{tool: s/t, digest: '"+digest+"'}"))
+	cases["required without a digest"] = mutate("pack.yaml", required("{tool: x/y}"))
+	cases["reviewed set by the team"] = mutate("agents/a.yaml", strings.Replace(agentYAML, "{tool: s/t}", "{tool: s/t, reviewed: {digest: '"+digest+
+		"', interface_sha256: "+strings.Repeat("a", 64)+", access_mode: read, destructive: false, requires_hitl: false}}", 1))
 	cases["duplicate tool"]["tools/t2.yaml"] = goodTool
 	cases["duplicate agent"]["agents/b.yaml"] = agentYAML
 	for name, files := range cases {

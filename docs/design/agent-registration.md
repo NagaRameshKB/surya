@@ -396,3 +396,16 @@ Third part, budgets and run limits:
 - **Built-in agents** have the same limits: their next call is refused and the run ends as failed.
   Time spent waiting for a person counts towards `max_run_minutes`.
 - **Only where required**, like the tool list: in a `report` environment only the environment's budget applies.
+
+Fourth part, shared tools:
+
+- **`requires` is checked at every release** into an environment: the tool must be active there, belong
+  to another pack and have exactly the reviewed manifest. So the owner promotes first.
+- **The agent's signed record keeps the review** (`tools[].reviewed`, written by the release; an agent
+  file that sets it is refused). The MCP gateway compares it with the signed manifest on each call and
+  list, so a change takes effect at once and no list of dependents can be edited to hide it.
+- **Tightening** means: read to write class, or destructive or approval switched on, and nothing else
+  in the manifest changed. Any other difference, a new egress host included, needs a new release.
+- **Affected agents** come from those records: `POST /v1/releases/affected`, the promotion's answer and the
+  audit record of the release. Dropping the tool counts as a change.
+- **Enforced only where required**, like the rest of the record.

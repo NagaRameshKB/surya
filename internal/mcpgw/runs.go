@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/runs"
 )
 
@@ -49,4 +50,11 @@ func (g *Gateway) runLimit(ctx context.Context, a authz.Agent, count bool) *rpcE
 	}
 	g.log().Error("run limit check failed", "err", err.Error())
 	return rpcErr(codeUnavailable, "run registry unavailable", nil)
+}
+
+// asReviewed reports whether an agent held to its record may use t: a tool of another pack must
+// still be the one its review saw.
+func asReviewed(a authz.Agent, t tools.Tool) bool {
+	r, shared := a.Reviewed[t.Name]
+	return !a.Enforced() || !shared || t.Fits(r)
 }
