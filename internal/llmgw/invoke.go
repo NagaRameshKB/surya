@@ -162,9 +162,13 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 	if err != nil {
 		return Result{}, errors.Join(ErrNoCandidate, err)
 	}
-	resv, err := g.Budget.Reserve(ctx, d.Reserve)
-	if err != nil {
-		return Result{}, budgetErr(err)
+	// Free models (price 0, usually local) have nothing to hold. Headroom above has already
+	// refused an environment without a budget.
+	var resv budget.Reservation
+	if d.Reserve > 0 {
+		if resv, err = g.Budget.Reserve(ctx, d.Reserve); err != nil {
+			return Result{}, budgetErr(err)
+		}
 	}
 	trust := suryav1.TrustLevel_TRUST_LEVEL_AUTHENTICATED_USER
 	if p.tainted {
@@ -243,6 +247,9 @@ func (g *Gateway) call(ctx context.Context, p prepared, d router.Decision, resv 
 }
 
 func (g *Gateway) settle(ctx context.Context, r budget.Reservation, actual int64) {
+	if r == (budget.Reservation{}) {
+		return // free: nothing was held
+	}
 	if err := g.Budget.Settle(context.WithoutCancel(ctx), r, actual); err != nil {
 		g.log().Error("budget settle failed", "reservation", r.ID, "err", err.Error())
 	}

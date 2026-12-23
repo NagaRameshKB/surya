@@ -82,6 +82,7 @@ func TestSelfCheck(t *testing.T) {
 	for defect, want := range map[string]string{
 		"":              "",
 		"busy once":     "",
+		"free model":    "", // no defect: price 0, like a local model
 		"refuses":       all,
 		"no usage":      noCache,
 		"one chunk":     llmStreaming,
@@ -90,9 +91,11 @@ func TestSelfCheck(t *testing.T) {
 	} {
 		t.Run("defect "+defect, func(t *testing.T) {
 			up := mustServer(t, &standIn{defect: defect})
-			l := newLLMTarget(t, provider{Title: "stand-in", Budget: 20 * cents, Model: gwconfig.Model{
-				Provider: "openai_compatible", BaseURL: up.URL + "/v1", UpstreamModel: "m", InPerMTok: 100_000, OutPerMTok: 500_000,
-			}}, http.DefaultTransport)
+			m := gwconfig.Model{Provider: "openai_compatible", BaseURL: up.URL + "/v1", UpstreamModel: "m", InPerMTok: 100_000, OutPerMTok: 500_000}
+			if defect == "free model" {
+				m.InPerMTok, m.OutPerMTok = 0, 0
+			}
+			l := newLLMTarget(t, provider{Title: "stand-in", Budget: 20 * cents, Model: m}, http.DefaultTransport)
 			w := newReport("self", llmChecks...).add("stand-in", "m")
 			l.check(quiet{}, w)
 			var got []string

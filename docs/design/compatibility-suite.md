@@ -178,6 +178,18 @@ passed through the PII redactor and never includes request headers.
 - `make test-compat-self` runs on every pull request: a stand-in model with one defect at a time
   proves that each provider check can fail, and that both spending limits in our hands hold.
 
+## First live run (2026-12-23)
+
+- OpenAI (`gpt-6-luna`), Gemini (`gemini-3.5-flash-lite`) and Claude Haiku 5.5 passed all six checks
+  the first time, and Claude Sonnet 5.5 its tool-call check,
+  which confirms the settings for G1, G2, G5 and G6.
+- Ollama failed every check with HTTP 503: the gateway could not serve a model priced at 0,
+  because the budget ledger refuses to hold 0. The shipped compose, Helm and example configs price
+  Ollama at 0, so they were affected too. Such a model now skips the hold; an environment without
+  a budget is still refused (`TestFreeModelNeedsNoReservation`).
+- Playwright listened on IPv6 only (`localhost`); the suite now starts it on 127.0.0.1.
+- Cloudflare Docs speaks MCP 2026-07-28 without an account. Its real schema replaces our guess.
+
 ## Tests (regression gates)
 
 | Test | Suite |
