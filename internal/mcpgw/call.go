@@ -1,17 +1,13 @@
 package mcpgw
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
-
-	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/audit"
@@ -86,7 +82,7 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	d, err := g.Authz.Decide(ctx, action, authz.Resource{
 		TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID,
 		EnvKind: pr.EnvKind, Destructive: t.Destructive, RequiresHITL: t.RequiresHITL,
-		HITLApproved: gated,
+		HITLApproved: gated, Tool: t.Name, RunID: runID,
 	}) // a gated call is forwarded only after an approval is consumed below
 	if err != nil {
 		return nil, rpcErr(codeUnavailable, "policy unavailable", nil)
@@ -94,7 +90,7 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	if !d.Allow {
 		return nil, rpcErr(codeForbidden, "not permitted", nil)
 	}
-	if gated {
+	if gated || d.Agent.ForceHITL[t.Name] { // the agent's record may ask for a person where the tool does not
 		if e := g.gate(ctx, t, digest, canon, requester, approvalID, runID); e != nil {
 			return nil, e
 		}
@@ -253,38 +249,6 @@ func (g *Gateway) callTimeout() time.Duration {
 		return g.CallTimeout
 	}
 	return 30 * time.Second
-}
-
-// validateArgs checks arguments against the signed input schema and returns their
-// canonical encoding (the bytes that are hashed, approved and forwarded).
-func validateArgs(schema, args json.RawMessage) (json.RawMessage, error) {
-	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(args))
-	if err != nil {
-		return nil, err
-	}
-	if _, ok := doc.(map[string]any); !ok {
-		return nil, fmt.Errorf("arguments must be an object")
-	}
-	sdoc, err := jsonschema.UnmarshalJSON(bytes.NewReader(schema))
-	if err != nil {
-		return nil, err
-	}
-	c := jsonschema.NewCompiler()
-	c.DefaultDraft(jsonschema.Draft2020)
-	if err := c.AddResource("input.json", sdoc); err != nil {
-		return nil, err
-	}
-	s, err := c.Compile("input.json")
-	if err != nil {
-		return nil, err
-	}
-	if err := s.Validate(doc); err != nil {
-		return nil, err
-	}
-	// Canonicalise the validated document itself (numbers kept as their literals), so the
-	// bytes approved and forwarded are exactly what the schema saw: no float64 rounding.
-	canon, err := audit.Canonical(doc)
-	return json.RawMessage(canon), err
 }
 
 func newID() string {

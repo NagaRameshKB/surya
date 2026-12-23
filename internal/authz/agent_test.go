@@ -15,7 +15,7 @@ func TestAgentLookupIsEnforcedAndFailsClosed(t *testing.T) {
 		t.Fatalf("unregistered caller: %+v %v", d, err)
 	}
 	found.Name = "refunds"
-	if d, err := a.Decide(bot, "llm.invoke", res("dev")); err != nil || !d.Allow || d.Agent.Name != "refunds" {
+	if d, err := a.Decide(bot, "llm.invoke", res("dev")); err != nil || !d.Allow || !d.Agent.Enforced() {
 		t.Fatalf("registered caller: %+v %v", d, err)
 	}
 	claim := res("dev")

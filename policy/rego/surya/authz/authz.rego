@@ -3,8 +3,9 @@
 # description: >-
 #   Input: {principal: {subject, tenant_id, environment_id, env_kind, roles, acr},
 #           action, resource: {tenant_id, environment_id, env_kind, requires_hitl,
-#           destructive, requires_approval_for_write, requested_by, hitl_approved, agent},
-#           env: {profile}, agent: {registration, name, tampered}}.
+#           destructive, requires_approval_for_write, requested_by, hitl_approved, agent,
+#           tool, listing, functions, run_id, version},
+#           env: {profile}, agent: {registration, name, tampered, external, tools, functions, version}}.
 #   Undefined or erroneous evaluation is treated as deny by internal/authz.
 package surya.authz
 
@@ -80,6 +81,15 @@ known_registrations := {"report", "required"}
 registration := object.get(input, ["agent", "registration"], "report")
 
 agent_name := object.get(input, ["agent", "name"], "")
+
+# What a registered agent may do where registration is required (section 5, rules 3 to 5). A
+# call that does not say which tool or run it is for is refused.
+enforced if {
+	registration == "required"
+	agent_name != ""
+}
+
+tool_calls := {"tool.call.read", "tool.call.write"}
 
 granted contains action if {
 	some role in input.principal.roles
@@ -176,6 +186,36 @@ deny contains "the login belongs to another agent" if {
 	agent_name != ""
 	claimed := object.get(input.resource, "agent", agent_name)
 	claimed != agent_name
+}
+
+deny contains "the tool is not in the agent's record" if {
+	enforced
+	input.action in tool_calls
+	not input.resource.listing
+	not object.get(input.resource, "tool", "") in object.get(input.agent, "tools", [])
+}
+
+deny contains "the agent's calls need a run id" if {
+	enforced
+	input.agent.external
+	input.action in (tool_calls | {"llm.invoke"})
+	not input.resource.listing
+	object.get(input.resource, "run_id", "") == ""
+}
+
+deny contains $"the function {name} is neither a tool of the agent nor declared local" if {
+	enforced
+	input.agent.external
+	input.action == "llm.invoke"
+	some name in input.resource.functions
+	not name in object.get(input.agent, "functions", [])
+}
+
+deny contains "the stated version is not the reviewed one" if {
+	enforced
+	input.agent.external
+	input.action == "run.register"
+	object.get(input.resource, "version", "") != object.get(input.agent, "version", "")
 }
 
 deny contains "a production login must be confirmed by a second person" if {

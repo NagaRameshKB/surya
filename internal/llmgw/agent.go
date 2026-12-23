@@ -14,10 +14,13 @@ import (
 // request: c.Agent becomes the agent whose verified prompt is loaded ("" when its record has
 // none), and the returned name is the one to account the call to.
 func (g *Gateway) authorize(ctx context.Context, pr tenancy.Principal, c *Call) (string, error) {
-	res := authz.Resource{TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID, EnvKind: pr.EnvKind}
+	res := authz.Resource{TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID, EnvKind: pr.EnvKind, RunID: tenancy.RunFrom(ctx)}
 	inProcess := pr.HasRole(tenancy.RoleAgentRuntime) // the orchestrator also loads its own helpers' prompts
 	if !inProcess {
 		res.Agent = c.Agent
+	}
+	for _, t := range c.Tools {
+		res.Functions = append(res.Functions, t.Name)
 	}
 	d, err := g.Authz.Decide(ctx, "llm.invoke", res)
 	if err != nil {

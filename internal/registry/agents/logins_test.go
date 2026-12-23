@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -242,5 +243,32 @@ func TestLoginRoutes(t *testing.T) {
 	f.db.App.Close()
 	if c, b := send("GET", base, ""); c != 503 || strings.Contains(b, "pool") {
 		t.Errorf("outage: %d %s", c, b)
+	}
+}
+
+// What the policy enforces comes from the reviewed record.
+func TestLookupCarriesTheRecord(t *testing.T) {
+	f := setup(t)
+	f.must(t, "dev", record)
+	if _, err := f.logins(t).Bind(f.who("dev", "ann", "", "tenant_admin"), "refunds", "", "svc"); err != nil {
+		t.Fatal(err)
+	}
+	r, _ := f.resolver("required")
+	a, err := r.Lookup(f.who("dev", "svc", "", "agent_client"))
+	if err != nil || !a.Enforced() || !a.External || a.HasPrompt || a.Version != "sha256:abc" || !a.ForceHITL["pay/read"] ||
+		!slices.Equal(a.Tools, []string{"pay/read"}) || !slices.Equal(a.Functions, []string{"tax", "pay__read"}) {
+		t.Fatalf("%+v %v", a, err)
+	}
+	if a, err := r.BuiltIn(f.who("dev", "ann", "", "tenant_admin"), "refunds"); err != nil || a.Name != "" {
+		t.Fatalf("an external agent is not SURYA's to run: %+v %v", a, err)
+	}
+	f.must(t, "dev", strings.NewReplacer(`"runtime":"external",`, "", `"name":"refunds"`, `"name":"triage","system_prompt":{"ref":"prompts/t.md"}`,
+		`"local_tools":["tax"],`, "", `,
+	"artifact":{"version":"sha256:abc","review_url":"https://example.com/pr/1"}`, "").Replace(record))
+	if a, err := r.BuiltIn(f.who("dev", "ann", "", "tenant_admin"), "triage"); err != nil || a.Name != "triage" || a.External || !a.HasPrompt {
+		t.Fatalf("%+v %v", a, err)
+	}
+	if _, err := r.BuiltIn(context.Background(), "triage"); err == nil {
+		t.Fatal("no caller")
 	}
 }

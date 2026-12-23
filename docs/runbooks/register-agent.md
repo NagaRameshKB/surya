@@ -5,8 +5,8 @@ spend. The record is a file in the team's Git repository, released like any othe
 [agent-registration.md](../design/agent-registration.md).
 
 **What works today:** records, several teams per environment, the agent list in the console, a login
-per external agent, and environments that refuse everyone else. The gateways do not yet enforce
-tools, budgets and limits per agent.
+per external agent, and environments that refuse everyone else and hold each agent to its recorded
+tools. The gateways do not yet enforce budgets and run limits per agent.
 
 ## 1. Write the record
 
@@ -85,6 +85,18 @@ may be left out, and another agent's name is refused.
 |---|---|---|
 | `report` | Work as before | new `dev` environments, every environment that existed before v0.2 |
 | `required` | Refused by both gateways (403, or MCP error `-32012`) | new `testing`, `custom` and `prod` environments |
+
+Where registration is required, a registered agent is also held to its record:
+
+- **Tools.** It can list and call only the tools in its record. A tool marked `force_hitl` always waits
+  for a person, in `report` environments too.
+- **Runs.** An external agent starts a run with `POST /v1/runs {"version": "<artifact.version>"}` and
+  sends the run id with every model call (`X-Surya-Run-Id`) and tool call (`dev.surya/runId`). Another
+  version than the reviewed one is refused: release the new version first.
+- **Functions offered to a model.** Only its recorded tools, named `server__tool`, and its
+  `local_tools`. Anything else is refused.
+- **Agents that SURYA runs** use the tools of their record. `a2a.allowed_tools` in the gateway's
+  configuration applies only in `report` environments.
 
 With `required`, people's own logins are refused too, and so is an agent's login that holds a second
 SURYA role. Experiments belong in a `report` environment. To close an environment, bind the logins

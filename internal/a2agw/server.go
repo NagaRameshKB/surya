@@ -41,11 +41,14 @@ type Runner interface {
 
 // Server serves one agent over A2A HTTP+JSON.
 type Server struct {
-	DB           tenancy.Beginner
-	Authz        Authorizer
-	Audit        Auditor
-	Runs         Runner
-	Agent        string
+	DB    tenancy.Beginner
+	Authz Authorizer
+	Audit Auditor
+	Runs  Runner
+	Agent string
+	// Records resolves Agent's registration record. Where the environment requires
+	// registration, the record's tools replace AllowedTools and ForceHITLTools.
+	Records      Records
 	AllowedTools []string
 	// ForceHITLTools are the bindings with force_hitl: every call to them needs a human.
 	ForceHITLTools []string
@@ -63,6 +66,11 @@ type Halter interface {
 // Governor is satisfied by *governor.Bus.
 type Governor interface {
 	Check(ctx context.Context, kind suryav1.TelemetryKind, agent, tool, argsSHA string, chain []string) error
+}
+
+// Records is satisfied by *agents.Resolver.
+type Records interface {
+	BuiltIn(ctx context.Context, name string) (authz.Agent, error)
 }
 
 // MaxChain bounds the delegation chain a peer may declare.
@@ -218,6 +226,10 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusTooManyRequests, "RESOURCE_EXHAUSTED", "THROTTLED", "refused by the platform governor")
 		return
 	}
+	allowed, force, ok := s.toolsOrRefuse(ctx, w)
+	if !ok {
+		return
+	}
 	t, err := s.create(ctx, p, goal)
 	if err != nil {
 		s.log().Error("a2a task create failed", "err", err.Error())
@@ -226,8 +238,8 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 	}
 	in := &suryav1.AgentRunInput{
 		RunId: t.ID, Agent: s.Agent, Goal: goal, External: true, TenantId: p.TenantID,
-		EnvironmentId: p.EnvironmentID, EnvKind: p.EnvKind, RequestedBy: p.Subject, AllowedTools: s.AllowedTools,
-		ForceHitlTools: s.ForceHITLTools,
+		EnvironmentId: p.EnvironmentID, EnvKind: p.EnvKind, RequestedBy: p.Subject, AllowedTools: allowed,
+		ForceHitlTools: force,
 	}
 	for _, a := range chain {
 		in.Delegation = append(in.Delegation, &suryav1.DelegationLink{Agent: a, TenantId: p.TenantID})
