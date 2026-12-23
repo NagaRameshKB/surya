@@ -44,6 +44,10 @@ updates:
     directory: /
     schedule: {interval: weekly}
     cooldown: {default-days: 3}
+  - package-ecosystem: docker           # vLLM image of the compatibility suite; never shipped
+    directory: /test/compat/servers/vllm
+    schedule: {interval: weekly}
+    cooldown: {default-days: 3}
   - package-ecosystem: docker-compose   # PostgreSQL, NATS, Temporal, Ollama digests
     directory: /deploy/compose
     schedule: {interval: weekly}
