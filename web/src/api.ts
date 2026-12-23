@@ -91,6 +91,22 @@ export type Agent = {
   deployed_at: string;
 };
 
+// Unregistered is who would be refused (or is) once the environment requires registration.
+export type Unregistered = {
+  agent_registration: "report" | "required";
+  window_days: number;
+  logins: {
+    issuer: string;
+    subject: string;
+    agents: string[];
+    tools: string[];
+    model_calls: number;
+    spent_micro_usd: number;
+    last_use: string;
+    draft: string;
+  }[];
+};
+
 export type Environment = {
   id: string;
   name: string;

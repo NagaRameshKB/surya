@@ -73,6 +73,12 @@ try {
   for (const want of ["registered", "external", "payments", "pay@example.com", "Proposes refunds", "pay/refund", "calculate_tax", "not controlled", "$200.00 a month"]) {
     expect(list.includes(want), "agent record shows " + want + ": " + list);
   }
+  const strangers = page.getByTestId("unregistered");
+  await strangers.getByText("nightly-bot").first().waitFor();
+  await strangers.getByText("Show").click();
+  const seen = await strangers.innerText();
+  expect(seen.includes("- tool: demo-ops/read_metrics") && seen.includes("<img src=x"), "unregistered login with its draft: " + seen);
+  expect((await page.evaluate(() => window.__xss)) === undefined, "agent name markup inert");
   await shot("agents");
   step("Agents: registration record with owner, purpose, tools and budget");
 

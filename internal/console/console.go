@@ -91,6 +91,7 @@ func (s *Service) authorize(ctx context.Context, action string) (tenancy.Princip
 //	GET  /v1/metrics/summary          24 h success, cost, cache hits, budget, pending approvals
 //	GET  /v1/registry/tools           signed tool registry (risk is read-only here)
 //	GET  /v1/registry/agents          agents with their registration records
+//	GET  /v1/registry/unregistered    logins that act without a registered agent
 //	POST /v1/studio/validate          validate a pack draft without storing it
 func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
 	h := func(pattern string, f func(http.ResponseWriter, *http.Request) error) {
@@ -106,6 +107,7 @@ func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handl
 	h("GET /v1/metrics/summary", s.metrics)
 	h("GET /v1/registry/tools", s.tools)
 	h("GET /v1/registry/agents", s.agents)
+	h("GET /v1/registry/unregistered", s.unregistered)
 	h("POST /v1/studio/validate", s.validate)
 	if s.Static != nil {
 		mux.Handle("GET /console/", s.ui())
