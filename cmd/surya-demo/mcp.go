@@ -35,10 +35,21 @@ type rpcRequest struct {
 
 // mcpHandler is the demo-ops MCP server: tools/list and tools/call over JSON-RPC (the
 // signed core-ops-demo manifests, not this server, decide each tool's risk).
-func mcpHandler(log *slog.Logger) http.Handler {
+//
+// With a token service (sts non-nil) it also serves /sts/token and /sts/revoke and answers
+// /mcp only for a live bearer token that service issued.
+func mcpHandler(log *slog.Logger, tokens *sts) http.Handler {
 	mux := http.NewServeMux()
+	if tokens != nil {
+		tokens.routes(mux, log)
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.HandleFunc("POST /mcp", func(w http.ResponseWriter, r *http.Request) {
+		if tokens != nil && !tokens.valid(r) {
+			w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
+			http.Error(w, "invalid token", http.StatusUnauthorized)
+			return
+		}
 		var req rpcRequest
 		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil || req.JSONRPC != "2.0" {
 			rpc(w, nil, nil, &rpcErr{Code: -32700, Message: "parse error"})

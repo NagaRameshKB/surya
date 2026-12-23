@@ -7,6 +7,8 @@
 # stream limit, the halt-audit spool, and halt propagation. Each replica gets its own loopback
 # port so the load driver spreads requests across all of them and can restart one alone.
 # NATS is published on loopback for the end-of-run checks (halt-audit stream, stream slots).
+# demo-mcp also serves a demo token service (surya-demo mcp -sts-clients) and checks the
+# leased token on every call; soak.sh points the gateways' secret backend at it.
 services:
   surya-gw:
     deploy: {replicas: 3}
@@ -15,6 +17,12 @@ services:
   surya-agentgw:
     deploy: {replicas: 3}
     ports: !override ["127.0.0.1:8444-8446:8444"]
+    volumes:
+      - ./soak/subject-token:/etc/surya/soak/subject-token:ro   # demo workload token, not a secret
+
+  demo-mcp:
+    command: !override ["mcp", "-listen", ":443", "-cert", "/etc/surya/tls/tls.crt", "-key", "/etc/surya/tls/tls.key",
+                        "-sts-clients", "surya-agentgw"]
 
   nats:
     networks: [data, edge]   # data is internal: a published port needs a routed network too

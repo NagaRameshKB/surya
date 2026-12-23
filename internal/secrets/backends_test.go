@@ -207,3 +207,35 @@ func TestTokenExchangeRevokeRetryKeepsToken(t *testing.T) {
 		t.Fatalf("retry did not revoke the token: %v %v", revoked, err)
 	}
 }
+
+// secret_backends in the agentgw config name no client secret, so the gateway builds a
+// TokenExchange without ClientSecret: it must act as a public client (client_id in the form,
+// no Basic credentials) instead of calling a nil function on the first lease.
+func TestTokenExchangePublicClient(t *testing.T) {
+	var gotID string
+	var gotBasic bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		_, _, gotBasic = r.BasicAuth()
+		gotID = r.Form.Get("client_id")
+		if r.URL.Path == "/token" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "at-p", "expires_in": 30})
+		}
+	}))
+	t.Cleanup(srv.Close)
+	te := &secrets.TokenExchange{
+		Endpoint: srv.URL + "/token", RevokeURL: srv.URL + "/revoke", ClientID: "surya-agentgw",
+		SubjectToken:  func(context.Context) (string, error) { return "workload-token", nil },
+		AllowedTarget: map[string]string{"orders": "orders"},
+	}
+	g := secrets.Grant{LeaseID: "l1", Target: "orders", Tool: "demo/read", ExpiresAt: time.Now().Add(60 * time.Second)}
+	cred, err := te.Issue(context.Background(), g)
+	if err != nil || cred.Secret != "at-p" || gotID != "surya-agentgw" || gotBasic {
+		t.Fatalf("issue as a public client: %+v %v (client_id %q, basic %v)", cred, err, gotID, gotBasic)
+	}
+	g.Handle = cred.Handle
+	gotID = ""
+	if err := te.Revoke(context.Background(), g); err != nil || gotID != "surya-agentgw" || gotBasic {
+		t.Fatalf("revoke as a public client: %v (client_id %q, basic %v)", err, gotID, gotBasic)
+	}
+}

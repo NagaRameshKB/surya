@@ -212,24 +212,34 @@ and created the AWS stack (`deploy/aws/surya-soak.yaml`, `docs/runbooks/soak-run
   runs the same images and is already proven by the `quickstart` CI job. The soak tests what
   replicas share (database, NATS, Temporal); the chart's own scale behaviour (HPA, PDB,
   readiness, drain) stays covered by `helm_scale_test.go` and the unit tests of section 9.
-- Load, mixed, spread over the replicas in turn: agent runs over A2A (HITL-gated writes that
+- Two tenants (`surya dev seed --tenants 2`; the second's users are `operator-2`, ...) and a
+  task-scoped credential on every demo-ops call: both environments name the secret backend
+  `demo-sts`, a token-exchange stand-in in `surya-demo mcp -sts-clients`, which serves `/mcp`
+  only for a live token it issued. Added 2026-12-23 after the first 2-hour run passed its
+  lease check with 0 leases, only ever restarted surya-agentgw, and used one tenant.
+- Load, mixed, spread over the replicas in turn and over both tenants: agent runs over A2A (HITL-gated writes that
   the driver approves on another replica, and quarantined reads), governed chat completions on
   `surya-gw`, a run halt every 5 min (a run waiting for approval; approving it afterwards must
-  not run it), and every 2 min the console's per-user stream limit held open across replicas
-  with one stream more, which must be refused.
-- Faults: a gateway replica killed and restarted (no drain) every 30 min, and a 2-minute
+  not run it; tenants take turns), a cross-tenant probe as often (a write waiting for
+  approval in one tenant: the other tenant's users must not read it, decide or see its
+  approval, and their halt, scoped to their own tenant, must not stop it: it completes once
+  its owner approves), and every 2 min the console's per-user
+  stream limit held open across replicas with one stream more, which must be refused.
+- Faults: a gateway replica killed and restarted (no drain) every 30 min, going round
+  surya-gw and surya-agentgw replicas 2 and 3 in turn, and a 2-minute
   PostgreSQL outage every 3 hours (once, halfway, in a 2-hour run). Replica 1 of each gateway
   is never killed: it is the memory reference.
 - Not in the soak: the global halt and its lift. They need an MFA claim and two different
   administrators, which the quick start's Dex users cannot give; `test/chaos` covers them.
 - Checks at the end, after 6 minutes for leases, the spool and slot TTLs to settle (any one
-  fails the run): no lease past `expires_at + RetryGrace` without `revoked_at` and
-  `backend_revoked_at`; every halt the driver issued has exactly one ledger record; `surya
+  fails the run): every tenant leased credentials, and no lease is past `expires_at +
+  RetryGrace` without `revoked_at` and `backend_revoked_at`; no cross-tenant probe leaked;
+  once two restarts ran, both gateways were among them; every halt the driver issued has exactly one ledger record; `surya
   audit verify` passes for every tenant; `SURYA_HALT_AUDIT` is empty; no stream slot is left;
   the per-user stream limit was never exceeded; all six replicas are ready; the reference
   replicas never restarted, and their working set grows less than 10 % between the end of the
-  first hour and the end of the run; at least 90 % of runs, chat calls, halts and stream probes
-  succeed, and runs complete in every hour.
+  first hour and the end of the run; at least 90 % of runs (overall and per tenant), chat
+  calls, halts and stream probes succeed, and runs complete in every hour.
 - Report: JSON (status, commit, host and instance type, counts, last errors, events, memory
   samples, checks), reused by OSS-06. `test/soak/soak.sh <duration> [report]` runs it on any
   Linux machine with Docker and Go; `make test-soak HOURS=2`.
