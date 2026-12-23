@@ -1,5 +1,5 @@
 {
-  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51329183339",
+  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51373917119",
   "suites": [
     {
       "suite": "llm",
@@ -139,6 +139,25 @@
       "suite": "llm-local",
       "date": "2026-12-23",
       "checks": [
+        "Run"
+      ],
+      "rows": [
+        {
+          "name": "The llm-local tests",
+          "version": "",
+          "checks": {
+            "Run": {
+              "status": "fail",
+              "note": "the job left no results"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "suite": "llm-vllm",
+      "date": "2026-12-23",
+      "checks": [
         "Completion",
         "Streaming",
         "Tool calls",
@@ -148,62 +167,32 @@
       ],
       "rows": [
         {
-          "name": "Ollama (local)",
-          "version": "qwen3:1.7b",
-          "checks": {
-            "Caching": {
-              "status": "pass",
-              "note": ""
-            },
-            "Completion": {
-              "status": "pass",
-              "note": ""
-            },
-            "Failover": {
-              "status": "pass",
-              "note": ""
-            },
-            "Human approval": {
-              "status": "pass",
-              "note": ""
-            },
-            "Streaming": {
-              "status": "pass",
-              "note": ""
-            },
-            "Tool calls": {
-              "status": "pass",
-              "note": ""
-            }
-          }
-        },
-        {
           "name": "vLLM (local)",
-          "version": "–",
+          "version": "qwen3-1.7b",
           "checks": {
             "Caching": {
-              "status": "not_run",
-              "note": "no machine that can serve it yet"
+              "status": "pass",
+              "note": ""
             },
             "Completion": {
-              "status": "not_run",
-              "note": "no machine that can serve it yet"
+              "status": "pass",
+              "note": ""
             },
             "Failover": {
-              "status": "not_run",
-              "note": "no machine that can serve it yet"
+              "status": "pass",
+              "note": ""
             },
             "Human approval": {
-              "status": "not_run",
-              "note": "no machine that can serve it yet"
+              "status": "pass",
+              "note": ""
             },
             "Streaming": {
-              "status": "not_run",
-              "note": "no machine that can serve it yet"
+              "status": "pass",
+              "note": ""
             },
             "Tool calls": {
-              "status": "not_run",
-              "note": "no machine that can serve it yet"
+              "status": "pass",
+              "note": ""
             }
           }
         }
