@@ -70,15 +70,16 @@ func TestSoak(t *testing.T) {
 			}
 		}()
 	}
+	// Workers alternate writes and reads, and tenants every two workers.
 	for i := 0; i < *workers; i++ {
-		i := i
+		u := tenants[(i/2)%len(tenants)]
 		loop(0, func(ctx context.Context) {
 			run := s.quarantinedRead
 			if i%2 == 0 {
 				run = s.approvedWrite
 			}
-			err := run(ctx)
-			rep.run(err, ctx)
+			err := run(ctx, u)
+			rep.run(u, err, ctx)
 			if err != nil {
 				_ = sleep(ctx, *backoff) // a failing platform is measured, not hammered
 			}
@@ -92,17 +93,25 @@ func TestSoak(t *testing.T) {
 			n++
 			k := n
 			nmu.Unlock()
-			rep.count("chat", s.chat(ctx, k), ctx)
+			rep.count("chat", s.chat(ctx, tenants[k%uint64(len(tenants))], k), ctx)
 		})
 	}
+	// Halts and cross-tenant probes alternate tenants (tenancy.go).
+	var halts int
 	loop(*haltEvery, func(ctx context.Context) {
-		run, err := s.haltedRun(ctx)
+		u, other := tenants[halts%len(tenants)], tenants[(halts+1)%len(tenants)]
+		halts++
+		run, err := s.haltedRun(ctx, u)
 		rep.halt(run, err, ctx)
+		leaks, err := s.crossTenant(ctx, u, other)
+		rep.isolation(leaks, err, ctx)
 	})
-	loop(*streamEvery, func(ctx context.Context) { rep.streamProbe(ctx, s, *streamLimit) })
+	loop(*streamEvery, func(ctx context.Context) { rep.streamProbe(ctx, s, tenants[0], *streamLimit) })
+	var restarts int
 	loop(*restartEvery, func(ctx context.Context) {
 		if sleep(ctx, *restartEvery/2) == nil { // first restart halfway into the first interval
-			name, err := restartReplica(ctx)
+			name, err := restartReplica(ctx, restarts)
+			restarts++
 			rep.event("restart "+name, err, ctx)
 		}
 	})

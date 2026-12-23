@@ -101,7 +101,7 @@ func TestMockModelScript(t *testing.T) {
 }
 
 func TestDemoMCPServer(t *testing.T) {
-	h := mcpHandler(quiet)
+	h := mcpHandler(quiet, nil)
 	call := func(tool, svc string) map[string]any {
 		return post(t, h, "/mcp", `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"`+tool+`","arguments":{"service":"`+svc+`"}}}`)
 	}
@@ -208,6 +208,7 @@ func TestRunArguments(t *testing.T) {
 		"llm without CA": {"llm", "-listen", ":0", "-cert", "c", "-key", "k"},
 		"missing files":  {"mcp", "-listen", "127.0.0.1:0", "-cert", "/nonexistent", "-key", "/nonexistent"},
 		"no listen":      {"mcp", "-cert", "c", "-key", "k"},
+		"sts, no files":  {"mcp", "-sts-clients", "surya-agentgw", "-listen", "127.0.0.1:0", "-cert", "/nonexistent", "-key", "/nonexistent"},
 		"bad client CA":  {"llm", "-listen", ":0", "-cert", "c", "-key", "k", "-client-ca", "/nonexistent", "-allow-cn", "a"},
 	} {
 		if err := run(ctx, args, &stderr); err == nil {

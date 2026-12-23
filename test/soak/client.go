@@ -33,6 +33,17 @@ const (
 // replica is one gateway container and the loopback URL it is published on.
 type replica struct{ name, url string }
 
+// users are one tenant's Dex users (surya dev seed --tenants 2): the second tenant's carry
+// the suffix "-2" and share the first's development passwords.
+type users struct{ tenant, operator, approver, admin string }
+
+func tenantUsers(suffix string) users {
+	return users{tenant: "quickstart" + suffix, operator: "operator" + suffix, approver: "approver" + suffix, admin: "admin" + suffix}
+}
+
+// tenants are the soak's two tenants: load, halts and probes are spread over both.
+var tenants = []users{tenantUsers(""), tenantUsers("-2")}
+
 // stack is the running quick start with the soak overlay (test/soak/soak.sh).
 type stack struct {
 	dir      string // the quick-start directory (deploy/compose/.quickstart)
@@ -141,7 +152,7 @@ func (s *stack) token(ctx context.Context, user, aud string) (string, error) {
 	}
 	form := url.Values{
 		"grant_type": {"password"}, "username": {user + "@quickstart.localhost"},
-		"password": {s.sec["QUICKSTART_PASSWORD_"+strings.ToUpper(user)]},
+		"password": {s.sec["QUICKSTART_PASSWORD_"+strings.ToUpper(strings.TrimSuffix(user, "-2"))]},
 		"scope":    {"openid groups audience:server:client_id:" + aud},
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, dexIssuer+"/token", strings.NewReader(form.Encode()))

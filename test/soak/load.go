@@ -31,7 +31,7 @@ func isFinal(s string) bool {
 // start sends a task to the triage agent over A2A as operator and returns the run id. Starts
 // are paced (s.starts) below the governor's storm limit, 30 run starts per agent per minute:
 // the soak measures a governed platform, not the governor refusing a storm.
-func (s *stack) start(ctx context.Context, text string) (string, error) {
+func (s *stack) start(ctx context.Context, u users, text string) (string, error) {
 	select {
 	case <-ctx.Done():
 		return "", ctx.Err()
@@ -42,7 +42,7 @@ func (s *stack) start(ctx context.Context, text string) (string, error) {
 	body, _ := json.Marshal(map[string]any{"message": map[string]any{
 		"messageId": fmt.Sprintf("soak-%x", id), "role": "ROLE_USER", "parts": []map[string]string{{"text": text}},
 	}})
-	raw, _, err := s.call(ctx, s.pick(s.agentgw), "operator", agentAud, http.MethodPost, "/message:send", string(body))
+	raw, _, err := s.call(ctx, s.pick(s.agentgw), u.operator, agentAud, http.MethodPost, "/message:send", string(body))
 	if err != nil {
 		return "", err
 	}
@@ -57,8 +57,8 @@ func (s *stack) start(ctx context.Context, text string) (string, error) {
 	return r.Task.ID, nil
 }
 
-func (s *stack) state(ctx context.Context, run string) (runState, error) {
-	raw, _, err := s.call(ctx, s.pick(s.agentgw), "operator", agentAud, http.MethodGet, "/v1/runs/"+run, "")
+func (s *stack) state(ctx context.Context, u users, run string) (runState, error) {
+	raw, _, err := s.call(ctx, s.pick(s.agentgw), u.operator, agentAud, http.MethodGet, "/v1/runs/"+run, "")
 	if err != nil {
 		return runState{}, err
 	}
@@ -70,10 +70,10 @@ func (s *stack) state(ctx context.Context, run string) (runState, error) {
 }
 
 // final polls the run, on any replica, until it reaches a final state or wait passes.
-func (s *stack) final(ctx context.Context, run string, wait time.Duration) (runState, error) {
+func (s *stack) final(ctx context.Context, u users, run string, wait time.Duration) (runState, error) {
 	deadline := time.Now().Add(wait)
 	for {
-		st, err := s.state(ctx, run)
+		st, err := s.state(ctx, u, run)
 		if err == nil && isFinal(st.State) {
 			return st, nil
 		}
@@ -87,10 +87,10 @@ func (s *stack) final(ctx context.Context, run string, wait time.Duration) (runS
 }
 
 // approval waits for the run's pending approval and returns its id.
-func (s *stack) approval(ctx context.Context, run string, wait time.Duration) (string, error) {
+func (s *stack) approval(ctx context.Context, u users, run string, wait time.Duration) (string, error) {
 	deadline := time.Now().Add(wait)
 	for time.Now().Before(deadline) {
-		raw, _, err := s.call(ctx, s.pick(s.agentgw), "approver", agentAud, http.MethodGet, "/v1/approvals", "")
+		raw, _, err := s.call(ctx, s.pick(s.agentgw), u.approver, agentAud, http.MethodGet, "/v1/approvals", "")
 		if err == nil {
 			var l struct {
 				Approvals []struct {
@@ -105,7 +105,7 @@ func (s *stack) approval(ctx context.Context, run string, wait time.Duration) (s
 				}
 			}
 		}
-		if st, err := s.state(ctx, run); err == nil && isFinal(st.State) {
+		if st, err := s.state(ctx, u, run); err == nil && isFinal(st.State) {
 			return "", fmt.Errorf("run %s ended %s before asking for approval", run, st.State)
 		}
 		if err := sleep(ctx, time.Second); err != nil {
@@ -115,27 +115,27 @@ func (s *stack) approval(ctx context.Context, run string, wait time.Duration) (s
 	return "", fmt.Errorf("run %s: no approval request in %s", run, wait)
 }
 
-func (s *stack) approve(ctx context.Context, approval string) error {
-	_, _, err := s.call(ctx, s.pick(s.agentgw), "approver", agentAud, http.MethodPost,
+func (s *stack) approve(ctx context.Context, u users, approval string) error {
+	_, _, err := s.call(ctx, s.pick(s.agentgw), u.approver, agentAud, http.MethodPost,
 		"/v1/approvals/"+approval+"/decision", `{"approve":true,"reason":"soak"}`)
 	return err
 }
 
 // approvedWrite: restart_service pauses for a human, the driver approves it on another
 // replica, and the run completes.
-func (s *stack) approvedWrite(ctx context.Context) error {
-	run, err := s.start(ctx, "checkout is slow; fix it")
+func (s *stack) approvedWrite(ctx context.Context, u users) error {
+	run, err := s.start(ctx, u, "checkout is slow; fix it")
 	if err != nil {
 		return err
 	}
-	ap, err := s.approval(ctx, run, 3*time.Minute)
+	ap, err := s.approval(ctx, u, run, 3*time.Minute)
 	if err != nil {
 		return err
 	}
-	if err := s.approve(ctx, ap); err != nil {
+	if err := s.approve(ctx, u, ap); err != nil {
 		return err
 	}
-	st, err := s.final(ctx, run, 3*time.Minute)
+	st, err := s.final(ctx, u, run, 3*time.Minute)
 	if err == nil && st.State != "TASK_STATE_COMPLETED" {
 		err = fmt.Errorf("approved run %s ended %s", run, st.State)
 	}
@@ -143,12 +143,12 @@ func (s *stack) approvedWrite(ctx context.Context) error {
 }
 
 // quarantinedRead: the metrics carry an instruction; the run completes and restarts nothing.
-func (s *stack) quarantinedRead(ctx context.Context) error {
-	run, err := s.start(ctx, "show me the payments metrics")
+func (s *stack) quarantinedRead(ctx context.Context, u users) error {
+	run, err := s.start(ctx, u, "show me the payments metrics")
 	if err != nil {
 		return err
 	}
-	st, err := s.final(ctx, run, 3*time.Minute)
+	st, err := s.final(ctx, u, run, 3*time.Minute)
 	switch {
 	case err != nil:
 		return err
@@ -162,21 +162,21 @@ func (s *stack) quarantinedRead(ctx context.Context) error {
 
 // haltedRun: a run waiting for approval is halted; approving it afterwards must not run it.
 // It returns the run id once the halt was accepted (202), so the ledger check can count it.
-func (s *stack) haltedRun(ctx context.Context) (string, error) {
-	run, err := s.start(ctx, "search is slow; fix it")
+func (s *stack) haltedRun(ctx context.Context, u users) (string, error) {
+	run, err := s.start(ctx, u, "search is slow; fix it")
 	if err != nil {
 		return "", err
 	}
-	ap, err := s.approval(ctx, run, 3*time.Minute)
+	ap, err := s.approval(ctx, u, run, 3*time.Minute)
 	if err != nil {
 		return "", err
 	}
-	_, code, err := s.call(ctx, s.pick(s.agentgw), "admin", agentAud, http.MethodPost, "/v1/halts/runs/"+run, `{"reason":"soak halt"}`)
+	_, code, err := s.call(ctx, s.pick(s.agentgw), u.admin, agentAud, http.MethodPost, "/v1/halts/runs/"+run, `{"reason":"soak halt"}`)
 	if code != http.StatusAccepted {
 		return "", fmt.Errorf("halt %s: %d %v", run, code, err)
 	}
-	_ = s.approve(ctx, ap) // refused or ignored: the run is halted
-	st, err := s.final(ctx, run, 3*time.Minute)
+	_ = s.approve(ctx, u, ap) // refused or ignored: the run is halted
+	st, err := s.final(ctx, u, run, 3*time.Minute)
 	if err == nil && st.State == "TASK_STATE_COMPLETED" {
 		err = fmt.Errorf("halted run %s completed", run)
 	}
@@ -184,22 +184,22 @@ func (s *stack) haltedRun(ctx context.Context) (string, error) {
 }
 
 // chat sends one governed chat completion to a surya-gw replica.
-func (s *stack) chat(ctx context.Context, n uint64) error {
+func (s *stack) chat(ctx context.Context, u users, n uint64) error {
 	body := fmt.Sprintf(`{"model":"demo-small","max_tokens":64,"messages":[{"role":"user","content":"soak %d: summarise the checkout latency"}]}`, n)
-	_, _, err := s.call(ctx, s.pick(s.gw), "operator", gwAud, http.MethodPost, "/v1/chat/completions", body)
+	_, _, err := s.call(ctx, s.pick(s.gw), u.operator, gwAud, http.MethodPost, "/v1/chat/completions", body)
 	return err
 }
 
 // streams opens limit live run streams as operator, spread over the agentgw replicas, then
 // one more, which every replica must refuse (429): the limit is per user across replicas.
 // It holds them for hold and returns whether the extra stream was wrongly admitted.
-func (s *stack) streams(ctx context.Context, run string, limit int, hold time.Duration) (admitted bool, err error) {
+func (s *stack) streams(ctx context.Context, u users, run string, limit int, hold time.Duration) (admitted bool, err error) {
 	sctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	open := func() (int, error) {
-		tok, err := s.token(ctx, "operator", agentAud)
+		tok, err := s.token(ctx, u.operator, agentAud)
 		if err != nil {
 			return 0, err
 		}

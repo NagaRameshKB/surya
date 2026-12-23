@@ -36,6 +36,7 @@ type report struct {
 	Hourly   map[int]int            `json:"successful_runs_by_hour"`
 	Halted   []string               `json:"halted_runs"`
 	Admitted int                    `json:"streams_admitted_over_limit"`
+	Leaks    []string               `json:"cross_tenant_leaks"`
 	Events   []string               `json:"events"`
 	Memory   map[string][]memSample `json:"memory"`
 	Checks   []check                `json:"checks"`
@@ -77,8 +78,10 @@ func (r *report) count(kind string, err error, ctx context.Context) {
 	}
 }
 
-func (r *report) run(err error, ctx context.Context) {
+// run records one agent run, overall and for its tenant.
+func (r *report) run(u users, err error, ctx context.Context) {
 	r.count("runs", err, ctx)
+	r.count("runs "+u.tenant, err, ctx)
 	if err == nil && ctx.Err() == nil {
 		r.mu.Lock()
 		r.Hourly[int(time.Since(r.Started).Hours())]++
@@ -108,18 +111,18 @@ func (r *report) event(what string, err error, ctx context.Context) {
 
 // streamProbe holds the per-user stream limit open on a run that waits for approval, tries
 // one more, then rejects the approval so the run ends.
-func (r *report) streamProbe(ctx context.Context, s *stack, limit int) {
-	run, err := s.start(ctx, "checkout is slow; fix it")
+func (r *report) streamProbe(ctx context.Context, s *stack, u users, limit int) {
+	run, err := s.start(ctx, u, "checkout is slow; fix it")
 	var ap string
 	if err == nil {
-		ap, err = s.approval(ctx, run, 3*time.Minute)
+		ap, err = s.approval(ctx, u, run, 3*time.Minute)
 	}
 	var admitted bool
 	if err == nil {
-		admitted, err = s.streams(ctx, run, limit, time.Minute)
+		admitted, err = s.streams(ctx, u, run, limit, time.Minute)
 	}
 	if ap != "" {
-		_, _, _ = s.call(context.WithoutCancel(ctx), s.pick(s.agentgw), "approver", agentAud, http.MethodPost,
+		_, _, _ = s.call(context.WithoutCancel(ctx), s.pick(s.agentgw), u.approver, agentAud, http.MethodPost,
 			"/v1/approvals/"+ap+"/decision", `{"approve":false,"reason":"soak stream probe"}`)
 	}
 	r.count("streams", err, ctx)
@@ -149,7 +152,7 @@ func (r *report) finish(ctx context.Context, s *stack, dir string, refs []string
 	base time.Time, maxGrowth, minSuccess float64,
 ) {
 	r.Ended = time.Now().UTC()
-	r.Checks = append(r.Checks, checkLeases(ctx), checkHalts(ctx, r.Halted), checkAuditChains(ctx, dir))
+	r.Checks = append(r.Checks, checkLeases(ctx), checkHalts(ctx, r.Halted), checkAuditChains(ctx, dir), r.checkIsolation(), r.checkRestarts())
 	r.Checks = append(r.Checks, checkNATS(ctx, dir)...)
 	r.Checks = append(r.Checks, result("all replicas ready", s.ready(ctx), "6 of 6"))
 	var restarted error
@@ -184,7 +187,11 @@ func (r *report) overLimit() error {
 // successChecks: runs and chat calls mostly succeed, and every full hour completed runs.
 func (r *report) successChecks(minSuccess float64) []check {
 	var out []check
-	for _, kind := range []string{"runs", "chat", "halts", "streams"} {
+	kinds := []string{"runs", "chat", "halts", "streams"}
+	for _, u := range tenants {
+		kinds = append(kinds, "runs "+u.tenant)
+	}
+	for _, kind := range kinds {
 		t := r.Tallies[kind]
 		var err error
 		switch {
