@@ -1,5 +1,5 @@
 {
-  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51293318106",
+  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51329183339",
   "suites": [
     {
       "suite": "llm",
@@ -152,28 +152,28 @@
           "version": "qwen3:1.7b",
           "checks": {
             "Caching": {
-              "status": "fail",
-              "note": "surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+              "status": "pass",
+              "note": ""
             },
             "Completion": {
-              "status": "fail",
-              "note": "surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+              "status": "pass",
+              "note": ""
             },
             "Failover": {
-              "status": "fail",
-              "note": "surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+              "status": "pass",
+              "note": ""
             },
             "Human approval": {
-              "status": "fail",
-              "note": "surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+              "status": "pass",
+              "note": ""
             },
             "Streaming": {
-              "status": "fail",
-              "note": "surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+              "status": "pass",
+              "note": ""
             },
             "Tool calls": {
-              "status": "fail",
-              "note": "stream false: surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+              "status": "pass",
+              "note": ""
             }
           }
         },
@@ -433,24 +433,24 @@
           "version": "0.0.88",
           "checks": {
             "Approved write": {
-              "status": "not_run",
+              "status": "pass",
               "note": ""
             },
             "Audit trail": {
-              "status": "not_run",
+              "status": "pass",
               "note": ""
             },
             "Bad arguments": {
-              "status": "not_run",
+              "status": "pass",
               "note": ""
             },
             "Discovery": {
-              "status": "fail",
-              "note": "the server did not listen within 30 s"
+              "status": "pass",
+              "note": ""
             },
             "Read call": {
-              "status": "not_run",
-              "note": ""
+              "status": "n/a",
+              "note": "the server has no read-only tool in this suite"
             }
           }
         },
@@ -459,23 +459,23 @@
           "version": "hosted",
           "checks": {
             "Approved write": {
-              "status": "not_run",
-              "note": ""
+              "status": "n/a",
+              "note": "the server has read-only tools"
             },
             "Audit trail": {
-              "status": "not_run",
+              "status": "pass",
               "note": ""
             },
             "Bad arguments": {
-              "status": "not_run",
+              "status": "pass",
               "note": ""
             },
             "Discovery": {
-              "status": "fail",
-              "note": "0 of 1 tools listed; quarantined: cloudflare-docs/search_cloudflare_documentation [\"input schema differs from the signed manifest\"]"
+              "status": "pass",
+              "note": ""
             },
             "Read call": {
-              "status": "not_run",
+              "status": "pass",
               "note": ""
             }
           }
