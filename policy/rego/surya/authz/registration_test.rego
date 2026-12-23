@@ -5,7 +5,13 @@ import rego.v1
 import data.surya.authz
 
 # Agent registration, section 5.
-with_agent(r, registration, name) := object.union(r, {"agent": {"registration": registration, "name": name}})
+with_agent(r, registration, name) := object.union(r, {
+	"agent": {
+		"registration": registration, "name": name, "external": true, "version": "v1",
+		"tools": ["pay/read"], "functions": ["pay__read", "tax"],
+	},
+	"resource": object.union({"tool": "pay/read", "run_id": "r-1", "version": "v1"}, r.resource),
+})
 
 agent_acts := ["llm.invoke", "tool.call.read", "tool.call.write", "run.register"]
 
@@ -69,4 +75,46 @@ test_opening_an_environment if {
 	"prod stays closed to unregistered agents" in authz.deny with input as with_res(r, "env_kind", "prod")
 	pwd := req(["tenant_admin"], "testing", "pwd", "environment.loosen")
 	"opening an environment to unregistered agents requires MFA (acr)" in authz.deny with input as pwd
+}
+
+with_required(action, res) := with_agent(
+	object.union(req(["agent_client"], "dev", "", action), {"resource": res}),
+	"required", "refunds",
+)
+
+test_agent_calls_only_recorded_tools if {
+	reason := "the tool is not in the agent's record"
+	some action in ["tool.call.read", "tool.call.write"]
+	reason in authz.deny with input as with_required(action, {"tool": "pay/issue"})
+	reason in authz.deny with input as with_required(action, {"tool": ""})
+	reason in authz.deny with input as json.remove(with_required(action, {}), ["agent/tools"])
+	not reason in authz.deny with input as with_required(action, {"tool": "", "listing": true})
+	report := with_agent(with_res(req(["agent_client"], "dev", "", action), "tool", "pay/issue"), "report", "refunds")
+	authz.decision.allow with input as report
+}
+
+test_agent_calls_need_a_run if {
+	some action in ["tool.call.read", "tool.call.write", "llm.invoke"]
+	"the agent's calls need a run id" in authz.deny with input as with_required(action, {"run_id": ""})
+	authz.decision.allow with input as with_required(action, {})
+}
+
+test_only_reviewed_functions_offered if {
+	authz.decision.allow with input as with_required("llm.invoke", {"functions": ["pay__read", "tax"]})
+	reason := "the function shell is neither a tool of the agent nor declared local"
+	reason in authz.deny with input as with_required("llm.invoke", {"functions": ["tax", "shell"]})
+}
+
+test_run_states_the_reviewed_version if {
+	reason := "the stated version is not the reviewed one"
+	reason in authz.deny with input as with_required("run.register", {"version": "v2"})
+	authz.decision.allow with input as with_required("run.register", {})
+}
+
+# The orchestrator's own agents are held to their tools; the rest is for external agents.
+test_builtin_agents_are_held_to_their_tools if {
+	r := with_res(req(["agent_runtime"], "dev", "", "tool.call.read"), "run_id", "")
+	builtin := object.union(with_agent(r, "required", "triage"), {"agent": {"external": false}})
+	authz.decision.allow with input as builtin
+	"the tool is not in the agent's record" in authz.deny with input as with_res(builtin, "tool", "pay/issue")
 }

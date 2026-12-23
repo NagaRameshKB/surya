@@ -9,18 +9,19 @@ import (
 
 // Routes registers the client-run API on mux behind authn:
 //
-//	POST /v1/runs               {"agent"?: "..."} -> {"run_id", "agent", "state", "started_at"}
+//	POST /v1/runs               {"agent"?, "version"?} -> {"run_id", "agent", "state", "started_at"}
 //	POST /v1/runs/{id}/finish   {"outcome": "completed" | "failed"}
 func (s *Store) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
 	mux.Handle("POST /v1/runs", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			Agent string `json:"agent"`
+			Agent   string `json:"agent"`
+			Version string `json:"version"`
 		}
 		if err := httpx.DecodeJSON(w, r, 4096, &body); err != nil {
 			httpx.WriteJSON(w, http.StatusBadRequest, errBody("invalid request"))
 			return
 		}
-		run, err := s.Register(r.Context(), body.Agent)
+		run, err := s.Register(r.Context(), body.Agent, body.Version)
 		if err != nil {
 			writeErr(w, err)
 			return
@@ -56,6 +57,10 @@ func writeErr(w http.ResponseWriter, err error) {
 		httpx.WriteJSON(w, http.StatusNotFound, errBody("not found"))
 	case errors.Is(err, ErrForbidden):
 		httpx.WriteJSON(w, http.StatusForbidden, errBody("not permitted"))
+	case errors.Is(err, ErrHalted):
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, errBody("halted by the kill switch"))
+	case errors.Is(err, ErrThrottled):
+		httpx.WriteJSON(w, http.StatusTooManyRequests, errBody("throttled by the platform governor"))
 	default:
 		httpx.WriteJSON(w, http.StatusServiceUnavailable, errBody("unavailable"))
 	}

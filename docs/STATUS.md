@@ -11,7 +11,9 @@ within each section. Last updated: 2026-12-23.
   replaces only its own pack, console page "Agents". Phase 2 in several PRs. 2a in
   review: logins per external agent (`agent_logins`, migration 0018), `agent_registration`
   `report` / `required` per environment, unregistered callers refused by policy in both gateways,
-  `agent_runtime` tokens refused. Next: tools and run id (2b), budget and run limits (2c), shared
+  `agent_runtime` tokens refused. 2b built on top
+  of it: recorded tools only, run id and reviewed version required, offered functions checked. Next:
+  budget and run limits (2c), shared
   tools and the list of unregistered logins (2d). Phases 1 to 5 should merge by about
   22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.

@@ -3,6 +3,7 @@ package llmgw
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/authz"
@@ -36,10 +37,15 @@ func TestRegisteredAgentIsTakenFromTheLogin(t *testing.T) {
 	if _, err := f.gw.Invoke(f.ctx, userCall("two"), nil); err != nil || f.local.last.System != "You are refunds." {
 		t.Fatalf("reviewed prompt not used: %v %q", err, f.local.last.System)
 	}
-	c.Agent = "payroll"
+	c.Agent, c.Tools = "payroll", []ToolDef{{Name: "pay__read"}, {Name: "tax"}}
+	f.ctx = tenancy.WithRun(f.ctx, "run-1")
 	if _, err := f.gw.Invoke(f.ctx, c, nil); !errors.Is(err, ErrForbidden) || az.asked.Agent != "payroll" {
 		t.Fatalf("another name: %v, policy asked about %q", err, az.asked.Agent)
 	}
+	if !slices.Equal(az.asked.Functions, []string{"pay__read", "tax"}) || az.asked.RunID != "run-1" {
+		t.Fatalf("the policy did not see the offered tools and the run: %+v", az.asked)
+	}
+	c.Tools = nil
 	// The orchestrator names its own helper agents; the policy checks its identity only.
 	p, _ := tenancy.From(f.ctx)
 	p.Roles = []string{tenancy.RoleAgentRuntime}

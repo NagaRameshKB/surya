@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
@@ -41,6 +42,8 @@ var (
 	ErrForbidden   = errors.New("runs: not permitted")
 	ErrBadRequest  = errors.New("runs: invalid request")
 	ErrUnavailable = errors.New("runs: unavailable")
+	ErrHalted      = errors.New("runs: halted by the kill switch")
+	ErrThrottled   = errors.New("runs: refused by the platform governor")
 )
 
 var (
@@ -48,9 +51,22 @@ var (
 	uuidRE  = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 )
 
+// maxVersion bounds the version a client states (an image digest or a commit).
+const maxVersion = 256
+
 // Authorizer is satisfied by *authz.Authorizer.
 type Authorizer interface {
 	Decide(ctx context.Context, action string, res authz.Resource) (authz.Decision, error)
+}
+
+// Halter is satisfied by *killswitch.State.
+type Halter interface {
+	Halted(ctx context.Context) error
+}
+
+// Governor is satisfied by *governor.Bus.
+type Governor interface {
+	Check(ctx context.Context, kind suryav1.TelemetryKind, agent, tool, argsSHA string, chain []string) error
 }
 
 // Run is a registered client run.
@@ -66,6 +82,9 @@ type Store struct {
 	DB    tenancy.Beginner
 	Authz Authorizer
 	Now   func() time.Time
+	// Halt and Governor admit new runs; a store without them only checks existing ones.
+	Halt     Halter
+	Governor Governor
 
 	mu   sync.Mutex
 	seen map[string]time.Time // scope|subject|run -> trusted until
@@ -79,9 +98,10 @@ func (s *Store) now() time.Time {
 }
 
 // Register starts a client run for the caller. A registered agent's name comes from its login:
-// agent may then be empty, and the policy refuses any other name. The audit record is appended in the same
+// agent may then be empty, and the policy refuses any other name, and any version but the
+// reviewed one where registration is required. The audit record is appended in the same
 // transaction, before the row exists (invariant 7).
-func (s *Store) Register(ctx context.Context, agent string) (Run, error) {
+func (s *Store) Register(ctx context.Context, agent, version string) (Run, error) {
 	p, err := tenancy.From(ctx)
 	if err != nil {
 		return Run{}, errors.Join(ErrForbidden, err)
@@ -89,8 +109,14 @@ func (s *Store) Register(ctx context.Context, agent string) (Run, error) {
 	if agent != "" && !agentRE.MatchString(agent) {
 		return Run{}, fmt.Errorf("%w: agent must match %s", ErrBadRequest, agentRE)
 	}
+	if len(version) > maxVersion {
+		return Run{}, fmt.Errorf("%w: version is at most %d bytes", ErrBadRequest, maxVersion)
+	}
+	if s.Halt == nil || s.Governor == nil {
+		return Run{}, fmt.Errorf("%w: no kill switch or governor", ErrUnavailable)
+	}
 	d, err := s.Authz.Decide(ctx, "run.register", authz.Resource{
-		TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind, Agent: agent,
+		TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind, Agent: agent, Version: version,
 	})
 	if err != nil {
 		return Run{}, errors.Join(ErrUnavailable, err)
@@ -104,13 +130,19 @@ func (s *Store) Register(ctx context.Context, agent string) (Run, error) {
 	if agent == "" {
 		return Run{}, fmt.Errorf("%w: agent is required", ErrBadRequest)
 	}
+	if err := s.Halt.Halted(ctx); err != nil {
+		return Run{}, errors.Join(ErrHalted, err)
+	}
+	if err := s.Governor.Check(ctx, suryav1.TelemetryKind_TELEMETRY_KIND_RUN_START, agent, "", "", nil); err != nil {
+		return Run{}, errors.Join(ErrThrottled, err)
+	}
 	r := Run{Agent: agent, State: StateWorking, StartedAt: s.now().UTC()}
 	err = tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&r.ID); err != nil {
 			return err
 		}
 		if _, err := audit.Append(ctx, tx, audit.Event{Type: "run.register", Payload: map[string]any{
-			"run_id": r.ID, "agent": agent, "kind": KindClient,
+			"run_id": r.ID, "agent": agent, "kind": KindClient, "version": version,
 		}}); err != nil {
 			return err
 		}

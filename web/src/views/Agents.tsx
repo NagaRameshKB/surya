@@ -11,8 +11,8 @@ export function Agents() {
     <Section title="Agents in this environment">
       <ErrorBox error={agents.error} />
       <p className="hint">
-        Each record comes from the agent&apos;s file in its team&apos;s repository. An environment that requires registration refuses every other agent. Budgets, run limits and
-        tool lists are recorded here; the gateways do not enforce them per agent yet.
+        Each record comes from the agent&apos;s file in its team&apos;s repository. An environment that requires registration refuses every other agent and holds each one to the tools in
+        its record. Budgets and run limits are recorded here; the gateways do not enforce them per agent yet.
       </p>
       <table className="grid" data-testid="agents">
         <thead>
