@@ -8,13 +8,11 @@ within each section. Last updated: 2026-12-23.
 - **Agent registration (v0.2, all six phases):** design approved 2026-12-23
   (`docs/design/agent-registration.md`, PR #105). Phase 1 merged (PR #106): owner, purpose, tools, budget
   and limits in `agent.v1`, signed records in `internal/registry/agents` (migration 0017), a release
-  replaces only its own pack, console page "Agents". Phase 2 in several PRs. 2a in
-  review: logins per external agent (`agent_logins`, migration 0018), `agent_registration`
-  `report` / `required` per environment, unregistered callers refused by policy in both gateways,
-  `agent_runtime` tokens refused. 2b built on top
-  of it: recorded tools only, run id and reviewed version required, offered functions checked. Next:
-  budget and run limits (2c), shared
-  tools and the list of unregistered logins (2d). Phases 1 to 5 should merge by about
+  replaces only its own pack, console page "Agents". Phase 2 in several PRs. 2a merged (PR #109):
+  logins per external agent (`agent_logins`, migration 0018), `agent_registration` `report` /
+  `required` per environment, unregistered callers refused, `agent_runtime` tokens refused. 2b in
+  review: recorded tools only, run id and reviewed version required, offered functions checked.
+  Next: budget and run limits (2c), shared tools and the list of unregistered logins (2d). Phases 1 to 5 should merge by about
   22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22
