@@ -3,7 +3,7 @@
 # description: >-
 #   Input: {principal: {subject, tenant_id, environment_id, env_kind, roles, acr},
 #           action, resource: {tenant_id, environment_id, env_kind, requires_hitl,
-#           destructive, requires_approval_for_write, requested_by, hitl_approved, agent,
+#           destructive, requires_approval_for_write, requested_by, launched_by, operators, hitl_approved, agent,
 #           tool, listing, functions, run_id, version},
 #           env: {profile}, agent: {registration, name, tampered, external, tools, functions, version}}.
 #   Undefined or erroneous evaluation is treated as deny by internal/authz.
@@ -140,6 +140,16 @@ deny contains "prod deployments only through the promotion pipeline" if {
 deny contains "reviewer cannot approve their own request" if {
 	input.action == "hitl.decide"
 	input.resource.requested_by == input.principal.subject
+}
+
+deny contains "reviewer launched the run" if {
+	input.action == "hitl.decide"
+	input.resource.launched_by == input.principal.subject
+}
+
+deny contains "reviewer is an operator of the agent" if {
+	input.action == "hitl.decide"
+	input.principal.subject in input.resource.operators
 }
 
 deny contains "global kill-switch actions require MFA (acr)" if {

@@ -16,6 +16,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/mcpgw"
 	"github.com/NagaRameshKB/surya/internal/orchestrator/hitl"
+	"github.com/NagaRameshKB/surya/internal/registry/agents"
 	"github.com/NagaRameshKB/surya/internal/registry/regtest"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/secrets"
@@ -160,7 +161,7 @@ func newFx(t *testing.T) *fx {
 	broker.Register(tid, envs["dev"], "demo-token", be)
 	broker.Register(tid, envs["prod"], "demo-token", be)
 	aud := &flakyAudit{inner: audit.Recorder{DB: db.App}, up: up}
-	appr := &hitl.Store{DB: db.App, Authz: az}
+	appr := &hitl.Store{DB: db.App, Authz: az, Operators: (&agents.Registry{DB: db.App}).Operators}
 	gw := &mcpgw.Gateway{
 		Registry: reg, Authz: az, Approvals: appr, Leases: broker, Audit: aud,
 		Upstream: mcpgw.NewUpstream(srv.Client()), Backends: map[string]string{"demo-ops": "demo-token"},

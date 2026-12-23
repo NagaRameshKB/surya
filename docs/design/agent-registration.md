@@ -436,3 +436,15 @@ First part, the off switch:
   (action `agent.resume`). Automatic stops, which a security reviewer resumes, come with phases 4 and 5.
 - **Upgrade.** A new `surya-gw` is ready once a new `surya-agentgw` has created the bucket. The NATS
   users need new permissions first ([upgrade.md](../runbooks/upgrade.md)).
+
+Second part, launcher and approvals:
+
+- **`launch` is required where registration is.** A token without `launch: person`, or `person` without a
+  token, is refused, so a client cannot name a launcher by mistake or half way.
+- **The token must be a person's**: same tenant and environment, not the caller itself and not a login
+  with the role `agent_client`. The error never repeats the token.
+- **The approval keeps the agent and the launcher**, written by the MCP gateway from the caller's login
+  and the run's row. The application role cannot change either afterwards.
+- **Operators are read at the decision** from the signed record, also from a retired agent's. A record
+  that does not verify means nobody can decide. Taking a person off the list takes a reviewed release.
+- **In every environment**, `report` ones included, because the rule can only tighten.

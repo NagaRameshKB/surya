@@ -32,7 +32,7 @@ func TestAgentIsHeldToItsRecord(t *testing.T) {
 	st := &runs.Store{DB: f.db.App, Authz: az, Halt: openPlane{}, Governor: openPlane{}}
 	f.gw.Authz, f.gw.Runs = az, st
 	bot := f.ctx("dev", "svc", "", "agent_client")
-	r, err := st.Register(bot, "", "v1")
+	r, err := st.Register(bot, "", "v1", runs.Launch{Mode: runs.LaunchService})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestAgentIsHeldToItsRecord(t *testing.T) {
 	// The record's limit ends the run, and nobody is asked to approve a call it cannot make.
 	a.MaxToolCalls = 1
 	for _, a.ForceHITL = range []map[string]bool{{"demo-ops/read_metrics": true}, nil} {
-		if r, err = st.Register(bot, "", "v1"); err != nil {
+		if r, err = st.Register(bot, "", "v1", runs.Launch{Mode: runs.LaunchService}); err != nil {
 			t.Fatal(err)
 		}
 		if err := st.CountTool(tenancy.WithRun(bot, r.ID), a); err != nil {
@@ -97,7 +97,7 @@ func TestAgentIsHeldToItsRecord(t *testing.T) {
 		was := seen
 		was.InterfaceSHA256, was.AccessMode = c.digest, c.mode
 		a.Reviewed = map[string]contracts.ReviewedTool{"demo-ops/read_metrics": was}
-		if r, err = st.Register(bot, "", "v1"); err != nil {
+		if r, err = st.Register(bot, "", "v1", runs.Launch{Mode: runs.LaunchService}); err != nil {
 			t.Fatal(err)
 		}
 		if o := call("read_metrics", r.ID); o.code() != c.code || listed() != c.listed {
@@ -106,7 +106,7 @@ func TestAgentIsHeldToItsRecord(t *testing.T) {
 	}
 	a.Reviewed = nil
 	f.gw.Runs = limitsDown{st}
-	if r, err = st.Register(bot, "", "v1"); err != nil {
+	if r, err = st.Register(bot, "", "v1", runs.Launch{Mode: runs.LaunchService}); err != nil {
 		t.Fatal(err)
 	}
 	if o := call("read_metrics", r.ID); o.code() != -32013 || f.up.calls != 2 {

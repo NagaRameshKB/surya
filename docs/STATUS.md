@@ -18,7 +18,8 @@ within each section. Last updated: 2026-12-23.
   shown to the owner. 2e: console list of
   logins without a registered agent, with a draft record (migration 0020). Phase 3a built:
   off switch per agent (`POST /v1/halts/agents/{name}`, bucket `surya_halt_agents`), resumed only by
-  a second person. Next: 3b, launcher and operators excluded from approving. Phases 1 to 5 should merge by about
+  a second person. 3b built: `launch` on `POST /v1/runs`, launcher and
+  operators cannot decide the agent's approvals (migration 0021). Next: phase 4. Phases 1 to 5 should merge by about
   22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22

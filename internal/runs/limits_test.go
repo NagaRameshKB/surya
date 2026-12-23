@@ -21,7 +21,7 @@ func limited(name string) authz.Agent {
 func (e *env) started(t *testing.T) (string, context.Context) {
 	t.Helper()
 	bot := e.as("dev", "svc", "agent_client")
-	r, err := e.st.Register(bot, "w", "")
+	r, err := e.st.Register(bot, "w", "", runs.Launch{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -75,6 +75,22 @@ function Decision({ a, onDone }: { a: Approval; onDone: (a: Approval) => void })
           <dd>
             <Subject sub={a.requested_by} />
           </dd>
+          {a.agent ? (
+            <>
+              <dt>Agent</dt>
+              <dd data-testid="approval-agent">
+                {a.agent}
+                {a.launched_by ? (
+                  <>
+                    , launched by <Subject sub={a.launched_by} />
+                  </>
+                ) : null}
+                <div>
+                  <small>Its launcher and its operators cannot decide.</small>
+                </div>
+              </dd>
+            </>
+          ) : null}
           <dt>Arguments digest</dt>
           <dd>
             <code title={a.args_sha256}>{short(a.args_sha256, 16)}</code>

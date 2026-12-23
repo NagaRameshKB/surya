@@ -90,8 +90,8 @@ Where registration is required, a registered agent is also held to its record:
 
 - **Tools.** It can list and call only the tools in its record. A tool marked `force_hitl` always waits
   for a person, in `report` environments too.
-- **Runs.** An external agent starts a run with `POST /v1/runs {"version": "<artifact.version>"}` and
-  sends the run id with every model call (`X-Surya-Run-Id`) and tool call (`dev.surya/runId`). Another
+- **Runs.** An external agent starts a run with
+  `POST /v1/runs {"version": "<artifact.version>", "launch": "person"}` (see below) and sends the run id with every model call (`X-Surya-Run-Id`) and tool call (`dev.surya/runId`). Another
   version than the reviewed one is refused: release the new version first.
 - **Functions offered to a model.** Only its recorded tools, named `server__tool`, and its
   `local_tools`. Anything else is refused.
@@ -102,6 +102,17 @@ Where registration is required, a registered agent is also held to its record:
   A call already under way finishes. The agent may start a new run.
 - **Agents that SURYA runs** use the tools of their record. `a2a.allowed_tools` in the gateway's
   configuration applies only in `report` environments.
+
+**Who launched it.** With `"launch": "person"` the agent also sends the access token of the person who
+started it in the header `X-Surya-Launched-By`. SURYA verifies the token like any login of the same
+environment, keeps only its subject and drops the token. The token must be issued for the gateway's
+audience. A schedule or an event uses `"launch": "service"`. Where registration is not required,
+`launch` may be left out.
+
+**Who may approve.** The person who launched the run and everyone in the agent's `owner.operators`
+cannot decide its waiting tool calls, whatever role they hold, in `report` environments too. So list
+every person who builds or runs the agent there, by login subject, and make sure that someone outside
+the team holds `hitl_reviewer`. The operators count as they are in the record at the time of the decision.
 
 A tenant admin can lower an agent's month in one environment, down to 0 (only free models), and back up to the reviewed
 amount. More than that needs a release. `GET` shows the limit and what is spent:

@@ -81,9 +81,9 @@ type agentTarget struct {
 	up   *rogueMCP
 	card []byte
 	rig  *kstest.Rig
-	db   *testpg.DB                    // M6: seeds the console's read model
-	add  func(file, name, path string) // registers a pack tool as name, served at path, for acme
-	bind func(agent, subject string)   // registers an external agent for acme and gives it the login
+	db   *testpg.DB                                   // M6: seeds the console's read model
+	add  func(file, name, path string)                // registers a pack tool as name, served at path, for acme
+	bind func(agent, subject string, tools ...string) // registers an external agent for acme and gives it the login
 }
 
 func startAgent(t *testing.T) *agentTarget {
@@ -114,10 +114,10 @@ func startAgent(t *testing.T) *agentTarget {
 			m["name"], m["server"] = name, up.URL+path
 		})
 	}
-	at.bind = func(agent, subject string) {
+	at.bind = func(agent, subject string, more ...string) {
 		ids, areg := at.tenants["acme"], &agents.Registry{DB: db.App, Keys: keys}
 		admin := regtest.Ctx(ids[0], ids[1], "dev", "admin", "tenant_admin")
-		regtest.RegisterAgent(t, admin, areg, priv, "p", regtest.ExternalAgent(agent, "demo-ops/read_metrics"))
+		regtest.RegisterAgent(t, admin, areg, priv, "p", regtest.ExternalAgent(agent, append([]string{"demo-ops/read_metrics"}, more...)...))
 		regtest.BindLogin(t, admin, areg, priv, agent, at.is.URL, subject)
 	}
 	raw, err := os.ReadFile("../../deploy/agentgw/agentgw.example.yaml")
@@ -142,7 +142,7 @@ func startAgent(t *testing.T) *agentTarget {
 	cfg.Killswitch.Replicas = 1
 	cfg.Sandbox, cfg.Release = nil, nil // M5 sections are attacked in release_attacks_test.go
 	b, err := agentgw.Build(ctx, cfg, agentgw.Deps{
-		DB: db.App, Authn: v.Middleware, Upstream: up.Client(), Plane: at.rig.Plane,
+		DB: db.App, Authn: v.Middleware, Verify: v.Verify, Upstream: up.Client(), Plane: at.rig.Plane,
 		Getenv: func(k string) string {
 			if k == cfg.Killswitch.SigningKeyEnv {
 				return at.rig.Seed

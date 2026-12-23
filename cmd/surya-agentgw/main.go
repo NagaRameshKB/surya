@@ -96,7 +96,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 		return err
 	}
 	defer p.Close()
-	d := agentgw.Deps{DB: pool, Authn: v.Middleware, Getenv: getenv, Log: log, Plane: p, ConsoleUI: web.Dist()}
+	d := agentgw.Deps{DB: pool, Authn: v.Middleware, Verify: v.Verify, Getenv: getenv, Log: log, Plane: p, ConsoleUI: web.Dist()}
 	var w worker.Worker
 	if t := cfg.Temporal; t != nil {
 		gcfg, err := gwconfig.Load(t.LLMGatewayConfig)

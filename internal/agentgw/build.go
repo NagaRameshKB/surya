@@ -40,6 +40,7 @@ import (
 type Deps struct {
 	DB       tenancy.Beginner
 	Authn    func(http.Handler) http.Handler
+	Verify   func(ctx context.Context, raw string) (tenancy.Principal, error) // a launcher's token; nil: no launches by a person
 	Getenv   func(string) string
 	Log      *slog.Logger
 	Upstream *http.Client                   // MCP upstream client; nil = default with timeout
@@ -93,7 +94,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	resolver := &agents.Resolver{Registry: agentReg, Setting: profiles.Registration}
 	az.Agents = resolver.Lookup
 	rec := audit.Recorder{DB: d.DB}
-	b := &Built{HITL: &hitl.Store{DB: d.DB, Authz: az, TTL: time.Duration(cfg.HITLTTLSeconds) * time.Second}}
+	b := &Built{HITL: &hitl.Store{DB: d.DB, Authz: az, TTL: time.Duration(cfg.HITLTTLSeconds) * time.Second, Operators: agentReg.Operators}}
 	b.Traces, b.OTLP = buildTraces(ctx, cfg, d)
 	backends, protocols := map[string]string{}, map[string]string{}
 	for _, s := range cfg.MCPServers {
@@ -114,7 +115,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	}
 	bindSecrets(cfg, broker, profiles, secretsClient)
 	go broker.RunReaper(ctx, reaperInterval(cfg), func(err error) { d.Log.Error("secret lease reaper", "err", err.Error()) })
-	b.Runs = &runs.Store{DB: d.DB, Authz: az, Halt: d.Plane.State, Governor: d.Plane.Bus}
+	b.Runs = &runs.Store{DB: d.DB, Authz: az, Halt: d.Plane.State, Governor: d.Plane.Bus, Verify: d.Verify}
 	b.MCP = &mcpgw.Gateway{
 		Registry: reg, Authz: az, Approvals: b.HITL, Runs: b.Runs,
 		Leases: broker, Audit: rec, Upstream: mcpgw.NewUpstream(up), Backends: backends, Protocols: protocols,

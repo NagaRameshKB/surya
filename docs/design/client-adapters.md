@@ -84,7 +84,7 @@ surya-gw     POST /v1/chat/completions          OpenAI-compatible; tools added b
              headers: Authorization, X-Surya-Agent, X-Surya-Run-Id (G1)
 surya-agentgw POST /mcp/{server}                MCP 2026-07-28 tools/list, tools/call
              _meta: dev.surya/runId (G1), dev.surya/approvalId (on retry)
-             POST /v1/runs                      {"agent"} -> {"run_id","agent","started_at"} (G1)
+             POST /v1/runs                      {"agent","launch"} -> {"run_id","agent","started_at"} (G1)
              POST /v1/runs/{id}/finish          {"outcome":"completed"|"failed"} (G1)
              GET  /v1/runs/{id}/approvals/{aid}?wait=30  -> {"status","expires_at"} (G3)
 ```

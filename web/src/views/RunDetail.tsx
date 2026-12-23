@@ -82,6 +82,14 @@ export function RunDetail({ id }: { id: string }) {
             <dd data-testid="requested-by">
               <Subject sub={run.requested_by} />
             </dd>
+            {run.launched_by ? (
+              <>
+                <dt>Launched by</dt>
+                <dd>
+                  <Subject sub={run.launched_by} />
+                </dd>
+              </>
+            ) : null}
             <dt>Current step</dt>
             <dd>{run.step || "—"}</dd>
             <dt>Sentinel score</dt>

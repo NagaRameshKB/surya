@@ -33,7 +33,7 @@ func TestClientRunsAreCheckedAndScope(t *testing.T) {
 	}
 	st := &runs.Store{DB: f.db.App, Authz: az, Halt: openPlane{}, Governor: openPlane{}}
 	f.gw.Runs = st
-	r, err := st.Register(bot, "w", "")
+	r, err := st.Register(bot, "w", "", runs.Launch{})
 	if err != nil {
 		t.Fatal(err)
 	}
