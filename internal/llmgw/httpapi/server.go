@@ -60,7 +60,7 @@ type apiError struct {
 type errorBody struct {
 	Message string `json:"message"`
 	Type    string `json:"type"`
-	// Scope is set on a halt: "run" (this run is over) or "platform" (G5).
+	// Scope is set when a call cannot be retried as it is: "run" (this run is over) or "platform" (G5).
 	Scope string `json:"scope,omitempty"`
 }
 
@@ -70,6 +70,8 @@ func errorFor(err error) (int, errorBody) {
 	b := errorBody{Message: msg, Type: typ}
 	if errors.Is(err, llmgw.ErrHalted) {
 		b.Scope = killswitch.Scope(err)
+	} else if errors.Is(err, llmgw.ErrRunEnded) {
+		b.Scope = "run"
 	}
 	return status, b
 }
@@ -90,10 +92,12 @@ func statusFor(err error) (int, string, string) {
 	switch {
 	case errors.Is(err, llmgw.ErrBadRequest):
 		return http.StatusBadRequest, "invalid_request_error", "invalid request"
+	case errors.Is(err, llmgw.ErrRunEnded):
+		return http.StatusForbidden, "run_ended", "the run reached a limit of its agent's record and has ended"
 	case errors.Is(err, llmgw.ErrForbidden):
 		return http.StatusForbidden, "permission_error", "not permitted"
 	case errors.Is(err, llmgw.ErrBudgetExhausted):
-		return http.StatusPaymentRequired, "budget_exhausted", "budget exhausted for this environment"
+		return http.StatusPaymentRequired, "budget_exhausted", "the budget of this environment, agent or run is exhausted"
 	case errors.Is(err, llmgw.ErrForcedTool):
 		return http.StatusUnprocessableEntity, "no_eligible_model", "no eligible model accepts a forced tool choice; use tool_choice auto"
 	case errors.Is(err, llmgw.ErrNoCandidate):

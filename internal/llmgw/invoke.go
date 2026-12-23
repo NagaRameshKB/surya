@@ -104,7 +104,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 	if err != nil {
 		return Result{}, errors.Join(ErrForbidden, err)
 	}
-	agent, err := g.authorize(ctx, pr, &c)
+	agent, caller, err := g.authorize(ctx, pr, &c)
 	if err != nil {
 		return Result{}, err
 	}
@@ -114,6 +114,9 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 		defer stop()
 	}
 	if err := g.Failover.halted(ctx); err != nil {
+		return Result{}, err
+	}
+	if err := g.live(ctx, caller); err != nil {
 		return Result{}, err
 	}
 	p, err := g.prepare(ctx, c)
@@ -131,7 +134,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 			return Result{}, errors.Join(ErrThrottled, err)
 		}
 	}
-	headroom, err := g.Budget.Headroom(ctx)
+	headroom, err := g.Budget.Headroom(ctx, payer(caller))
 	if err != nil {
 		return Result{}, budgetErr(err)
 	}
@@ -153,7 +156,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 	// refused an environment without a budget.
 	var resv budget.Reservation
 	if d.Reserve > 0 {
-		if resv, err = g.Budget.Reserve(ctx, d.Reserve); err != nil {
+		if resv, err = g.Budget.Reserve(ctx, d.Reserve, payer(caller)); err != nil {
 			return Result{}, budgetErr(err)
 		}
 	}

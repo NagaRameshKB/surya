@@ -90,10 +90,16 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	if !d.Allow {
 		return nil, rpcErr(codeForbidden, "not permitted", nil)
 	}
+	if e := g.runLimit(ctx, d.Agent, false); e != nil { // nobody is asked to approve a call of a run that is over
+		return nil, e
+	}
 	if gated || d.Agent.ForceHITL[t.Name] { // the agent's record may ask for a person where the tool does not
 		if e := g.gate(ctx, t, digest, canon, requester, approvalID, runID); e != nil {
 			return nil, e
 		}
+	}
+	if e := g.runLimit(ctx, d.Agent, true); e != nil {
+		return nil, e
 	}
 	if t.Protocol == "a2a" {
 		return g.delegate(ctx, t, canon, digest, approvalID, delegationChain(pr, p))

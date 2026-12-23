@@ -95,7 +95,7 @@ Error mapping in the SDK (one table, shared by every adapter):
 |---|---|---|
 | `-32010` | `ApprovalRequired(approval_id, tool, args_sha256, expires_at)` | pause (section 8) |
 | G3 `rejected` / `expired` | `ApprovalRejected` / `ApprovalExpired` | tool error to the model, fixed text |
-| `-32014`, `503 halted` | `RunHalted(scope)` | raise out of the graph (P2) |
+| `-32014`, `503 halted`, `403 run_ended` | `RunHalted(scope)` | raise out of the graph (P2) |
 | `-32012`, `403` | `Forbidden` | tool error to the model, fixed text |
 | `-32015`, `429 throttled` | `Throttled` | raise; no automatic retry (the governor decided) |
 | `402 budget_exhausted` | `BudgetExhausted` | raise |

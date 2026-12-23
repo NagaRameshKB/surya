@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/open-policy-agent/opa/v1/rego"
 
@@ -68,6 +69,11 @@ type Agent struct {
 	Version   string          `json:"version"`
 	HasPrompt bool            `json:"-"`
 	ForceHITL map[string]bool `json:"-"` // tools that always need a person for this agent
+	// The record's budget and run limits; the gateways apply them (internal/llmgw/budget, internal/runs).
+	MonthMicroUSD int64         `json:"-"`
+	RunMicroUSD   int64         `json:"-"`
+	MaxRun        time.Duration `json:"-"`
+	MaxToolCalls  int           `json:"-"`
 }
 
 // Enforced reports whether the environment holds the agent to its record.

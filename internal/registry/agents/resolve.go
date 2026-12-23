@@ -114,6 +114,12 @@ func facts(a Agent) authz.Agent {
 	if a.Artifact != nil {
 		f.Version = a.Artifact.Version
 	}
+	if a.Budget != nil {
+		f.MonthMicroUSD, f.RunMicroUSD = a.Budget.MonthlyLimitMicroUSD, a.Budget.PerRunLimitMicroUSD
+	}
+	if a.Limits != nil {
+		f.MaxRun, f.MaxToolCalls = time.Duration(a.Limits.MaxRunMinutes)*time.Minute, a.Limits.MaxToolCalls
+	}
 	return f
 }
 

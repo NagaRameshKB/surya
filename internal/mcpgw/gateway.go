@@ -75,9 +75,12 @@ type Gateway struct {
 	Runs        RunChecker // client runs (OSS-03 G1); nil refuses every client run id
 }
 
-// RunChecker is satisfied by *runs.Store: nil only for a working client run of the caller.
+// RunChecker is satisfied by *runs.Store. Check is nil only for a working client run of the caller.
 type RunChecker interface {
 	Check(ctx context.Context, runID string) error
+	// Live and CountTool hold a run to the limits of its agent's record.
+	Live(ctx context.Context, a authz.Agent, toolCalls int) error
+	CountTool(ctx context.Context, a authz.Agent) error
 }
 
 // Halter is satisfied by *killswitch.State.

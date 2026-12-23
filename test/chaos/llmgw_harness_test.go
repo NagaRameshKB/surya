@@ -123,15 +123,20 @@ func startGW(t *testing.T, opts ...func(cfg *gwconfig.Config, modelURL string)) 
 }
 
 // chat sends a prompt that has never been sent before, so the cache can never answer it.
-func (tg *gwTarget) chat() reply {
+func (tg *gwTarget) chat() reply { return tg.chatAs("dev", "developer", nil) }
+
+func (tg *gwTarget) chatAs(sub, role string, hdr map[string]string) reply {
 	tg.t.Helper()
 	tok := tg.is.Token(tg.t, gwAud, map[string]any{
-		"sub": "dev", "surya_tenant": tg.tid, "surya_env": tg.env, "surya_env_kind": "dev", "surya_roles": []string{"developer"},
+		"sub": sub, "surya_tenant": tg.tid, "surya_env": tg.env, "surya_env_kind": "dev", "surya_roles": []string{role},
 	})
 	body := fmt.Sprintf(`{"messages":[{"role":"user","content":"chaos question %d"}],"max_tokens":16}`, tg.n.Add(1))
 	req, _ := http.NewRequest("POST", tg.url+"/v1/chat/completions", strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer "+tok)
 	req.Header.Set("Content-Type", "application/json")
+	for k, v := range hdr {
+		req.Header.Set(k, v)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		tg.t.Fatal(err)

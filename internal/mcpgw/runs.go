@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/runs"
 )
 
@@ -22,4 +23,30 @@ func (g *Gateway) clientRun(ctx context.Context, id string) *rpcError {
 		g.log().Error("client run check failed", "err", err.Error())
 		return rpcErr(codeUnavailable, "run registry unavailable", nil)
 	}
+}
+
+// runLimit refuses a tool call of a run that reached a limit of its agent's record, and counts
+// the call when it is about to be made. Like a halted run, the run is over and must not be retried.
+func (g *Gateway) runLimit(ctx context.Context, a authz.Agent, count bool) *rpcError {
+	if !a.Enforced() {
+		return nil
+	}
+	err := runs.ErrUnavailable
+	switch {
+	case g.Runs == nil:
+	case count:
+		err = g.Runs.CountTool(ctx, a)
+	default:
+		err = g.Runs.Live(ctx, a, 1)
+	}
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, runs.ErrOver):
+		return rpcErr(codeHalted, "the run reached a limit of its agent's record and has ended", map[string]any{"scope": "run"})
+	case errors.Is(err, runs.ErrNotFound), errors.Is(err, runs.ErrForbidden):
+		return rpcErr(codeForbidden, "run not permitted", nil)
+	}
+	g.log().Error("run limit check failed", "err", err.Error())
+	return rpcErr(codeUnavailable, "run registry unavailable", nil)
 }

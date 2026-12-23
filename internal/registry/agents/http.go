@@ -14,21 +14,11 @@ import (
 //	POST   /v1/agents/{name}/logins/{id}/confirm  second person, prod only
 //	DELETE /v1/agents/{name}/logins/{id}          end the login
 func (s *Logins) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
-	handle := func(pattern string, status int, f func(w http.ResponseWriter, r *http.Request) (any, error)) {
-		mux.Handle(pattern, authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			v, err := f(w, r)
-			if err != nil {
-				writeErr(w, err)
-				return
-			}
-			httpx.WriteJSON(w, status, v)
-		})))
-	}
-	handle("GET /v1/agents/{name}/logins", http.StatusOK, func(_ http.ResponseWriter, r *http.Request) (any, error) {
+	handle(mux, authn, "GET /v1/agents/{name}/logins", http.StatusOK, func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		list, err := s.List(r.Context(), r.PathValue("name"))
 		return map[string]any{"logins": list}, err
 	})
-	handle("POST /v1/agents/{name}/logins", http.StatusCreated, func(w http.ResponseWriter, r *http.Request) (any, error) {
+	handle(mux, authn, "POST /v1/agents/{name}/logins", http.StatusCreated, func(w http.ResponseWriter, r *http.Request) (any, error) {
 		var body struct {
 			Issuer  string `json:"issuer"`
 			Subject string `json:"subject"`
@@ -38,12 +28,26 @@ func (s *Logins) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handle
 		}
 		return s.Bind(r.Context(), r.PathValue("name"), body.Issuer, body.Subject)
 	})
-	handle("POST /v1/agents/{name}/logins/{id}/confirm", http.StatusOK, func(_ http.ResponseWriter, r *http.Request) (any, error) {
+	handle(mux, authn, "POST /v1/agents/{name}/logins/{id}/confirm", http.StatusOK, func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return s.Confirm(r.Context(), r.PathValue("name"), r.PathValue("id"))
 	})
-	handle("DELETE /v1/agents/{name}/logins/{id}", http.StatusOK, func(_ http.ResponseWriter, r *http.Request) (any, error) {
+	handle(mux, authn, "DELETE /v1/agents/{name}/logins/{id}", http.StatusOK, func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return map[string]string{"removed": r.PathValue("id")}, s.Remove(r.Context(), r.PathValue("name"), r.PathValue("id"))
 	})
+}
+
+// handle serves f's result as JSON with status, or its error, behind authn.
+func handle(mux *http.ServeMux, authn func(http.Handler) http.Handler, pattern string, status int,
+	f func(w http.ResponseWriter, r *http.Request) (any, error),
+) {
+	mux.Handle(pattern, authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		v, err := f(w, r)
+		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		httpx.WriteJSON(w, status, v)
+	})))
 }
 
 func writeErr(w http.ResponseWriter, err error) {

@@ -134,13 +134,15 @@ func IsRetryable(err error) bool {
 
 // Sentinel errors surfaced to the HTTP layer.
 var (
-	ErrNoCandidate     = errors.New("llmgw: no eligible model")
-	ErrForcedTool      = errors.New("llmgw: no eligible model accepts a forced tool choice")
-	ErrAllFailed       = errors.New("llmgw: all candidates failed")
-	ErrStreamBroken    = errors.New("llmgw: stream failed after first token")
-	ErrBadRequest      = errors.New("llmgw: invalid request")
-	ErrForbidden       = errors.New("llmgw: forbidden")
-	ErrUnavailable     = errors.New("llmgw: governance dependency unavailable")
+	ErrNoCandidate  = errors.New("llmgw: no eligible model")
+	ErrForcedTool   = errors.New("llmgw: no eligible model accepts a forced tool choice")
+	ErrAllFailed    = errors.New("llmgw: all candidates failed")
+	ErrStreamBroken = errors.New("llmgw: stream failed after first token")
+	ErrBadRequest   = errors.New("llmgw: invalid request")
+	ErrForbidden    = errors.New("llmgw: forbidden")
+	ErrUnavailable  = errors.New("llmgw: governance dependency unavailable")
+	// ErrRunEnded is ErrForbidden for a run that reached a limit of its agent's record.
+	ErrRunEnded        = fmt.Errorf("%w: the run reached a limit of its agent's record", ErrForbidden)
 	ErrBudgetExhausted = errors.New("llmgw: budget exhausted")
 	ErrHalted          = errors.New("llmgw: halted")
 	ErrThrottled       = errors.New("llmgw: throttled by the supervisory governor")

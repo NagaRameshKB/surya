@@ -154,6 +154,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	}
 	if b.Release != nil {
 		b.Release.Routes(mux, d.Authn)
+		(&agents.Budgets{Registry: agentReg, Authz: az}).Routes(mux, d.Authn)
 		(&agents.Logins{Registry: agentReg, Authz: az, Issuer: cfg.OIDC.Issuer, KeyID: b.Release.KeyID, Key: b.Release.Key}).Routes(mux, d.Authn)
 		mountEval(cfg, d, az, b.Release, mux)
 	}

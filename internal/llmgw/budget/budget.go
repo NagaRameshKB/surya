@@ -19,7 +19,7 @@ var (
 	ErrNoBudget  = errors.New("budget: no budget configured for this environment")
 	ErrExhausted = errors.New("budget: exhausted")
 	ErrInvalid   = errors.New("budget: invalid amount")
-	// ErrRunCap is ErrExhausted for one run's share (environments.per_run_budget_micro_usd).
+	// ErrRunCap is ErrExhausted for one run's share (environments.per_run_budget_micro_usd, or the agent's own).
 	ErrRunCap = fmt.Errorf("%w: per-run cap reached", ErrExhausted)
 )
 
@@ -65,8 +65,9 @@ func (l *Ledger) SetLimit(ctx context.Context, limit int64) error {
 	})
 }
 
-// Headroom returns limit - spent - reserved for the current month.
-func (l *Ledger) Headroom(ctx context.Context) (int64, error) {
+// Headroom returns limit - spent - reserved for the current month: the environment's, or the
+// agent's if that is less.
+func (l *Ledger) Headroom(ctx context.Context, a Agent) (int64, error) {
 	var h int64
 	err := tenancy.WithTx(ctx, l.DB, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, carry, l.period()); err != nil {
@@ -77,6 +78,11 @@ func (l *Ledger) Headroom(ctx context.Context) (int64, error) {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNoBudget
 		}
+		if err != nil || a.Name == "" {
+			return err
+		}
+		own, err := a.headroom(ctx, tx, l.period())
+		h = min(h, own)
 		return err
 	})
 	return h, err
@@ -85,8 +91,10 @@ func (l *Ledger) Headroom(ctx context.Context) (int64, error) {
 // Reserve atomically holds amount. The conditional UPDATE is a single statement, so
 // concurrent reservations can never jointly exceed the limit. Inside an agent run (run id in
 // ctx) the run's own spend plus holds is also bounded by the environment's per-run cap (M6),
-// serialized per run by a transaction-scoped advisory lock.
-func (l *Ledger) Reserve(ctx context.Context, amount int64) (Reservation, error) {
+// serialized per run by a transaction-scoped advisory lock. An agent held to its record must fit
+// its own month and its own run limit in the same transaction. Every path locks in one order:
+// run, agent, environment.
+func (l *Ledger) Reserve(ctx context.Context, amount int64, a Agent) (Reservation, error) {
 	if amount <= 0 {
 		return Reservation{}, ErrInvalid
 	}
@@ -97,8 +105,13 @@ func (l *Ledger) Reserve(ctx context.Context, amount int64) (Reservation, error)
 			return err
 		}
 		run := tenancy.RunFrom(ctx)
-		if err := runCap(ctx, tx, per, run, amount); err != nil {
+		if err := runCap(ctx, tx, per, run, amount, a.RunLimit); err != nil {
 			return err
+		}
+		if a.Name != "" {
+			if err := a.hold(ctx, tx, per, amount); err != nil {
+				return err
+			}
 		}
 		tag, err := tx.Exec(ctx, `UPDATE surya.llm_budgets SET reserved_micro_usd = reserved_micro_usd + $2
 			WHERE period_start = $1 AND spent_micro_usd + reserved_micro_usd + $2 <= limit_micro_usd`,
@@ -120,8 +133,9 @@ func (l *Ledger) Reserve(ctx context.Context, amount int64) (Reservation, error)
 		p, _ := tenancy.From(ctx)
 		r.Amount = amount
 		return tx.QueryRow(ctx, `INSERT INTO surya.llm_reservations
-			(tenant_id, environment_id, period_start, amount_micro_usd, run_id) VALUES ($1, $2, $3, $4, NULLIF($5, ''))
-			RETURNING id::text`, p.TenantID, p.EnvironmentID, per, amount, run).Scan(&r.ID)
+			(tenant_id, environment_id, period_start, amount_micro_usd, run_id, agent)
+			VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, '')) RETURNING id::text`,
+			p.TenantID, p.EnvironmentID, per, amount, run, a.Name).Scan(&r.ID)
 	})
 	return r, err
 }
@@ -135,14 +149,20 @@ func (l *Ledger) Settle(ctx context.Context, r Reservation, actual int64) error 
 	return tenancy.WithTx(ctx, l.DB, func(tx pgx.Tx) error {
 		var per time.Time
 		var amount int64
+		var agent string
 		err := tx.QueryRow(ctx, `UPDATE surya.llm_reservations SET settled_at = now(), actual_micro_usd = $2
-			WHERE id = $1 AND settled_at IS NULL RETURNING period_start, amount_micro_usd`, r.ID, actual).
-			Scan(&per, &amount)
+			WHERE id = $1 AND settled_at IS NULL RETURNING period_start, amount_micro_usd, coalesce(agent, '')`,
+			r.ID, actual).Scan(&per, &amount, &agent)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
 		if err != nil {
 			return err
+		}
+		if agent != "" {
+			if err := settleAgent(ctx, tx, agent, per, amount, actual); err != nil {
+				return err
+			}
 		}
 		_, err = tx.Exec(ctx, `UPDATE surya.llm_budgets SET reserved_micro_usd = reserved_micro_usd - $2,
 			spent_micro_usd = spent_micro_usd + $3 WHERE period_start = $1`, per, amount, actual)
@@ -151,8 +171,9 @@ func (l *Ledger) Settle(ctx context.Context, r Reservation, actual int64) error 
 }
 
 // runCap refuses amount when run's spend and holds this month would exceed the per-run cap
-// of the caller's environment (0 = no cap). Outside a run it does nothing.
-func runCap(ctx context.Context, tx pgx.Tx, per time.Time, run string, amount int64) error {
+// of the caller's environment or the agent's own run limit, whichever is less (0 = no cap).
+// Outside a run it does nothing.
+func runCap(ctx context.Context, tx pgx.Tx, per time.Time, run string, amount, own int64) error {
 	if run == "" {
 		return nil
 	}
@@ -164,6 +185,9 @@ func runCap(ctx context.Context, tx pgx.Tx, per time.Time, run string, amount in
 	if err := tx.QueryRow(ctx, `SELECT per_run_budget_micro_usd FROM surya.environments WHERE id = $1`,
 		p.EnvironmentID).Scan(&limit); err != nil {
 		return err // no environment row: fail closed
+	}
+	if own > 0 && (limit == 0 || own < limit) {
+		limit = own
 	}
 	if limit == 0 {
 		return nil

@@ -48,7 +48,7 @@ func TestApplyCreatesUpdatesAndSetsBudget(t *testing.T) {
 	if err != nil || !created || qa.PromoteFromID != envs["dev"] || qa.RedteamMinDetection != 0.9 {
 		t.Fatalf("create: %+v %v %v", qa, created, err)
 	}
-	h, err := (&budget.Ledger{DB: db.App}).Headroom(ctxFor(tid, qa.ID, "testing", "", "viewer"))
+	h, err := (&budget.Ledger{DB: db.App}).Headroom(ctxFor(tid, qa.ID, "testing", "", "viewer"), budget.Agent{})
 	if err != nil || h != 5000000 {
 		t.Fatalf("budget headroom %d %v", h, err)
 	}

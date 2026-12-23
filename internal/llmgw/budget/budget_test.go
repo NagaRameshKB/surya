@@ -26,20 +26,20 @@ func setup(t *testing.T) (*testpg.DB, context.Context, context.Context) {
 func TestReserveSettleLifecycle(t *testing.T) {
 	db, dev, prod := setup(t)
 	l := &Ledger{DB: db.App}
-	if _, err := l.Reserve(dev, 10); !errors.Is(err, ErrNoBudget) {
+	if _, err := l.Reserve(dev, 10, Agent{}); !errors.Is(err, ErrNoBudget) {
 		t.Fatalf("no budget must deny: %v", err)
 	}
-	if _, err := l.Headroom(dev); !errors.Is(err, ErrNoBudget) {
+	if _, err := l.Headroom(dev, Agent{}); !errors.Is(err, ErrNoBudget) {
 		t.Fatalf("headroom without budget: %v", err)
 	}
 	if err := l.SetLimit(dev, 1000); err != nil {
 		t.Fatal(err)
 	}
-	r, err := l.Reserve(dev, 600)
+	r, err := l.Reserve(dev, 600, Agent{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.Reserve(dev, 500); !errors.Is(err, ErrExhausted) {
+	if _, err := l.Reserve(dev, 500, Agent{}); !errors.Is(err, ErrExhausted) {
 		t.Fatalf("over-reservation: %v", err)
 	}
 	if err := l.Settle(dev, r, 150); err != nil {
@@ -48,14 +48,14 @@ func TestReserveSettleLifecycle(t *testing.T) {
 	if err := l.Settle(dev, r, 150); err != nil { // idempotent
 		t.Fatal(err)
 	}
-	if h, err := l.Headroom(dev); err != nil || h != 850 {
+	if h, err := l.Headroom(dev, Agent{}); err != nil || h != 850 {
 		t.Fatalf("headroom %d %v", h, err)
 	}
-	if _, err := l.Reserve(prod, 1); !errors.Is(err, ErrNoBudget) {
+	if _, err := l.Reserve(prod, 1, Agent{}); !errors.Is(err, ErrNoBudget) {
 		t.Fatalf("dev budget visible in prod: %v", err)
 	}
 	for _, bad := range []error{
-		func() error { _, e := l.Reserve(dev, 0); return e }(),
+		func() error { _, e := l.Reserve(dev, 0, Agent{}); return e }(),
 		l.Settle(dev, r, -1),
 		l.SetLimit(dev, -5),
 	} {
@@ -79,7 +79,7 @@ func TestConcurrentReservationsNeverOverspend(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := l.Reserve(dev, 100)
+			_, err := l.Reserve(dev, 100, Agent{})
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
@@ -105,10 +105,10 @@ func TestMonthlyCarryForward(t *testing.T) {
 	if err := l.SetLimit(dev, 500); err != nil {
 		t.Fatal(err)
 	}
-	r, _ := l.Reserve(dev, 400)
+	r, _ := l.Reserve(dev, 400, Agent{})
 	_ = l.Settle(dev, r, 400)
 	now = time.Date(2026, 12, 2, 0, 0, 0, 0, time.UTC)
-	if h, err := l.Headroom(dev); err != nil || h != 500 {
+	if h, err := l.Headroom(dev, Agent{}); err != nil || h != 500 {
 		t.Fatalf("new month should start fresh with the carried limit: %d %v", h, err)
 	}
 	var n int
