@@ -21,6 +21,7 @@ import (
 	"go.temporal.io/sdk/client"
 
 	"github.com/NagaRameshKB/surya/internal/agentgw"
+	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authn"
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
@@ -60,6 +61,13 @@ func TestConsoleInBrowser(t *testing.T) {
 		"budget":{"monthly_limit_micro_usd":200000000,"per_run_limit_micro_usd":2000000},
 		"limits":{"max_run_minutes":60,"max_tool_calls":200},
 		"artifact":{"version":"v1.4.0","review_url":"https://github.com/acme/refunds/pull/88"}}`)
+	for typ, payload := range map[string]map[string]any{ // a login nobody registered
+		"tool.call": {"tool": "demo-ops/read_metrics"}, "run.register": {"agent": `<img src=x onerror="window.__xss=1">`},
+	} {
+		if err := (audit.Recorder{DB: db.App}).Record(regtest.Ctx(tid, dev, "dev", "nightly-bot", "agent_client"), audit.Event{Type: typ, Payload: payload}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	raw, err := os.ReadFile("../../deploy/agentgw/agentgw.example.yaml")
 	if err != nil {
 		t.Fatal(err)

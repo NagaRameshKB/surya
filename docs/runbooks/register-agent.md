@@ -112,7 +112,9 @@ curl -X PUT "$AGENTGW/v1/agents/refund-assistant/budget" -H "Authorization: Bear
 ```
 
 With `required`, people's own logins are refused too, and so is an agent's login that holds a second
-SURYA role. Experiments belong in a `report` environment. To close an environment, bind the logins
+SURYA role. Experiments belong in a `report` environment. To close an environment, open **Agents** in
+the console: "Logins without a registered agent" lists who acted in the last 30 days and would be
+refused, with a draft record of the tools each one used. Register and bind those you want to keep
 first, then apply its document with `"agent_registration": "required"`; it applies within 10 seconds.
 
 Going back takes two tenant admins with MFA, and is never possible for `prod`: each calls

@@ -42,11 +42,7 @@ func New(t testing.TB) *DB {
 		t.Fatalf("testpg: connect admin: %v", err)
 	}
 	defer root.Close(ctx)
-	// Roles are cluster-wide; serialise migrations across concurrently running test packages.
-	if _, err := root.Exec(ctx, `SELECT pg_advisory_lock(7419)`); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _, _ = root.Exec(context.Background(), `SELECT pg_advisory_unlock(7419)`) }()
+	defer lockMigrations(t, ctx, root)()
 
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
@@ -80,6 +76,33 @@ func New(t testing.TB) *DB {
 		}
 	})
 	return db
+}
+
+// lockMigrations serialises migrations across concurrently running test packages: they alter
+// roles, which are cluster-wide. root must be connected to the database of SURYA_TEST_PG_DSN,
+// because an advisory lock holds within one database.
+func lockMigrations(t testing.TB, ctx context.Context, root *pgx.Conn) func() {
+	t.Helper()
+	if _, err := root.Exec(ctx, `SELECT pg_advisory_lock(7419)`); err != nil {
+		t.Fatal(err)
+	}
+	return func() { _, _ = root.Exec(context.Background(), `SELECT pg_advisory_unlock(7419)`) }
+}
+
+// LockMigrations is for a test that applies migrations itself. Call the result when done, and
+// not before New has returned.
+func LockMigrations(t testing.TB) func() {
+	t.Helper()
+	ctx := context.Background()
+	root, err := pgx.Connect(ctx, os.Getenv("SURYA_TEST_PG_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlock := lockMigrations(t, ctx, root)
+	return func() {
+		unlock()
+		_ = root.Close(ctx)
+	}
 }
 
 // ConnConfigAs returns a connection config for user on this database.

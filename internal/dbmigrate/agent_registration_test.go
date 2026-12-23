@@ -32,6 +32,7 @@ func TestAgentRegistrationBackfill(t *testing.T) {
 		_ = conn.Close(ctx)
 		_, _ = db.Admin.Exec(ctx, `DROP DATABASE `+db.Name+`_old WITH (FORCE)`)
 	}()
+	defer testpg.LockMigrations(t)()
 	before := fstest.MapFS{}
 	names, err := fs.Glob(migrations.FS, "*.sql")
 	if err != nil {
