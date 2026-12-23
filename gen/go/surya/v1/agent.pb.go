@@ -33,8 +33,16 @@ type Agent struct {
 	AllowedDelegates   []string               `protobuf:"bytes,7,rep,name=allowed_delegates,json=allowedDelegates,proto3" json:"allowed_delegates,omitempty"` // A2A peers this agent may call
 	MaxDelegationDepth int32                  `protobuf:"varint,8,opt,name=max_delegation_depth,json=maxDelegationDepth,proto3" json:"max_delegation_depth,omitempty"`
 	ModelTierHint      string                 `protobuf:"bytes,9,opt,name=model_tier_hint,json=modelTierHint,proto3" json:"model_tier_hint,omitempty"` // "small" | "mid" | "frontier"
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Registration record (docs/design/agent-registration.md).
+	Runtime       string         `protobuf:"bytes,10,opt,name=runtime,proto3" json:"runtime,omitempty"` // "builtin" (run by SURYA's orchestrator) | "external"
+	Purpose       string         `protobuf:"bytes,11,opt,name=purpose,proto3" json:"purpose,omitempty"`
+	Owner         *AgentOwner    `protobuf:"bytes,12,opt,name=owner,proto3" json:"owner,omitempty"`
+	LocalTools    []string       `protobuf:"bytes,13,rep,name=local_tools,json=localTools,proto3" json:"local_tools,omitempty"` // external only: run in the agent's own process, uncontrolled
+	Budget        *AgentBudget   `protobuf:"bytes,14,opt,name=budget,proto3" json:"budget,omitempty"`
+	Limits        *AgentLimits   `protobuf:"bytes,15,opt,name=limits,proto3" json:"limits,omitempty"`
+	Artifact      *AgentArtifact `protobuf:"bytes,16,opt,name=artifact,proto3" json:"artifact,omitempty"` // external only
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Agent) Reset() {
@@ -130,6 +138,275 @@ func (x *Agent) GetModelTierHint() string {
 	return ""
 }
 
+func (x *Agent) GetRuntime() string {
+	if x != nil {
+		return x.Runtime
+	}
+	return ""
+}
+
+func (x *Agent) GetPurpose() string {
+	if x != nil {
+		return x.Purpose
+	}
+	return ""
+}
+
+func (x *Agent) GetOwner() *AgentOwner {
+	if x != nil {
+		return x.Owner
+	}
+	return nil
+}
+
+func (x *Agent) GetLocalTools() []string {
+	if x != nil {
+		return x.LocalTools
+	}
+	return nil
+}
+
+func (x *Agent) GetBudget() *AgentBudget {
+	if x != nil {
+		return x.Budget
+	}
+	return nil
+}
+
+func (x *Agent) GetLimits() *AgentLimits {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
+func (x *Agent) GetArtifact() *AgentArtifact {
+	if x != nil {
+		return x.Artifact
+	}
+	return nil
+}
+
+// AgentOwner names the team that answers for an agent.
+type AgentOwner struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Team          string                 `protobuf:"bytes,1,opt,name=team,proto3" json:"team,omitempty"`
+	Contact       string                 `protobuf:"bytes,2,opt,name=contact,proto3" json:"contact,omitempty"`
+	Operators     []string               `protobuf:"bytes,3,rep,name=operators,proto3" json:"operators,omitempty"` // login subjects of the people who build or launch it
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentOwner) Reset() {
+	*x = AgentOwner{}
+	mi := &file_surya_v1_agent_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentOwner) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentOwner) ProtoMessage() {}
+
+func (x *AgentOwner) ProtoReflect() protoreflect.Message {
+	mi := &file_surya_v1_agent_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentOwner.ProtoReflect.Descriptor instead.
+func (*AgentOwner) Descriptor() ([]byte, []int) {
+	return file_surya_v1_agent_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *AgentOwner) GetTeam() string {
+	if x != nil {
+		return x.Team
+	}
+	return ""
+}
+
+func (x *AgentOwner) GetContact() string {
+	if x != nil {
+		return x.Contact
+	}
+	return ""
+}
+
+func (x *AgentOwner) GetOperators() []string {
+	if x != nil {
+		return x.Operators
+	}
+	return nil
+}
+
+// AgentBudget is the reviewed maximum spend of one agent in each environment.
+type AgentBudget struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	MonthlyLimitMicroUsd int64                  `protobuf:"varint,1,opt,name=monthly_limit_micro_usd,json=monthlyLimitMicroUsd,proto3" json:"monthly_limit_micro_usd,omitempty"`
+	PerRunLimitMicroUsd  int64                  `protobuf:"varint,2,opt,name=per_run_limit_micro_usd,json=perRunLimitMicroUsd,proto3" json:"per_run_limit_micro_usd,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *AgentBudget) Reset() {
+	*x = AgentBudget{}
+	mi := &file_surya_v1_agent_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentBudget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentBudget) ProtoMessage() {}
+
+func (x *AgentBudget) ProtoReflect() protoreflect.Message {
+	mi := &file_surya_v1_agent_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentBudget.ProtoReflect.Descriptor instead.
+func (*AgentBudget) Descriptor() ([]byte, []int) {
+	return file_surya_v1_agent_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *AgentBudget) GetMonthlyLimitMicroUsd() int64 {
+	if x != nil {
+		return x.MonthlyLimitMicroUsd
+	}
+	return 0
+}
+
+func (x *AgentBudget) GetPerRunLimitMicroUsd() int64 {
+	if x != nil {
+		return x.PerRunLimitMicroUsd
+	}
+	return 0
+}
+
+// AgentLimits bounds one run.
+type AgentLimits struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MaxRunMinutes int32                  `protobuf:"varint,1,opt,name=max_run_minutes,json=maxRunMinutes,proto3" json:"max_run_minutes,omitempty"`
+	MaxToolCalls  int32                  `protobuf:"varint,2,opt,name=max_tool_calls,json=maxToolCalls,proto3" json:"max_tool_calls,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentLimits) Reset() {
+	*x = AgentLimits{}
+	mi := &file_surya_v1_agent_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentLimits) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentLimits) ProtoMessage() {}
+
+func (x *AgentLimits) ProtoReflect() protoreflect.Message {
+	mi := &file_surya_v1_agent_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentLimits.ProtoReflect.Descriptor instead.
+func (*AgentLimits) Descriptor() ([]byte, []int) {
+	return file_surya_v1_agent_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *AgentLimits) GetMaxRunMinutes() int32 {
+	if x != nil {
+		return x.MaxRunMinutes
+	}
+	return 0
+}
+
+func (x *AgentLimits) GetMaxToolCalls() int32 {
+	if x != nil {
+		return x.MaxToolCalls
+	}
+	return 0
+}
+
+// AgentArtifact is the reviewed version of an external agent and its team's code review.
+type AgentArtifact struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	ReviewUrl     string                 `protobuf:"bytes,2,opt,name=review_url,json=reviewUrl,proto3" json:"review_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AgentArtifact) Reset() {
+	*x = AgentArtifact{}
+	mi := &file_surya_v1_agent_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AgentArtifact) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AgentArtifact) ProtoMessage() {}
+
+func (x *AgentArtifact) ProtoReflect() protoreflect.Message {
+	mi := &file_surya_v1_agent_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AgentArtifact.ProtoReflect.Descriptor instead.
+func (*AgentArtifact) Descriptor() ([]byte, []int) {
+	return file_surya_v1_agent_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *AgentArtifact) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *AgentArtifact) GetReviewUrl() string {
+	if x != nil {
+		return x.ReviewUrl
+	}
+	return ""
+}
+
 // SystemPrompt is immutable at runtime; the hash is verified before every load.
 type SystemPrompt struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -142,7 +419,7 @@ type SystemPrompt struct {
 
 func (x *SystemPrompt) Reset() {
 	*x = SystemPrompt{}
-	mi := &file_surya_v1_agent_proto_msgTypes[1]
+	mi := &file_surya_v1_agent_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -154,7 +431,7 @@ func (x *SystemPrompt) String() string {
 func (*SystemPrompt) ProtoMessage() {}
 
 func (x *SystemPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_surya_v1_agent_proto_msgTypes[1]
+	mi := &file_surya_v1_agent_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -167,7 +444,7 @@ func (x *SystemPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SystemPrompt.ProtoReflect.Descriptor instead.
 func (*SystemPrompt) Descriptor() ([]byte, []int) {
-	return file_surya_v1_agent_proto_rawDescGZIP(), []int{1}
+	return file_surya_v1_agent_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SystemPrompt) GetRef() string {
@@ -203,7 +480,7 @@ type ToolBinding struct {
 
 func (x *ToolBinding) Reset() {
 	*x = ToolBinding{}
-	mi := &file_surya_v1_agent_proto_msgTypes[2]
+	mi := &file_surya_v1_agent_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -215,7 +492,7 @@ func (x *ToolBinding) String() string {
 func (*ToolBinding) ProtoMessage() {}
 
 func (x *ToolBinding) ProtoReflect() protoreflect.Message {
-	mi := &file_surya_v1_agent_proto_msgTypes[2]
+	mi := &file_surya_v1_agent_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -228,7 +505,7 @@ func (x *ToolBinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolBinding.ProtoReflect.Descriptor instead.
 func (*ToolBinding) Descriptor() ([]byte, []int) {
-	return file_surya_v1_agent_proto_rawDescGZIP(), []int{2}
+	return file_surya_v1_agent_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ToolBinding) GetTool() string {
@@ -260,7 +537,7 @@ type DomainPack struct {
 
 func (x *DomainPack) Reset() {
 	*x = DomainPack{}
-	mi := &file_surya_v1_agent_proto_msgTypes[3]
+	mi := &file_surya_v1_agent_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -272,7 +549,7 @@ func (x *DomainPack) String() string {
 func (*DomainPack) ProtoMessage() {}
 
 func (x *DomainPack) ProtoReflect() protoreflect.Message {
-	mi := &file_surya_v1_agent_proto_msgTypes[3]
+	mi := &file_surya_v1_agent_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -285,7 +562,7 @@ func (x *DomainPack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DomainPack.ProtoReflect.Descriptor instead.
 func (*DomainPack) Descriptor() ([]byte, []int) {
-	return file_surya_v1_agent_proto_rawDescGZIP(), []int{3}
+	return file_surya_v1_agent_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *DomainPack) GetName() string {
@@ -334,7 +611,7 @@ var File_surya_v1_agent_proto protoreflect.FileDescriptor
 
 const file_surya_v1_agent_proto_rawDesc = "" +
 	"\n" +
-	"\x14surya/v1/agent.proto\x12\bsurya.v1\x1a\x15surya/v1/common.proto\"\x83\x03\n" +
+	"\x14surya/v1/agent.proto\x12\bsurya.v1\x1a\x15surya/v1/common.proto\"\x97\x05\n" +
 	"\x05Agent\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
 	"\vdomain_pack\x18\x02 \x01(\tR\n" +
@@ -345,7 +622,31 @@ const file_surya_v1_agent_proto_rawDesc = "" +
 	"\x05tools\x18\x06 \x03(\v2\x15.surya.v1.ToolBindingR\x05tools\x12+\n" +
 	"\x11allowed_delegates\x18\a \x03(\tR\x10allowedDelegates\x120\n" +
 	"\x14max_delegation_depth\x18\b \x01(\x05R\x12maxDelegationDepth\x12&\n" +
-	"\x0fmodel_tier_hint\x18\t \x01(\tR\rmodelTierHint\"V\n" +
+	"\x0fmodel_tier_hint\x18\t \x01(\tR\rmodelTierHint\x12\x18\n" +
+	"\aruntime\x18\n" +
+	" \x01(\tR\aruntime\x12\x18\n" +
+	"\apurpose\x18\v \x01(\tR\apurpose\x12*\n" +
+	"\x05owner\x18\f \x01(\v2\x14.surya.v1.AgentOwnerR\x05owner\x12\x1f\n" +
+	"\vlocal_tools\x18\r \x03(\tR\n" +
+	"localTools\x12-\n" +
+	"\x06budget\x18\x0e \x01(\v2\x15.surya.v1.AgentBudgetR\x06budget\x12-\n" +
+	"\x06limits\x18\x0f \x01(\v2\x15.surya.v1.AgentLimitsR\x06limits\x123\n" +
+	"\bartifact\x18\x10 \x01(\v2\x17.surya.v1.AgentArtifactR\bartifact\"X\n" +
+	"\n" +
+	"AgentOwner\x12\x12\n" +
+	"\x04team\x18\x01 \x01(\tR\x04team\x12\x18\n" +
+	"\acontact\x18\x02 \x01(\tR\acontact\x12\x1c\n" +
+	"\toperators\x18\x03 \x03(\tR\toperators\"z\n" +
+	"\vAgentBudget\x125\n" +
+	"\x17monthly_limit_micro_usd\x18\x01 \x01(\x03R\x14monthlyLimitMicroUsd\x124\n" +
+	"\x17per_run_limit_micro_usd\x18\x02 \x01(\x03R\x13perRunLimitMicroUsd\"[\n" +
+	"\vAgentLimits\x12&\n" +
+	"\x0fmax_run_minutes\x18\x01 \x01(\x05R\rmaxRunMinutes\x12$\n" +
+	"\x0emax_tool_calls\x18\x02 \x01(\x05R\fmaxToolCalls\"H\n" +
+	"\rAgentArtifact\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1d\n" +
+	"\n" +
+	"review_url\x18\x02 \x01(\tR\treviewUrl\"V\n" +
 	"\fSystemPrompt\x12\x10\n" +
 	"\x03ref\x18\x01 \x01(\tR\x03ref\x12\x16\n" +
 	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x1c\n" +
@@ -375,26 +676,34 @@ func file_surya_v1_agent_proto_rawDescGZIP() []byte {
 	return file_surya_v1_agent_proto_rawDescData
 }
 
-var file_surya_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_surya_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_surya_v1_agent_proto_goTypes = []any{
-	(*Agent)(nil),        // 0: surya.v1.Agent
-	(*SystemPrompt)(nil), // 1: surya.v1.SystemPrompt
-	(*ToolBinding)(nil),  // 2: surya.v1.ToolBinding
-	(*DomainPack)(nil),   // 3: surya.v1.DomainPack
-	(*Scope)(nil),        // 4: surya.v1.Scope
-	(*ArtifactRef)(nil),  // 5: surya.v1.ArtifactRef
+	(*Agent)(nil),         // 0: surya.v1.Agent
+	(*AgentOwner)(nil),    // 1: surya.v1.AgentOwner
+	(*AgentBudget)(nil),   // 2: surya.v1.AgentBudget
+	(*AgentLimits)(nil),   // 3: surya.v1.AgentLimits
+	(*AgentArtifact)(nil), // 4: surya.v1.AgentArtifact
+	(*SystemPrompt)(nil),  // 5: surya.v1.SystemPrompt
+	(*ToolBinding)(nil),   // 6: surya.v1.ToolBinding
+	(*DomainPack)(nil),    // 7: surya.v1.DomainPack
+	(*Scope)(nil),         // 8: surya.v1.Scope
+	(*ArtifactRef)(nil),   // 9: surya.v1.ArtifactRef
 }
 var file_surya_v1_agent_proto_depIdxs = []int32{
-	4, // 0: surya.v1.Agent.scope:type_name -> surya.v1.Scope
-	5, // 1: surya.v1.Agent.source:type_name -> surya.v1.ArtifactRef
-	1, // 2: surya.v1.Agent.system_prompt:type_name -> surya.v1.SystemPrompt
-	2, // 3: surya.v1.Agent.tools:type_name -> surya.v1.ToolBinding
-	5, // 4: surya.v1.DomainPack.source:type_name -> surya.v1.ArtifactRef
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	8, // 0: surya.v1.Agent.scope:type_name -> surya.v1.Scope
+	9, // 1: surya.v1.Agent.source:type_name -> surya.v1.ArtifactRef
+	5, // 2: surya.v1.Agent.system_prompt:type_name -> surya.v1.SystemPrompt
+	6, // 3: surya.v1.Agent.tools:type_name -> surya.v1.ToolBinding
+	1, // 4: surya.v1.Agent.owner:type_name -> surya.v1.AgentOwner
+	2, // 5: surya.v1.Agent.budget:type_name -> surya.v1.AgentBudget
+	3, // 6: surya.v1.Agent.limits:type_name -> surya.v1.AgentLimits
+	4, // 7: surya.v1.Agent.artifact:type_name -> surya.v1.AgentArtifact
+	9, // 8: surya.v1.DomainPack.source:type_name -> surya.v1.ArtifactRef
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	9, // [9:9] is the sub-list for extension type_name
+	9, // [9:9] is the sub-list for extension extendee
+	0, // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_surya_v1_agent_proto_init() }
@@ -409,7 +718,7 @@ func file_surya_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_surya_v1_agent_proto_rawDesc), len(file_surya_v1_agent_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

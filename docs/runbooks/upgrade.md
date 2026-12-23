@@ -93,6 +93,16 @@ A site still holding PostgreSQL 16 data needs a major-version upgrade, designed 
 [postgres-18-upgrade.md](../design/postgres-18-upgrade.md) and not yet built; until then it sets
 `database_post_quantum_tls: preferred` ([post-quantum-tls.md](post-quantum-tls.md)).
 
+## Agent registration (v0.2, migration 0017)
+
+After the upgrade the running agents keep running and are listed as `unregistered` in the console.
+Before a team's **next** release, its agent files need the new fields
+([register-agent.md](register-agent.md)), or the bundle is refused. Bundles stored earlier can still
+be promoted and rolled back to. A release now replaces only its own pack; to remove a pack, release it
+with no agents and no tools. If two repositories use the same agent name, the first one keeps it.
+Stop releases while old and new `surya-agentgw` replicas run side by side: an old replica still
+treats a release as the whole environment.
+
 ## Promotion is not an upgrade
 
 Agent and pack releases move between environments by promoting a signed bundle digest

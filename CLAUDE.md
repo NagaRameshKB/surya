@@ -88,6 +88,7 @@ docs/                architecture/, milestones/, design/ (post-M6), requirements
 | secrets | 60–300 s task-scoped leases, revocation | persist plaintext / static creds |
 | audit | SHA-256 hash-chained append-only ledger | UPDATE/DELETE; act before audit append |
 | registry/tools | authoritative access_mode, destructive, requires_hitl | trust MCP self-annotations |
+| registry/agents | signed agent records (owner, purpose, tools, budget) per environment | show an unverified record's content |
 | registry/prompts | signed prompt hashes by (agent, commit_sha) | load unverified prompts |
 | orchestrator | Temporal workflows, Tier-B CoVe, HITL | call tools directly |
 | llmgw (+router, cache) | providers, failover, routing, 2-tier cache | serve cache outside partition key |
@@ -127,6 +128,8 @@ no cycles; domain packs are data and are never imported by Go code.
   (Ed25519 or hybrid Ed25519+ML-DSA-65, issues 9/10: `docs/design/hybrid-signatures.md`)
 - Kill switch / governor / sentinel: `docs/milestones/M4-design.md`; protos `killswitch`,
   `governor`, `sentinel`; halt state lives in NATS KV `surya_halt_{runs,global,lifts}`
+- Agent registration (record, packs sharing an environment): `docs/design/agent-registration.md`,
+  tables `agent_registry`, `release_current`, `release_names`; how: `docs/runbooks/register-agent.md`
 - Release / environments / promotion: `docs/milestones/M5-design.md`; protos `release`, `environment`;
   schemas `environment.v1`, `evalsuite.v1`; bundle format in `internal/release/bundle`; red-team corpus in `release/eval`
 - Console / traces / Rule 26 enforcement: `docs/milestones/M6-design.md`; protos `run`, `trace_event`;

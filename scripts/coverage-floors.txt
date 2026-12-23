@@ -29,6 +29,7 @@ github.com/NagaRameshKB/surya/internal/mcpgw 89
 github.com/NagaRameshKB/surya/internal/orchestrator 91
 github.com/NagaRameshKB/surya/internal/orchestrator/hitl 93
 github.com/NagaRameshKB/surya/internal/orchestrator/quarantine 97
+github.com/NagaRameshKB/surya/internal/registry/agents 89
 github.com/NagaRameshKB/surya/internal/registry/prompts 92
 github.com/NagaRameshKB/surya/internal/registry/signing 94
 github.com/NagaRameshKB/surya/internal/registry/tools 94

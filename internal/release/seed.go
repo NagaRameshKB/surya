@@ -37,7 +37,7 @@ func (s *Service) SeedDevelopment(ctx context.Context, tenant, env string, raw [
 	if err != nil {
 		return Accepted{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
-	pack, err := bundle.Validate(bun)
+	pack, err := bundle.ValidateNew(bun)
 	if err != nil {
 		return Accepted{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
@@ -74,6 +74,9 @@ func (s *Service) SeedDevelopment(ctx context.Context, tenant, env string, raw [
 		if err == nil {
 			return nil // seeded before: idempotent
 		} else if !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if err := claimNames(sys, tx, pack, bun.RepositoryID); err != nil {
 			return err
 		}
 		// Audited before the bundle is stored (invariant 7), with the key that signs it.

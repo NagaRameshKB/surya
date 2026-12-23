@@ -8,6 +8,7 @@ Kubernetes Secret created out of band.
 | Runbook | Use it when |
 |---|---|
 | [install.md](install.md) | first install, single node (compose) or Kubernetes (Helm) |
+| [register-agent.md](register-agent.md) | a team adds an agent, built in SURYA or elsewhere, or shares an environment |
 | [airgap.md](airgap.md) | building, carrying and installing the offline bundle |
 | [upgrade.md](upgrade.md) | moving to a new SURYA version (migrations, images by digest) |
 | [patching.md](patching.md) | a security fix: deadlines, the automatic fast lane, signed releases |

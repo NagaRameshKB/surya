@@ -14,6 +14,7 @@ import (
 
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/httpx"
+	"github.com/NagaRameshKB/surya/internal/registry/agents"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -34,6 +35,8 @@ type Authorizer interface {
 type Service struct {
 	DB    tenancy.Beginner
 	Authz Authorizer
+	// Registry verifies the agent records shown (GET /v1/registry/agents).
+	Registry *agents.Registry
 	// Static is the built web console (web/dist); nil serves no UI.
 	Static fs.FS
 	// MaxStreams bounds concurrent live streams per user in one environment (default 4).
@@ -87,7 +90,7 @@ func (s *Service) authorize(ctx context.Context, action string) (tenancy.Princip
 //	GET  /v1/runs/{id}/events         live run events (text/event-stream)
 //	GET  /v1/metrics/summary          24 h success, cost, cache hits, budget, pending approvals
 //	GET  /v1/registry/tools           signed tool registry (risk is read-only here)
-//	GET  /v1/registry/agents          deployed agents
+//	GET  /v1/registry/agents          agents with their registration records
 //	POST /v1/studio/validate          validate a pack draft without storing it
 func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
 	h := func(pattern string, f func(http.ResponseWriter, *http.Request) error) {
