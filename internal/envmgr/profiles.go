@@ -22,7 +22,8 @@ type Settings struct {
 	Kind          string // dev, testing, custom or prod (immutable)
 	Profile       string
 	SecretBackend string
-	PerRunBudget  int64 // micro-USD; 0 = no per-run cap
+	PerRunBudget  int64  // micro-USD; 0 = no per-run cap
+	Registration  string // report | required (agent registration)
 }
 
 // Profiles reads environment settings in the caller's tenancy scope (environments are
@@ -60,6 +61,12 @@ func (p *Profiles) Kind(ctx context.Context, tenantID, envID string) (string, er
 	return s.Kind, err
 }
 
+// Registration returns the environment's agent_registration setting.
+func (p *Profiles) Registration(ctx context.Context, tenantID, envID string) (string, error) {
+	s, err := p.Settings(ctx, tenantID, envID)
+	return s.Registration, err
+}
+
 // Settings returns environment envID's settings; tenantID must be the caller's tenant.
 func (p *Profiles) Settings(ctx context.Context, tenantID, envID string) (Settings, error) {
 	pr, err := tenancy.From(ctx)
@@ -78,8 +85,10 @@ func (p *Profiles) Settings(ctx context.Context, tenantID, envID string) (Settin
 	p.mu.Unlock()
 	var s Settings
 	err = tenancy.WithTx(ctx, p.DB, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT name, kind, policy_profile, secret_backend, per_run_budget_micro_usd
-			FROM surya.environments WHERE id::text = $1`, envID).Scan(&s.Name, &s.Kind, &s.Profile, &s.SecretBackend, &s.PerRunBudget)
+		return tx.QueryRow(ctx, `SELECT name, kind, policy_profile, secret_backend, per_run_budget_micro_usd,
+			agent_registration
+			FROM surya.environments WHERE id::text = $1`, envID).Scan(&s.Name, &s.Kind, &s.Profile,
+			&s.SecretBackend, &s.PerRunBudget, &s.Registration)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Settings{}, ErrNotFound

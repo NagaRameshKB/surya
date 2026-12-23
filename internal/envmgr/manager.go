@@ -32,14 +32,15 @@ type Manager struct {
 
 const cols = `e.id::text, e.name, e.kind, e.requires_approval_for_write, e.policy_profile, e.secret_backend,
 	e.endpoints, e.monthly_budget_micro_usd, e.per_run_budget_micro_usd, coalesce(s.name, ''),
-	coalesce(e.promote_from::text, ''), e.eval_required, e.approvals_required, e.redteam_min_detection::float8
+	coalesce(e.promote_from::text, ''), e.eval_required, e.approvals_required, e.redteam_min_detection::float8,
+	e.agent_registration
 	FROM surya.environments e LEFT JOIN surya.environments s ON s.tenant_id = e.tenant_id AND s.id = e.promote_from`
 
 func scan(row pgx.Row) (Env, error) {
 	var e Env
 	err := row.Scan(&e.ID, &e.Name, &e.Kind, &e.RequiresApprovalForWrite, &e.PolicyProfile, &e.SecretBackend,
 		&e.Endpoints, &e.MonthlyBudget, &e.PerRunBudget, &e.PromoteFrom, &e.PromoteFromID, &e.EvalRequired,
-		&e.ApprovalsRequired, &e.RedteamMinDetection)
+		&e.ApprovalsRequired, &e.RedteamMinDetection, &e.AgentRegistration)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Env{}, ErrNotFound
 	}
@@ -85,11 +86,16 @@ func (m *Manager) List(ctx context.Context) ([]Env, error) {
 
 // authorize checks action on target (nil: the caller's own environment).
 func (m *Manager) authorize(ctx context.Context, action string, target *Env) error {
+	return m.authorizeAfter(ctx, action, target, "")
+}
+
+// authorizeAfter is authorize for a step that completes requestedBy's request.
+func (m *Manager) authorizeAfter(ctx context.Context, action string, target *Env, requestedBy string) error {
 	p, err := tenancy.From(ctx)
 	if err != nil {
 		return err
 	}
-	res := authz.Resource{TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind}
+	res := authz.Resource{TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind, RequestedBy: requestedBy}
 	if target != nil {
 		res.EnvironmentID, res.EnvKind = target.ID, target.Kind
 	}
@@ -161,6 +167,7 @@ func payload(e Env) map[string]any {
 		"mcp_endpoints": e.Endpoints, "monthly_limit_micro_usd": e.MonthlyBudget, "per_run_limit_micro_usd": e.PerRunBudget,
 		"promote_from": e.PromoteFrom, "eval_required": e.EvalRequired, "approvals_required": e.ApprovalsRequired,
 		"redteam_min_detection": e.RedteamMinDetection, "requires_approval_for_write": e.RequiresApprovalForWrite,
+		"agent_registration": e.AgentRegistration,
 	}
 }
 
@@ -178,6 +185,9 @@ func resolve(e *Env, all []Env) (bool, error) {
 		return false, fmt.Errorf("%w: at most %d environments per tenant", ErrInvalid, MaxEnvironments)
 	}
 	e.ID = cur.ID
+	if err := e.settleRegistration(cur.AgentRegistration); err != nil {
+		return false, err
+	}
 	if e.EvalRequired && e.PromoteFrom == "" {
 		return false, fmt.Errorf("%w: eval_required needs a promotion source", ErrInvalid)
 	}
@@ -211,6 +221,7 @@ func write(ctx context.Context, tx pgx.Tx, e *Env, created bool) error {
 	args := []any{
 		e.Name, e.Kind, e.RequiresApprovalForWrite, e.PolicyProfile, e.SecretBackend, e.Endpoints,
 		e.MonthlyBudget, e.PerRunBudget, from, e.EvalRequired, e.ApprovalsRequired, e.RedteamMinDetection,
+		e.AgentRegistration,
 	}
 	if created {
 		p, err := tenancy.From(ctx)
@@ -219,13 +230,14 @@ func write(ctx context.Context, tx pgx.Tx, e *Env, created bool) error {
 		}
 		return tx.QueryRow(ctx, `INSERT INTO surya.environments (tenant_id, name, kind,
 			requires_approval_for_write, policy_profile, secret_backend, endpoints, monthly_budget_micro_usd,
-			per_run_budget_micro_usd, promote_from, eval_required, approvals_required, redteam_min_detection)
-			VALUES ($13, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id::text`,
+			per_run_budget_micro_usd, promote_from, eval_required, approvals_required, redteam_min_detection, agent_registration)
+			VALUES ($14, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id::text`,
 			append(args, p.TenantID)...).Scan(&e.ID)
 	}
 	_, err := tx.Exec(ctx, `UPDATE surya.environments SET requires_approval_for_write = $3, policy_profile = $4,
 		secret_backend = $5, endpoints = $6, monthly_budget_micro_usd = $7, per_run_budget_micro_usd = $8,
 		promote_from = $9, eval_required = $10, approvals_required = $11, redteam_min_detection = $12,
+		agent_registration = $13, loosen_requested_by = NULL, loosen_requested_at = NULL,
 		updated_at = now() WHERE name = $1 AND kind = $2`, args...)
 	return err
 }

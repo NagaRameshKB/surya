@@ -84,6 +84,8 @@ the gateways refuse to load: it is a small-order point, against which forged sig
    ```
    It prints `tenant acme <uuid>` and one `environment <name> (<kind>) <uuid>` line each.
    Map those ids into the IdP's tenant/environment claims.
+   Every environment except `dev` kinds starts by refusing agents that are not registered:
+   [register-agent.md](register-agent.md), sections 4 and 5.
 4. Start the gateways. `killswitch.bootstrap: true` publishes the first signed RESUMED state;
    until then every governed call is refused (fail closed).
    ```sh

@@ -52,6 +52,17 @@ message AgentArtifact {
   string review_url = 2;
 }
 
+// AgentLogin ties one login of an environment to one external agent. The release key signs it.
+message AgentLogin {
+  string id = 1;
+  string agent = 2;
+  string issuer = 3;
+  string subject = 4;
+  string status = 5; // "pending" (prod, until a second person confirms) | "active"
+  string requested_by = 6;
+  string confirmed_by = 7;
+}
+
 // SystemPrompt is immutable at runtime; the hash is verified before every load.
 message SystemPrompt {
   string ref = 1; // path inside the bundle

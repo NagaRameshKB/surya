@@ -38,6 +38,7 @@ type target struct {
 	mu       sync.Mutex
 	upstream map[string]int    // model -> calls
 	lastBody map[string]string // model -> last request body it received
+	db       *testpg.DB
 }
 
 // start runs the gateway with two tenants, a cheap non-hardened model and a hardened one.
@@ -46,7 +47,7 @@ func start(t *testing.T, opts ...func(*gwconfig.Config)) *target {
 	t.Helper()
 	ctx := context.Background()
 	db := testpg.New(t)
-	tg := &target{t: t, tenants: map[string][2]string{}, upstream: map[string]int{}, lastBody: map[string]string{}}
+	tg := &target{t: t, tenants: map[string][2]string{}, db: db, upstream: map[string]int{}, lastBody: map[string]string{}}
 	for _, name := range []string{"acme", "globex"} {
 		tid, envs := db.Seed(t, name, map[string]string{"dev": "dev"})
 		tg.tenants[name] = [2]string{tid, envs["dev"]}

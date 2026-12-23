@@ -135,21 +135,22 @@ func TestVerifyRejects(t *testing.T) {
 	// Every case names the allowed client, so it is refused for its own reason only.
 	mut := func(f func(map[string]any)) map[string]any { c := is.claims(); c["azp"] = "console"; f(c); return c }
 	cases := map[string]string{
-		"wrong issuer":     is.sign(t, mut(func(c map[string]any) { c["iss"] = "https://evil.example" })),
-		"foreign key":      other.sign(t, mut(func(c map[string]any) { c["iss"] = is.srv.URL })),
-		"wrong audience":   is.sign(t, mut(func(c map[string]any) { c["aud"] = []string{"other-api"} })),
-		"expired":          is.sign(t, mut(func(c map[string]any) { c["exp"] = time.Now().Add(-time.Minute).Unix() })),
-		"missing tenant":   is.sign(t, mut(func(c map[string]any) { delete(c, "surya_tenant") })),
-		"bad tenant uuid":  is.sign(t, mut(func(c map[string]any) { c["surya_tenant"] = "' OR 1=1 --" })),
-		"bad env kind":     is.sign(t, mut(func(c map[string]any) { c["surya_env_kind"] = "staging" })),
-		"missing env":      is.sign(t, mut(func(c map[string]any) { delete(c, "surya_env") })),
-		"azp not allowed":  is.sign(t, mut(func(c map[string]any) { c["azp"] = "rogue-client" })),
-		"no client named":  is.sign(t, mut(func(c map[string]any) { delete(c, "azp") })), // L9
-		"azp not a string": is.sign(t, mut(func(c map[string]any) { c["azp"] = []any{"console"} })),
-		"alg none":         unsigned(t, map[string]any{"alg": "none", "typ": "JWT"}, mut(func(map[string]any) {}), nil),
-		"hs256 confusion":  unsigned(t, map[string]any{"alg": "HS256", "kid": "k1"}, mut(func(map[string]any) {}), pub),
-		"garbage":          "not.a.jwt",
-		"tampered payload": tamper(is.sign(t, mut(func(map[string]any) {}))),
+		"wrong issuer":      is.sign(t, mut(func(c map[string]any) { c["iss"] = "https://evil.example" })),
+		"foreign key":       other.sign(t, mut(func(c map[string]any) { c["iss"] = is.srv.URL })),
+		"wrong audience":    is.sign(t, mut(func(c map[string]any) { c["aud"] = []string{"other-api"} })),
+		"expired":           is.sign(t, mut(func(c map[string]any) { c["exp"] = time.Now().Add(-time.Minute).Unix() })),
+		"missing tenant":    is.sign(t, mut(func(c map[string]any) { delete(c, "surya_tenant") })),
+		"bad tenant uuid":   is.sign(t, mut(func(c map[string]any) { c["surya_tenant"] = "' OR 1=1 --" })),
+		"bad env kind":      is.sign(t, mut(func(c map[string]any) { c["surya_env_kind"] = "staging" })),
+		"missing env":       is.sign(t, mut(func(c map[string]any) { delete(c, "surya_env") })),
+		"azp not allowed":   is.sign(t, mut(func(c map[string]any) { c["azp"] = "rogue-client" })),
+		"no client named":   is.sign(t, mut(func(c map[string]any) { delete(c, "azp") })), // L9
+		"azp not a string":  is.sign(t, mut(func(c map[string]any) { c["azp"] = []any{"console"} })),
+		"orchestrator role": is.sign(t, mut(func(c map[string]any) { c["surya_roles"] = []string{"agent_client", "agent_runtime"} })),
+		"alg none":          unsigned(t, map[string]any{"alg": "none", "typ": "JWT"}, mut(func(map[string]any) {}), nil),
+		"hs256 confusion":   unsigned(t, map[string]any{"alg": "HS256", "kid": "k1"}, mut(func(map[string]any) {}), pub),
+		"garbage":           "not.a.jwt",
+		"tampered payload":  tamper(is.sign(t, mut(func(map[string]any) {}))),
 	}
 	for name, tok := range cases {
 		if _, err := v.Verify(context.Background(), tok); !errors.Is(err, ErrUnauthenticated) {

@@ -15,6 +15,7 @@ message Environment {
   repeated string mcp_endpoints = 7; // allowlisted MCP server URLs
   FinOpsBudget budget = 8;
   bool requires_approval_for_write = 9;
+  string agent_registration = 10; // "report" | "required": refuse callers without a registered agent
 }
 
 enum EnvironmentKind {

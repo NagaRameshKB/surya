@@ -3,7 +3,8 @@
 # description: >-
 #   Input: {principal: {subject, tenant_id, environment_id, env_kind, roles, acr},
 #           action, resource: {tenant_id, environment_id, env_kind, requires_hitl,
-#           destructive, requires_approval_for_write, requested_by, hitl_approved}}.
+#           destructive, requires_approval_for_write, requested_by, hitl_approved, agent},
+#           env: {profile}, agent: {registration, name, tampered}}.
 #   Undefined or erroneous evaluation is treated as deny by internal/authz.
 package surya.authz
 
@@ -34,6 +35,7 @@ permissions := {
 		"tool.call.read", "tool.call.write", "hitl.read", "hitl.decide", "environment.manage",
 		"secret.lease", "audit.verify", "llm.invoke", "release.read", "release.evaluate",
 		"release.promote", "release.rollback", "release.approve", "github.bind",
+		"environment.loosen", "agent.bind_login", "agent.confirm_login",
 	},
 	# Workload identity of agent runs (M3 orchestrator). Every write it makes is paused for a
 	# human approval by the MCP gateway (invariant 5).
@@ -53,11 +55,12 @@ global_killswitch := {"killswitch.halt_global", "killswitch.lift_global"}
 mutating := {
 	"agent.deploy", "tool.call.write", "environment.manage", "secret.lease", "hitl.decide",
 	"release.promote", "release.approve", "release.rollback", "github.bind",
+	"agent.bind_login", "agent.confirm_login",
 }
 
 # Tenant-level configuration (M5): not bound to the principal's environment. The target
 # environment's kind is in the resource, so changing a prod environment still needs MFA.
-tenant_level := {"environment.manage", "github.bind"}
+tenant_level := {"environment.manage", "environment.loosen", "github.bind"}
 
 strong_acr := {"mfa", "phr", "phrh"}
 
@@ -67,6 +70,16 @@ strong_acr := {"mfa", "phr", "phrh"}
 known_profiles := {"default", "strict"}
 
 profile := object.get(input, ["env", "profile"], "default")
+
+# Agent registration (docs/design/agent-registration.md, section 5): what an agent does through
+# the gateways. input.agent is resolved server-side from the caller's login.
+agent_actions := {"llm.invoke", "tool.call.read", "tool.call.write", "run.register"}
+
+known_registrations := {"report", "required"}
+
+registration := object.get(input, ["agent", "registration"], "report")
+
+agent_name := object.get(input, ["agent", "name"], "")
 
 granted contains action if {
 	some role in input.principal.roles
@@ -131,6 +144,59 @@ deny contains "a global lift must be confirmed by a second operator" if {
 
 # Rule 26 (M6): see known_profiles.
 deny contains $"unknown policy profile \"{profile}\"" if not profile in known_profiles
+
+deny contains $"unknown agent registration setting \"{registration}\"" if {
+	input.action in agent_actions
+	not registration in known_registrations
+}
+
+deny contains "the agent's registration does not verify" if {
+	input.action in agent_actions
+	input.agent.tampered == true
+}
+
+deny contains "only registered agents may act in this environment" if {
+	input.action in agent_actions
+	registration == "required"
+	agent_name == ""
+}
+
+# A person's roles on an agent's login would let it do more than was reviewed.
+deny contains $"a registered agent's login cannot also hold the role {role}" if {
+	input.action in agent_actions
+	registration == "required"
+	agent_name != ""
+	some role in input.principal.roles
+	permissions[role]
+	not role in {"agent_client", "agent_runtime"}
+}
+
+deny contains "the login belongs to another agent" if {
+	input.action in agent_actions
+	agent_name != ""
+	claimed := object.get(input.resource, "agent", agent_name)
+	claimed != agent_name
+}
+
+deny contains "a production login must be confirmed by a second person" if {
+	input.action == "agent.confirm_login"
+	input.resource.requested_by == input.principal.subject
+}
+
+deny contains "opening an environment to unregistered agents requires MFA (acr)" if {
+	input.action == "environment.loosen"
+	not input.principal.acr in strong_acr
+}
+
+deny contains "prod stays closed to unregistered agents" if {
+	input.action == "environment.loosen"
+	input.resource.env_kind == "prod"
+}
+
+deny contains "opening an environment needs a second tenant admin" if {
+	input.action == "environment.loosen"
+	input.resource.requested_by == input.principal.subject
+}
 
 # A tool write is not refused here: strict makes it pause for a human (hitl_trigger), and that
 # reviewer's decision (hitl.decide, mutating) needs MFA.

@@ -64,6 +64,9 @@ func TestAgentRegistrationBackfill(t *testing.T) {
 			`SELECT string_agg(kind || ' ' || name || ' ' || repository_id, ',' ORDER BY kind, name) FROM surya.release_names`,
 			"agent triage 2,pack new-pack 2,pack old-pack 1",
 		},
+		"existing environments stay open, new ones do not": {`SELECT string_agg(agent_registration, ',') || ' ' ||
+			(SELECT column_default FROM information_schema.columns WHERE table_schema = 'surya' AND column_name = 'agent_registration')
+			FROM surya.environments`, "report 'required'::text"},
 		"tables without forced row security": {`SELECT coalesce(string_agg(relname, ','), '') FROM pg_class
 			WHERE relnamespace = 'surya'::regnamespace AND relkind = 'r' AND NOT (relrowsecurity AND relforcerowsecurity)`, ""},
 	} {
