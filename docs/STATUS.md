@@ -12,9 +12,9 @@ within each section. Last updated: 2026-12-23.
   logins per external agent (`agent_logins`, migration 0018), `agent_registration` `report` /
   `required` per environment, unregistered callers refused, `agent_runtime` tokens refused. 2b merged
   (PR #111): recorded tools only, run id and reviewed version required, offered functions
-  checked. 2c in review: each agent's own month and run budget, `max_run_minutes` and
+  checked. 2c merged (PR #112): each agent's own month and run budget, `max_run_minutes` and
   `max_tool_calls` end a run, `PUT /v1/agents/{name}/budget` lowers a month (migration 0019).
-  2d: `requires` in `domainpack.v1` for tools of other packs, refused after a change, affected agents
+  2d in review: `requires` in `domainpack.v1` for tools of other packs, refused after a change, affected agents
   shown to the owner. 2e: console list of
   logins without a registered agent, with a draft record (migration 0020). Next: phase 3. Phases 1 to 5 should merge by about
   22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
@@ -61,7 +61,10 @@ within each section. Last updated: 2026-12-23.
   plus `compose.soak.yaml` (three replicas per gateway), `make test-soak`; runs on a throw-away
   EC2 spot instance through `soak.yml` (approved `soak` environment) and `soak-collect.yml`
   (hourly, `soak-watch`). Ram created the AWS stack (`deploy/aws/surya-soak.yaml`, runbook
-  `docs/runbooks/soak-runner.md`) on 2026-12-22. Next: the 2-hour dry run by 16 Jan.
+  `docs/runbooks/soak-runner.md`) on 2026-12-22. The 2-hour dry run passed on 2026-12-23
+  (98.2 % of 2,338 runs and 66,364 chat calls, 23 of 23 halts, memory +3.4 %). Its three gaps
+  are closed in review (two tenants, leased credentials on every tool call, both gateways
+  killed). The 24-hour run waits for agent registration (v0.2, phases 1 to 5).
 - **OSS-03 PR B:** client runs in `internal/runs` (role `agent_client`, `POST /v1/runs`, run id
   checked by both gateways), approval dedupe, requester's approval status; in review. PR C
   (strict-profile rules, halted run state, console badge) follows.
@@ -87,6 +90,7 @@ within each section. Last updated: 2026-12-23.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-23 | The `token_exchange` secret backend from agentgw `secret_backends` crashed on its first lease: the config names no client secret and `TokenExchange` called a nil `ClientSecret`. It now acts as a public client (`client_id` in the form, RFC 6749 2.3.1). Found while closing the soak's lease gap: no test had issued a lease through a configured backend. Soak now runs two tenants with a lease on every demo-ops call (`surya-demo mcp -sts-clients`, `surya dev seed --tenants 2 --secret-backend`), probes cross-tenant access to halted runs, and restarts surya-gw and surya-agentgw in turn. Tests: `TestTokenExchangePublicClient`, `TestDemoTokenService`, `TestDevSeed`, `test/soak` unit tests, a 12-minute local soak | (this PR) |
 | 2026-12-23 | Console fixes found in the quick start: the release page says that release management is not set up instead of three "404:" boxes (`releases` in `/console/config.json`); Dex subjects show their user id, with the full subject on hover (display only); an approved write that ran shows as done in the plan, and one the gateway refused as failed. Tests: `web/test/logic.test.ts`, `TestConfigJSONDevelopmentAndScopes`, browser e2e | (this PR) |
 | 2026-12-22 | Starting a run over A2A (`message:send`) while PostgreSQL is down returns 503 `UNAVAILABLE` instead of 403 `PERMISSION_DENIED`, so clients know to retry; found by the soak test (OSS-05). Still fail closed, and a real denial stays 403. Tests: `TestSendPolicyOutageIsUnavailableNotForbidden` (unit), `TestPostgresOutageAgentRunStart` (chaos) | (this PR) |
 | 2026-12-22 | Compose Temporal off the deprecated `temporalio/auto-setup` 1.29 (96 fixable HIGH/CRITICAL CVEs, no longer updated) onto `temporalio/server` + `admin-tools` 1.33.0 (0): one-shot `temporal-schema` and `temporal-namespace` jobs, same mutual TLS, verified database TLS and `surya_temporal` role; namespace retention is now the setting `TEMPORAL_RETENTION` (default 7 days, was 24 h). Upgrade steps from 1.29 in `upgrade.md`. Design: `docs/design/temporal-server-images.md` (approved). Tests: `scripts/test-temporal-compose.sh`, quick start | (this PR) |

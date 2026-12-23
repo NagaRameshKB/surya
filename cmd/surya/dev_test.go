@@ -197,6 +197,29 @@ func TestDevSeed(t *testing.T) {
 			t.Errorf("seed with %s: %d", name, c)
 		}
 	}
+	// The soak's second tenant: its own tenant, environment and pack, users with the suffix
+	// "-2", and both environments naming the soak's secret backend.
+	var out2, errOut2 bytes.Buffer
+	if c := run(ctx, []string{"dev", "seed", "--src", "../..", "--dir", dir, "--tenants", "2", "--secret-backend", "demo-sts"},
+		&out2, &errOut2, env); c != 0 || !strings.Contains(out2.String(), "tenant quickstart-2 ") {
+		t.Fatalf("seed --tenants 2: %d %s %s", c, out2.String(), errOut2.String())
+	}
+	var envs, backends int
+	if err := db.Admin.QueryRow(ctx, `SELECT count(*), count(*) FILTER (WHERE e.secret_backend = 'demo-sts')
+		FROM surya.environments e JOIN surya.tenants t ON t.id = e.tenant_id WHERE t.name IN ('quickstart', 'quickstart-2')`).
+		Scan(&envs, &backends); err != nil || envs != 2 || backends != 2 {
+		t.Fatalf("environments %d with demo-sts %d (%v): want 2 and 2", envs, backends, err)
+	}
+	if dex, _ := os.ReadFile(filepath.Join(dir, "dex", "config.yaml")); !bytes.Contains(dex, []byte(`"username": "operator-2"`)) ||
+		!bytes.Contains(dex, []byte(`"username": "operator"`)) {
+		t.Fatal("dex config lacks the users of both tenants")
+	}
+	for _, args := range [][]string{{"--tenants", "3"}, {"--tenants", "0"}, {"--secret-backend", `x","policy_profile":"none`}} {
+		var o, e bytes.Buffer
+		if c := run(ctx, append([]string{"dev", "seed", "--src", "../..", "--dir", dir}, args...), &o, &e, env); c != 2 {
+			t.Errorf("seed %v: %d", args, c)
+		}
+	}
 	// A directory whose release seed is a production key is not a quick start: refused.
 	prod, err := signing.GenerateKey(signing.HybridMLDSA65)
 	if err != nil {
