@@ -73,8 +73,9 @@ git diff test/compat/manifests/
 
 ```sh
 make test-compat-self      # the suite checks itself; no keys, no network; also in verify-all
-make test-compat-llm       # needs keys in your shell; costs a few cents; COMPAT_PROVIDERS=hosted or local
+make test-compat-llm       # needs keys in your shell; costs a few cents; COMPAT_PROVIDERS=hosted, ollama or vllm
 scripts/compat-ollama.sh   # local model in Docker, then COMPAT_OLLAMA_URL=http://127.0.0.1:11434/v1
+scripts/compat-vllm.sh     # vLLM on the CPU in Docker (13 GB of disk), then COMPAT_VLLM_URL=http://127.0.0.1:8000/v1
 scripts/compat-servers.sh /tmp/compat-servers   # needs Node 24, Python 3.12, Go
 COMPAT_SERVERS=/tmp/compat-servers make test-compat-mcp
 ```
@@ -82,6 +83,15 @@ COMPAT_SERVERS=/tmp/compat-servers make test-compat-mcp
 `COMPAT_GITHUB_TOKEN` enables the GitHub row (read access to this repository is enough).
 `COMPAT_BROWSER` names a Chrome or Chromium binary for Playwright. `COMPAT_RESULTS` names a
 directory for the result files; `scripts/compat-report.sh <results> <out>` makes the matrix.
+
+## vLLM
+
+vLLM runs without a GPU, in its own CPU image, on the same free GitHub runner size (4 CPUs, 16 GB)
+as the other jobs. It starts in 2 to 6 minutes, depending on the CPU the runner gets. This shows
+that SURYA and vLLM work together; it says nothing about speed or about large models. The image is
+pinned in `test/compat/servers/vllm/Dockerfile` (Dependabot bumps it) and the model by digest in
+`scripts/compat-vllm.sh`. For your own model, start vLLM with `--enable-auto-tool-choice` and the
+`--tool-call-parser` that fits it, or tool calls come back as text.
 
 ## Add a provider or a server
 

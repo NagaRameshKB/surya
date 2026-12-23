@@ -17,14 +17,15 @@ within each section. Last updated: 2026-12-23.
   `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22
   (`docs/design/compatibility-suite.md`): OpenAI, Gemini and Anthropic capped at $20 a month each,
-  plus keyless Ollama; vLLM listed as not tested. PRs A, B and C built (PR #96):
+  plus keyless Ollama. PRs A, B and C built (PR #96):
   `max_tokens_field`, `effort`, `tool_call_signatures` and `thinking: always` per model, a router
   that skips models refusing a forced tool choice, `x-mcp-header` arguments sent as `Mcp-Param-*`,
   and opt-in MCP 2025-11-25 servers (`mcp_servers[].protocol`, one session per call). The nightly
   suite is `test/compat` + `.github/workflows/compat.yml` (runbook `docs/runbooks/compatibility.md`):
-  first live run 2026-12-23: OpenAI, Gemini, Anthropic and eight MCP servers pass. It found that models
-  priced at 0 (the shipped Ollama configs) got HTTP 503; fixed. Next: a run on main that
-  confirms Ollama, Playwright and Cloudflare Docs. #41 stays open for vLLM.
+  all hosted models, Ollama and ten MCP servers pass on main since 2026-12-23. The first runs found
+  that models priced at 0 (the shipped Ollama configs) got HTTP 503; fixed (PR #108). vLLM (in
+  review) runs in its own job on a GitHub runner, without a GPU or AWS. Next: a run on main with
+  vLLM, then close #41.
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
   by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37
