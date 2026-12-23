@@ -122,9 +122,9 @@ test_builtin_agents_are_held_to_their_tools if {
 # Section 9: neither the launcher nor the agent's operators decide its calls.
 test_agents_own_team_cannot_decide if {
 	r := req(["hitl_reviewer"], "dev", "pwd", "hitl.decide")
-	me := r.principal.subject
 	authz.decision.allow with input as with_res(r, "launched_by", "someone-else")
 	authz.decision.allow with input as with_res(r, "operators", ["someone-else"])
+	me := r.principal.subject
 	"reviewer launched the run" in authz.deny with input as with_res(r, "launched_by", me)
 	"reviewer is an operator of the agent" in authz.deny with input as with_res(r, "operators", ["someone-else", me])
 }
