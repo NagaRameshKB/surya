@@ -85,7 +85,7 @@ func (s *Budgets) Get(ctx context.Context, agent string) (Budget, error) {
 	return b, budgetErr(err)
 }
 
-// SetLimit sets agent's month limit in the caller's environment, from 0 (no model calls) to the
+// SetLimit sets agent's month limit in the caller's environment, from 0 (only free models) to the
 // reviewed limit, which removes the lower one. More than that needs a reviewed release.
 func (s *Budgets) SetLimit(ctx context.Context, agent string, limit int64) (Budget, error) {
 	p, err := s.authorize(ctx, "environment.manage")

@@ -104,7 +104,9 @@ func TestHaltAuditSurvivesRestart(t *testing.T) {
 	a.nc.Close() // the pod is gone
 	led.down.Store(false)
 	spoolController(t, srv, led, spoolKey)
-	waitFor(t, "spooled halt recorded by another controller", 8*time.Second, func() bool { return led.count() == 1 })
+	// If controller A had been handed the message when it went, JetStream redelivers it only
+	// after the ack wait, so that is the bound, not the usual second.
+	waitFor(t, "spooled halt recorded by another controller", spoolAckWait+10*time.Second, func() bool { return led.count() == 1 })
 	time.Sleep(300 * time.Millisecond)
 	led.mu.Lock()
 	defer led.mu.Unlock()

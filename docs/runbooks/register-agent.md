@@ -103,7 +103,7 @@ Where registration is required, a registered agent is also held to its record:
 - **Agents that SURYA runs** use the tools of their record. `a2a.allowed_tools` in the gateway's
   configuration applies only in `report` environments.
 
-A tenant admin can lower an agent's month in one environment, down to 0, and back up to the reviewed
+A tenant admin can lower an agent's month in one environment, down to 0 (only free models), and back up to the reviewed
 amount. More than that needs a release. `GET` shows the limit and what is spent:
 
 ```bash
