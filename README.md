@@ -1,6 +1,6 @@
 # SURYA compatibility matrix
 
-Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/51282953449)). "Not run" is not a pass.
+Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/51293318106)). "Not run" is not a pass.
 The suite marks every model as trusted for tool results so that it can test it. That is not a security rating.
 
 ## Model providers
