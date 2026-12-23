@@ -6,7 +6,7 @@ spend. The record is a file in the team's Git repository, released like any othe
 
 **What works today:** records, several teams per environment, the agent list in the console, a login
 per external agent, and environments that refuse everyone else and hold each agent to its recorded
-tools. The gateways do not yet enforce budgets and run limits per agent.
+tools, budget and run limits.
 
 ## 1. Write the record
 
