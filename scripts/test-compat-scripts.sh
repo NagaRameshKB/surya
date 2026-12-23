@@ -15,7 +15,7 @@ suite() { # <file> <status> [name] [note]
   jq -n --arg s "$2" --arg n "${3:-Server}" --arg note "${4:-}" '{suite: "x", date: "2026-12-22", checks: ["Read", "Write"],
     rows: [{name: $n, version: "1.0", checks: {Read: {status: "pass"}, Write: {status: $s, note: $note}}}]}' > "$1"
 }
-fresh() { rm -rf "$tmp/in" "$tmp/out"; mkdir -p "$tmp/in"; suite "$tmp/in/llm.json" not_run Model "no key"; suite "$tmp/in/llm-local.json" pass_on_retry; suite "$tmp/in/mcp.json" pass; }
+fresh() { rm -rf "$tmp/in" "$tmp/out"; mkdir -p "$tmp/in"; suite "$tmp/in/llm.json" not_run Model "no key"; suite "$tmp/in/llm-local.json" pass_on_retry; suite "$tmp/in/llm-vllm.json" pass vLLM; suite "$tmp/in/mcp.json" pass; }
 report() { scripts/compat-report.sh "$tmp/in" "$tmp/out" 2>&1; }
 
 echo "== matrix"
@@ -25,6 +25,11 @@ grep -q '⚪ not run' "$tmp/out/README.md" && grep -q '✅ pass on retry' "$tmp/
   ok "the table shows each status and the date" || ko "table: $(cat "$tmp/out/README.md")"
 python3 -c 'import sys, xml.dom.minidom as m; m.parse(sys.argv[1])' "$tmp/out/compat.svg" && grep -q 'last run 2026-12-22' "$tmp/out/compat.svg" &&
   ok "the picture is well-formed and dated" || ko "bad SVG"
+[[ "$(jq -r '[.suites[] | .suite + ":" + (.rows | length | tostring)] | join(" ")' "$tmp/out/compat.json")" == "llm:1 llm-local:2 mcp:1" ]] &&
+  ok "the local model servers share a table" || ko "tables: $(cat "$tmp/out/README.md")"
+rm "$tmp/in/llm-vllm.json"
+[[ "$(report)" == *": 1 failed checks" ]] && grep -q 'The llm-vllm tests' "$tmp/out/README.md" && ok "a lost vLLM run is a failure" || ko "lost vLLM run hidden"
+fresh
 suite "$tmp/in/mcp.json" fail
 [[ "$(report)" == *": 1 failed checks" ]] && ok "a failed check is counted" || ko "failed check lost"
 rm "$tmp/in/mcp.json"
@@ -83,16 +88,29 @@ job() { awk -v j="  $1:" '$0 == j {on = 1; next} on && /^  [a-z]/ {exit} on' "$w
 keyed="" servers=""
 for j in $(awk '/^jobs:/{on = 1; next} on && /^  [a-z-]+:$/{gsub(/[ :]/, ""); print}' "$wf"); do
   job "$j" | grep -qE 'secrets\.|environment:' && keyed="$keyed$j "
-  job "$j" | grep -qE 'compat-servers|compat-ollama|COMPAT_SERVERS|docker|npm ' && servers="$servers$j "
+  job "$j" | grep -qE 'compat-servers|compat-ollama|compat-vllm|COMPAT_SERVERS|docker|npm ' && servers="$servers$j "
   job "$j" | grep -qF "github.ref == 'refs/heads/main'" || ko "job $j is not limited to main"
 done
-[[ "$keyed" == "providers " && "$servers" == "local-models mcp " ]] &&
+[[ "$keyed" == "providers " && "$servers" == "local-models vllm mcp " ]] &&
   ok "provider keys and third-party servers never share a job" || ko "keys in [$keyed], servers in [$servers]"
 [[ "$(sed -n '/^on:/,/^permissions:/p' "$wf" | grep -E '^  [a-z_]+:' | tr -d ' :\n')" == scheduleworkflow_dispatch ]] &&
   ok "no pull request can start it" || ko "unexpected trigger"
 [[ "$(grep -c 'contents: write' "$wf")" == 1 ]] && job report | grep -q 'contents: write' && ok "only the report job can write" || ko "write permission outside report"
 grep -qE '^ollama/ollama:.+@sha256:[0-9a-f]{64} [a-z0-9.]+:[a-z0-9.]+$' <<<"$(scripts/compat-ollama.sh --print)" &&
   ok "Ollama runs from the pinned compose image" || ko "Ollama image or model not found"
+grep -qE '^vllm/vllm-openai-cpu:.+@sha256:[0-9a-f]{64} [a-z0-9.-]+ ai/qwen3@sha256:[0-9a-f]{64}$' <<<"$(scripts/compat-vllm.sh --print)" &&
+  ok "vLLM and its model are pinned by digest" || ko "vLLM image or model not pinned"
+# Docker Hub answers with other bytes than the pinned ones: nothing may start.
+mkdir -p "$tmp/hub"
+cat > "$tmp/hub/curl" <<'C'
+#!/usr/bin/env bash
+while (( $# )); do [[ "$1" != -o ]] || { echo '{"layers": []}' > "$2"; exit 0; }; shift; done
+echo '{"token": "t"}'
+C
+printf '#!/usr/bin/env bash\ntouch "%s"\n' "$tmp/hub/started" > "$tmp/hub/docker"
+chmod +x "$tmp/hub/curl" "$tmp/hub/docker"
+out=$(PATH="$tmp/hub:$PATH" COMPAT_VLLM_MODEL_DIR="$tmp/hub/model" scripts/compat-vllm.sh 2>&1)
+[[ "$out" == *"does not match its digest"* && ! -e "$tmp/hub/started" ]] && ok "a changed model never starts" || ko "changed model accepted: $out"
 
 echo "== servers are pinned"
 s=test/compat/servers

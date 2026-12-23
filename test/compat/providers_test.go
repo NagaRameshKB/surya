@@ -33,7 +33,6 @@ type provider struct {
 	Auto      bool   // the model cannot be forced to call a tool, so it is asked to
 	ToolsOnly bool   // the provider's other row covers the rest
 	Budget    int64  // micro-USD that SURYA's own ledger lets one run spend
-	Never     string // why this suite never runs it
 }
 
 const cents = 10_000 // micro-USD
@@ -71,18 +70,36 @@ var providers = []provider{
 		Title: "Ollama (local)", URLEnv: "COMPAT_OLLAMA_URL", Budget: 1 * cents, Auto: true,
 		Model: gwconfig.Model{Provider: "openai_compatible", UpstreamModel: "qwen3:1.7b", Effort: "none"},
 	},
-	{Title: "vLLM (local)", Model: gwconfig.Model{UpstreamModel: "–"}, Never: "no machine that can serve it yet"},
+	{
+		Title: "vLLM (local)", URLEnv: "COMPAT_VLLM_URL", Budget: 1 * cents,
+		Model: gwconfig.Model{Provider: "openai_compatible", UpstreamModel: "qwen3-1.7b", Effort: "none"},
+	},
 }
+
+// group is the value of COMPAT_PROVIDERS that runs p: each has its own job in the workflow.
+func (p provider) group() string {
+	switch p.URLEnv {
+	case "COMPAT_OLLAMA_URL":
+		return "ollama"
+	case "COMPAT_VLLM_URL":
+		return "vllm"
+	}
+	return "hosted"
+}
+
+// resultFiles names the result file of each group; without a group, all rows go into llm.json.
+var resultFiles = map[string]string{"": "llm", "hosted": "llm", "ollama": "llm-local", "vllm": "llm-vllm"}
 
 // TestProviders runs every provider whose key is present. The others are "not run", never "pass".
 func TestProviders(t *testing.T) {
-	which, suite := os.Getenv("COMPAT_PROVIDERS"), "llm" // hosted, local, or empty for all
-	if which == "local" {
-		suite = "llm-local"
+	which := os.Getenv("COMPAT_PROVIDERS")
+	suite, ok := resultFiles[which]
+	if !ok {
+		t.Fatalf("COMPAT_PROVIDERS=%q: want hosted, ollama, vllm or nothing for all", which)
 	}
 	rep := newReport(suite, llmChecks...)
 	for _, p := range providers {
-		if (which == "hosted" && p.KeyEnv == "") || (which == "local" && p.KeyEnv != "") {
+		if which != "" && which != p.group() {
 			continue
 		}
 		w := rep.add(p.Title, p.Model.UpstreamModel)
@@ -91,9 +108,6 @@ func TestProviders(t *testing.T) {
 				p.Model.BaseURL = os.Getenv(p.URLEnv)
 			}
 			switch {
-			case p.Never != "":
-				w.skip(notRun, p.Never, llmChecks...)
-				t.Skip(p.Never)
 			case p.KeyEnv != "" && os.Getenv(p.KeyEnv) == "":
 				w.skip(notRun, "no key", llmChecks...)
 				t.Skipf("%s is not set", p.KeyEnv)

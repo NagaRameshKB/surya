@@ -106,8 +106,7 @@ the real gateways from their shipped constructors, on a throw-away PostgreSQL.
 Models: `gpt-6-luna`, `gemini-3.5-flash-lite`, `claude-haiku-5-5`, and Ollama with a small open
 model on the runner (free, no key). Haiku 5.5 still accepts disabled thinking and forced tools, so
 it cannot show G6. The tool-call row therefore also runs on `claude-sonnet-5-5`, with the tool
-choice left to the model. vLLM is in the requirement too: the matrix lists it as **not tested**
-until there is a machine that can serve it, and #41 stays open for it.
+choice left to the model. vLLM runs the same six checks (added 2026-12-23, see "vLLM" below).
 
 Tool results count as untrusted input, which SURYA routes only to models marked
 `injection_hardened`. The suite's own config sets that flag to reach the models under test. The
@@ -136,6 +135,7 @@ only on 429 or 5xx, and the matrix then marks the row "passed on retry".
 |---|---|---|
 | `providers` | SURYA's own code only; writes against our own small MCP server | environment `compat`: `OPENAI_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY` |
 | `local-models` | Ollama, from the pinned compose image | no provider keys |
+| `vllm` | vLLM's CPU image and Qwen3 1.7B, both by digest | no provider keys |
 | `mcp` | third-party servers | no provider keys; the job's read-only `GITHUB_TOKEN` for the GitHub server only |
 | `report` | the matrix and issue scripts | `contents: write`, `issues: write`; no keys, no third-party code |
 
@@ -189,6 +189,21 @@ passed through the PII redactor and never includes request headers.
   a budget is still refused (`TestFreeModelNeedsNoReservation`).
 - Playwright listened on IPv6 only (`localhost`); the suite now starts it on 127.0.0.1.
 - Cloudflare Docs speaks MCP 2026-07-28 without an account. Its real schema replaces our guess.
+
+## vLLM (2026-12-23)
+
+Ram asked whether vLLM can use the soak test's AWS machine. It can: that machine (4 vCPU, 16 GB)
+needs no GPU for a small model. A GitHub runner has the same size, so the suite uses that instead:
+
+| | GitHub runner (chosen) | Soak machine (m7i.xlarge spot) | GPU (g4dn.xlarge spot) |
+|---|---|---|---|
+| Cost | free for a public repository | about $0.08 an hour | about $0.26 an hour |
+| AWS spot limit (default) | not used | 5 vCPUs, so one machine: blocked while a soak runs | 0 vCPUs: needs a request to AWS |
+| Approval | none, runs every night | the `soak` environment asks each time | a new role and environment |
+
+Measured on 4 vCPUs and 16 GB with vLLM 0.35.0 and Qwen3 1.7B: all six checks pass in 22 s with
+AVX-512, and in 95 s when vLLM is held to AVX2, which older runner CPUs have. It uses about 8 GB of
+memory. Weights come from Docker Hub (`ai/qwen3`) because a digest pins every file.
 
 ## Tests (regression gates)
 
