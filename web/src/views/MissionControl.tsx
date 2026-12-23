@@ -112,7 +112,7 @@ function KillSwitch() {
           </button>
         </span>
       ) : (
-        <span className="hint">Lifting needs two operators (request + confirm) through the API or CLI.</span>
+        <span className="hint">Lifting needs two operators (request + confirm) through the API.</span>
       )}
       <ErrorBox error={err ?? status.error} />
     </div>
