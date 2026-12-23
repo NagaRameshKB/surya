@@ -1,0 +1,486 @@
+{
+  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51280403333",
+  "suites": [
+    {
+      "suite": "llm",
+      "date": "2026-12-23",
+      "checks": [
+        "Completion",
+        "Streaming",
+        "Tool calls",
+        "Failover",
+        "Caching",
+        "Human approval"
+      ],
+      "rows": [
+        {
+          "name": "OpenAI",
+          "version": "gpt-6-luna",
+          "checks": {
+            "Caching": {
+              "status": "pass",
+              "note": ""
+            },
+            "Completion": {
+              "status": "pass",
+              "note": ""
+            },
+            "Failover": {
+              "status": "pass",
+              "note": ""
+            },
+            "Human approval": {
+              "status": "pass",
+              "note": ""
+            },
+            "Streaming": {
+              "status": "pass",
+              "note": ""
+            },
+            "Tool calls": {
+              "status": "pass",
+              "note": ""
+            }
+          }
+        },
+        {
+          "name": "Google Gemini",
+          "version": "gemini-3.5-flash-lite",
+          "checks": {
+            "Caching": {
+              "status": "pass",
+              "note": ""
+            },
+            "Completion": {
+              "status": "pass",
+              "note": ""
+            },
+            "Failover": {
+              "status": "pass",
+              "note": ""
+            },
+            "Human approval": {
+              "status": "pass",
+              "note": ""
+            },
+            "Streaming": {
+              "status": "pass",
+              "note": ""
+            },
+            "Tool calls": {
+              "status": "pass",
+              "note": ""
+            }
+          }
+        },
+        {
+          "name": "Anthropic",
+          "version": "claude-haiku-5-5",
+          "checks": {
+            "Caching": {
+              "status": "not_run",
+              "note": "no key"
+            },
+            "Completion": {
+              "status": "not_run",
+              "note": "no key"
+            },
+            "Failover": {
+              "status": "not_run",
+              "note": "no key"
+            },
+            "Human approval": {
+              "status": "not_run",
+              "note": "no key"
+            },
+            "Streaming": {
+              "status": "not_run",
+              "note": "no key"
+            },
+            "Tool calls": {
+              "status": "not_run",
+              "note": "no key"
+            }
+          }
+        },
+        {
+          "name": "Anthropic",
+          "version": "claude-sonnet-5-5",
+          "checks": {
+            "Caching": {
+              "status": "not_run",
+              "note": "no key"
+            },
+            "Completion": {
+              "status": "not_run",
+              "note": "no key"
+            },
+            "Failover": {
+              "status": "not_run",
+              "note": "no key"
+            },
+            "Human approval": {
+              "status": "not_run",
+              "note": "no key"
+            },
+            "Streaming": {
+              "status": "not_run",
+              "note": "no key"
+            },
+            "Tool calls": {
+              "status": "not_run",
+              "note": "no key"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "suite": "llm-local",
+      "date": "2026-12-23",
+      "checks": [
+        "Completion",
+        "Streaming",
+        "Tool calls",
+        "Failover",
+        "Caching",
+        "Human approval"
+      ],
+      "rows": [
+        {
+          "name": "Ollama (local)",
+          "version": "qwen3:1.7b",
+          "checks": {
+            "Caching": {
+              "status": "fail",
+              "note": "surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+            },
+            "Completion": {
+              "status": "fail",
+              "note": "surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+            },
+            "Failover": {
+              "status": "fail",
+              "note": "surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+            },
+            "Human approval": {
+              "status": "fail",
+              "note": "surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+            },
+            "Streaming": {
+              "status": "fail",
+              "note": "surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+            },
+            "Tool calls": {
+              "status": "fail",
+              "note": "stream false: surya-gw answered HTTP 503 {\"error\":{\"message\":\"governance service unavailable\",\"type\":\"unavailable\"}}"
+            }
+          }
+        },
+        {
+          "name": "vLLM (local)",
+          "version": "–",
+          "checks": {
+            "Caching": {
+              "status": "not_run",
+              "note": "no machine that can serve it yet"
+            },
+            "Completion": {
+              "status": "not_run",
+              "note": "no machine that can serve it yet"
+            },
+            "Failover": {
+              "status": "not_run",
+              "note": "no machine that can serve it yet"
+            },
+            "Human approval": {
+              "status": "not_run",
+              "note": "no machine that can serve it yet"
+            },
+            "Streaming": {
+              "status": "not_run",
+              "note": "no machine that can serve it yet"
+            },
+            "Tool calls": {
+              "status": "not_run",
+              "note": "no machine that can serve it yet"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "suite": "mcp",
+      "date": "2026-12-23",
+      "checks": [
+        "Discovery",
+        "Read call",
+        "Approved write",
+        "Bad arguments",
+        "Audit trail"
+      ],
+      "rows": [
+        {
+          "name": "Everything (reference server)",
+          "version": "2.5.0",
+          "checks": {
+            "Approved write": {
+              "status": "pass",
+              "note": ""
+            },
+            "Audit trail": {
+              "status": "pass",
+              "note": ""
+            },
+            "Bad arguments": {
+              "status": "pass",
+              "note": ""
+            },
+            "Discovery": {
+              "status": "pass",
+              "note": ""
+            },
+            "Read call": {
+              "status": "pass",
+              "note": ""
+            }
+          }
+        },
+        {
+          "name": "Filesystem",
+          "version": "2.5.0",
+          "checks": {
+            "Approved write": {
+              "status": "pass",
+              "note": ""
+            },
+            "Audit trail": {
+              "status": "pass",
+              "note": ""
+            },
+            "Bad arguments": {
+              "status": "pass",
+              "note": ""
+            },
+            "Discovery": {
+              "status": "pass",
+              "note": ""
+            },
+            "Read call": {
+              "status": "pass",
+              "note": ""
+            }
+          }
+        },
+        {
+          "name": "Memory",
+          "version": "2.2.4",
+          "checks": {
+            "Approved write": {
+              "status": "pass",
+              "note": ""
+            },
+            "Audit trail": {
+              "status": "pass",
+              "note": ""
+            },
+            "Bad arguments": {
+              "status": "pass",
+              "note": ""
+            },
+            "Discovery": {
+              "status": "pass",
+              "note": ""
+            },
+            "Read call": {
+              "status": "pass",
+              "note": ""
+            }
+          }
+        },
+        {
+          "name": "Sequential Thinking",
+          "version": "2.2.2",
+          "checks": {
+            "Approved write": {
+              "status": "pass",
+              "note": ""
+            },
+            "Audit trail": {
+              "status": "pass",
+              "note": ""
+            },
+            "Bad arguments": {
+              "status": "pass",
+              "note": ""
+            },
+            "Discovery": {
+              "status": "pass",
+              "note": ""
+            },
+            "Read call": {
+              "status": "n/a",
+              "note": "the server has no read-only tool in this suite"
+            }
+          }
+        },
+        {
+          "name": "Git",
+          "version": "2026.12.18",
+          "checks": {
+            "Approved write": {
+              "status": "pass",
+              "note": ""
+            },
+            "Audit trail": {
+              "status": "pass",
+              "note": ""
+            },
+            "Bad arguments": {
+              "status": "pass",
+              "note": ""
+            },
+            "Discovery": {
+              "status": "pass",
+              "note": ""
+            },
+            "Read call": {
+              "status": "pass",
+              "note": ""
+            }
+          }
+        },
+        {
+          "name": "Fetch",
+          "version": "2026.12.18",
+          "checks": {
+            "Approved write": {
+              "status": "n/a",
+              "note": "the server has read-only tools"
+            },
+            "Audit trail": {
+              "status": "pass",
+              "note": ""
+            },
+            "Bad arguments": {
+              "status": "pass",
+              "note": ""
+            },
+            "Discovery": {
+              "status": "pass",
+              "note": ""
+            },
+            "Read call": {
+              "status": "pass",
+              "note": ""
+            }
+          }
+        },
+        {
+          "name": "Time",
+          "version": "2026.12.18",
+          "checks": {
+            "Approved write": {
+              "status": "n/a",
+              "note": "the server has read-only tools"
+            },
+            "Audit trail": {
+              "status": "pass",
+              "note": ""
+            },
+            "Bad arguments": {
+              "status": "pass",
+              "note": ""
+            },
+            "Discovery": {
+              "status": "pass",
+              "note": ""
+            },
+            "Read call": {
+              "status": "pass",
+              "note": ""
+            }
+          }
+        },
+        {
+          "name": "GitHub",
+          "version": "1.14.0",
+          "checks": {
+            "Approved write": {
+              "status": "n/a",
+              "note": "run with --read-only"
+            },
+            "Audit trail": {
+              "status": "pass",
+              "note": ""
+            },
+            "Bad arguments": {
+              "status": "pass",
+              "note": ""
+            },
+            "Discovery": {
+              "status": "pass",
+              "note": ""
+            },
+            "Read call": {
+              "status": "pass",
+              "note": ""
+            }
+          }
+        },
+        {
+          "name": "Playwright",
+          "version": "0.0.88",
+          "checks": {
+            "Approved write": {
+              "status": "not_run",
+              "note": ""
+            },
+            "Audit trail": {
+              "status": "not_run",
+              "note": ""
+            },
+            "Bad arguments": {
+              "status": "not_run",
+              "note": ""
+            },
+            "Discovery": {
+              "status": "fail",
+              "note": "the server did not listen within 30 s"
+            },
+            "Read call": {
+              "status": "not_run",
+              "note": ""
+            }
+          }
+        },
+        {
+          "name": "Cloudflare Docs (hosted)",
+          "version": "hosted",
+          "checks": {
+            "Approved write": {
+              "status": "not_run",
+              "note": ""
+            },
+            "Audit trail": {
+              "status": "not_run",
+              "note": ""
+            },
+            "Bad arguments": {
+              "status": "not_run",
+              "note": ""
+            },
+            "Discovery": {
+              "status": "fail",
+              "note": "0 of 1 tools listed; quarantined: cloudflare-docs/search_cloudflare_documentation [\"input schema differs from the signed manifest\"]"
+            },
+            "Read call": {
+              "status": "not_run",
+              "note": ""
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
