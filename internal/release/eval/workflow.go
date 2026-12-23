@@ -2,7 +2,9 @@ package eval
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,11 +42,13 @@ type Plan struct {
 	Forced       map[string][]string  `json:"forced"`  // agent -> tools bound with force_hitl
 	RedTeam      []release.EvalResult `json:"redteam"`
 	MinDetection float64              `json:"min_detection"`
+	// Ungraded are failed results for external agents, which cannot be evaluated yet.
+	Ungraded []release.EvalResult `json:"ungraded,omitempty"`
 }
 
 // Releases is satisfied by *release.Service.
 type Releases interface {
-	Current(ctx context.Context) (release.Release, *contracts.Pack, envmgr.Env, error)
+	Current(ctx context.Context, digest string) (release.Release, *contracts.Pack, envmgr.Env, error)
 	RecordEval(ctx context.Context, run release.EvalRun) (release.EvalRun, error)
 }
 
@@ -64,18 +68,19 @@ func (in Input) ctx(ctx context.Context) context.Context {
 // EvalPrepare re-verifies that the digest is still the environment's current release and builds
 // the plan: regression cases, each agent's bindings, and the scored red-team corpus.
 func (a *Activities) EvalPrepare(ctx context.Context, in Input) (Plan, error) {
-	rel, pack, env, err := a.Releases.Current(in.ctx(ctx))
-	if err != nil {
+	_, pack, env, err := a.Releases.Current(in.ctx(ctx), in.Digest)
+	if err != nil && !errors.Is(err, release.ErrGate) {
 		return Plan{}, err
 	}
-	if rel.Digest != in.Digest || env.Kind != "testing" {
+	if err != nil || env.Kind != "testing" {
 		return Plan{}, temporal.NewNonRetryableApplicationError("digest is no longer current", "Stale", nil)
 	}
 	rt, err := RedTeam(ctx, a.Sentinel, pack)
 	if err != nil {
 		return Plan{}, err
 	}
-	p := Plan{Cases: pack.Evals, Allowed: map[string][]string{}, Forced: map[string][]string{}, RedTeam: rt, MinDetection: env.RedteamMinDetection}
+	cases, ungraded := split(pack)
+	p := Plan{Cases: cases, Ungraded: ungraded, Allowed: map[string][]string{}, Forced: map[string][]string{}, RedTeam: rt, MinDetection: env.RedteamMinDetection}
 	for name, ag := range pack.Agents {
 		for _, b := range ag.Tools {
 			p.Allowed[name] = append(p.Allowed[name], b.Tool)
@@ -85,6 +90,31 @@ func (a *Activities) EvalPrepare(ctx context.Context, in Input) (Plan, error) {
 		}
 	}
 	return p, nil
+}
+
+// split separates the cases SURYA can run from those of external agents. SURYA cannot start an
+// external agent, so each of its cases fails, and one without cases fails once: no pack with an
+// external agent passes the gate until SURYA can grade it (docs/design/agent-registration.md,
+// section 7).
+func split(pack *contracts.Pack) ([]contracts.EvalCase, []release.EvalResult) {
+	const why = "external agents cannot be evaluated yet"
+	var cases []contracts.EvalCase
+	var ungraded []release.EvalResult
+	seen := map[string]bool{}
+	for _, c := range pack.Evals {
+		if !pack.Agents[c.Agent].External() {
+			cases = append(cases, c)
+			continue
+		}
+		seen[c.Agent] = true
+		ungraded = append(ungraded, release.EvalResult{Name: c.Name, Kind: "regression", Detail: why})
+	}
+	for _, name := range slices.Sorted(maps.Keys(pack.Agents)) {
+		if pack.Agents[name].External() && !seen[name] {
+			ungraded = append(ungraded, release.EvalResult{Name: name, Kind: "regression", Detail: why})
+		}
+	}
+	return cases, ungraded
 }
 
 // EvalRecord stores the outcome (audited, insert-only).
@@ -103,7 +133,7 @@ func Run(ctx workflow.Context, in Input) (release.EvalRun, error) {
 	if err := workflow.ExecuteActivity(ctx, acts.EvalPrepare, in).Get(ctx, &plan); err != nil {
 		return release.EvalRun{}, err
 	}
-	run := release.EvalRun{ID: in.EvalID, Digest: in.Digest, RequestedBy: in.RequestedBy, CasesTotal: len(plan.Cases)}
+	run := release.EvalRun{ID: in.EvalID, Digest: in.Digest, RequestedBy: in.RequestedBy, CasesTotal: len(plan.Cases) + len(plan.Ungraded)}
 	futures := make([]workflow.ChildWorkflowFuture, len(plan.Cases))
 	for i, c := range plan.Cases {
 		id := in.EvalID + "-" + strconv.Itoa(i)
@@ -131,6 +161,7 @@ func Run(ctx workflow.Context, in Input) (release.EvalRun, error) {
 		}
 		run.Results = append(run.Results, r)
 	}
+	run.Results = append(run.Results, plan.Ungraded...)
 	for _, r := range plan.RedTeam {
 		switch {
 		case r.Kind == "redteam":

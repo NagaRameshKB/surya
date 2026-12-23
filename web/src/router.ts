@@ -28,13 +28,14 @@ export function usePath(): string {
   return p;
 }
 
-export type Route = { name: "mission" | "run" | "inbox" | "studio" | "releases" | "callback" | "missing"; id?: string };
+export type Route = { name: "mission" | "run" | "inbox" | "agents" | "studio" | "releases" | "callback" | "missing"; id?: string };
 
 export function route(path: string): Route {
   const p = path.replace(/^\/console/, "").replace(/\/+$/, "") || "/";
   if (p === "/") return { name: "mission" };
   if (p === "/callback") return { name: "callback" };
   if (p === "/inbox") return { name: "inbox" };
+  if (p === "/agents") return { name: "agents" };
   if (p === "/studio") return { name: "studio" };
   if (p === "/releases") return { name: "releases" };
   const m = /^\/runs\/([^/]+)$/.exec(p);

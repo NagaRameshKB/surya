@@ -74,7 +74,22 @@ export type Tool = {
   digest: string;
 };
 
-export type Agent = { agent: string; commit_sha: string; bundle_digest: string; prompt_sha256: string; deployed_at: string };
+export type Agent = {
+  agent: string;
+  status: "registered" | "unregistered" | "retired" | "unverified";
+  missing?: string[];
+  runtime: "builtin" | "external" | "unknown";
+  purpose?: string;
+  owner?: { team: string; contact: string; operators: string[] };
+  tools: { tool: string; force_hitl: boolean }[];
+  local_tools?: string[];
+  budget?: { monthly_limit_micro_usd: number; per_run_limit_micro_usd: number };
+  limits?: { max_run_minutes: number; max_tool_calls: number };
+  artifact?: { version: string; review_url: string };
+  pack?: string;
+  commit_sha?: string;
+  deployed_at: string;
+};
 
 export type Environment = {
   id: string;
@@ -91,7 +106,7 @@ export type Environment = {
   approvals_required: number;
 };
 
-export type Release = { id: string; environment_id: string; digest: string; commit_sha: string; action: string; released_at: string; actor?: string };
+export type Release = { id: string; environment_id: string; digest: string; commit_sha: string; action: string; released_at: string; actor?: string; pack: string; current: boolean };
 
 export type Promotion = {
   id: string;

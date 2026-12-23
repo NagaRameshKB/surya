@@ -131,10 +131,10 @@ func (s *Service) Submit(ctx context.Context, tenant, bindingID, token string, r
 	if bun.RepositoryID != b.RepositoryID || bun.PackPath != b.PackPath {
 		return Accepted{}, fmt.Errorf("%w: bundle is not for the bound repository and pack path", ErrInvalid)
 	}
-	pack, err := bundle.Validate(bun)
+	pack, err := bundle.ValidateNew(bun)
 	if err != nil { // the full reason is audited; `surya release bundle` shows it locally
 		s.reject(sys, b, bun.CommitSHA, err.Error())
-		return Accepted{}, fmt.Errorf("%w: the pack failed validation (schemas, references or CODEOWNERS coverage)", ErrInvalid)
+		return Accepted{}, fmt.Errorf("%w: the pack failed validation (schemas, references, agent registration or CODEOWNERS coverage)", ErrInvalid)
 	}
 	canon, err := bun.Encode()
 	if err != nil {
@@ -159,6 +159,9 @@ func (s *Service) Submit(ctx context.Context, tenant, bindingID, token string, r
 		case err == nil:
 			return fmt.Errorf("%w: commit %s already has bundle %s", ErrConflict, bun.CommitSHA, have)
 		case !errors.Is(err, pgx.ErrNoRows):
+			return err
+		}
+		if err := claimNames(sys, tx, pack, bun.RepositoryID); err != nil {
 			return err
 		}
 		if _, err := audit.Append(sys, tx, audit.Event{

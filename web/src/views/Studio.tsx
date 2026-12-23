@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { api, usd, type Agent, type Environment, type Tool } from "../api.ts";
-import { Badge, ErrorBox, Section, short, useLoad, when } from "../components.tsx";
+import { api, usd, type Environment, type Tool } from "../api.ts";
+import { Badge, ErrorBox, Section, useLoad } from "../components.tsx";
 import { changed, collect, findManifest, getTopLevel, setTopLevel, type RiskField } from "../draft.ts";
 
 type Validation = { valid: boolean; errors?: string[]; tools?: { name: string; access_mode: string; destructive: boolean; requires_hitl: boolean }[]; agents?: { name: string; tools: { tool: string; force_hitl: boolean }[] }[]; eval_cases?: number };
@@ -9,7 +9,6 @@ type Validation = { valid: boolean; errors?: string[]; tools?: { name: string; a
 // release) and edits a local draft of the pack that the server validates without storing.
 export function Studio() {
   const tools = useLoad(() => api<{ tools: Tool[] }>("/v1/registry/tools"), []);
-  const agents = useLoad(() => api<{ agents: Agent[] }>("/v1/registry/agents"), []);
   const envs = useLoad(() => api<{ environments: Environment[] }>("/v1/environments"), []);
   return (
     <>
@@ -52,25 +51,6 @@ export function Studio() {
           </tbody>
         </table>
         <p className="hint">Locked: risk comes only from the signed registry. Change it in a draft below, commit it, and release it.</p>
-      </Section>
-      <Section title="Agents deployed">
-        <ErrorBox error={agents.error} />
-        <table className="grid">
-          <tbody>
-            {(agents.data?.agents ?? []).map((a) => (
-              <tr key={a.agent + a.commit_sha}>
-                <td>{a.agent}</td>
-                <td>
-                  <code>{short(a.commit_sha, 10)}</code>
-                </td>
-                <td>
-                  <code title={a.bundle_digest}>{short(a.bundle_digest, 19)}</code>
-                </td>
-                <td>{when(a.deployed_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </Section>
       <Section title="Environments: routing, policy and budgets">
         <ErrorBox error={envs.error} />

@@ -7,7 +7,7 @@ priorities and the line between the open-source and commercial editions are in
 
 | Milestone | Focus | Target |
 |---|---|---|
-| `v0.2 adoption-ready` (P0) | Ten-minute quick start, public artifacts, LangGraph and OpenAI Agents SDK adapters, real-provider and MCP compatibility matrix, horizontal scale, published benchmarks, fewer sentinel false positives, contributor on-ramp and licence pledge | 2027-01-31 |
+| `v0.2 adoption-ready` (P0) | Ten-minute quick start, public artifacts, LangGraph and OpenAI Agents SDK adapters, real-provider and MCP compatibility matrix, horizontal scale, published benchmarks, fewer sentinel false positives, one registration and security review for every agent, external ones included, contributor on-ramp and licence pledge | 2027-01-31 |
 | `v0.3 production-ready` (P1) | Lite profile, more framework adapters, spend firewall, MCP supply-chain shield, OWASP Agentic Top 10 mapping, docs site, upgrade promise | 2027-03-14 |
 | `later` (P2) | Identity and security-tool interop, policy replay, crypto inventory, extension points | unscheduled |
 

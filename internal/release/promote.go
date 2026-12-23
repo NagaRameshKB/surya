@@ -38,8 +38,8 @@ func (s *Service) sourceGate(ctx context.Context, src envmgr.Env, digest string,
 	}
 	var evalID string
 	err = tenancy.WithTx(sctx, s.DB, func(tx pgx.Tx) error {
-		cur, err := current(sctx, tx)
-		if err != nil || cur.Digest != digest {
+		cur, err := current(sctx, tx, digest)
+		if err != nil {
 			return fmt.Errorf("%w: %s is not the current release of %s", ErrGate, digest, src.Name)
 		}
 		if !needEval {
@@ -200,7 +200,7 @@ func (s *Service) Rollback(ctx context.Context, digest string) (Release, error) 
 		if !known {
 			return fmt.Errorf("%w: %s was never released in %s", ErrNotFound, digest, env.Name)
 		}
-		if cur, err := current(ctx, tx); err == nil && cur.Digest == digest {
+		if _, err := current(ctx, tx, digest); err == nil {
 			return fmt.Errorf("%w: %s is already current", ErrConflict, digest)
 		}
 		var err error

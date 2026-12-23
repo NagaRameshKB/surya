@@ -24,6 +24,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/authn"
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
+	"github.com/NagaRameshKB/surya/internal/registry/agents"
 	"github.com/NagaRameshKB/surya/internal/registry/regtest"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/telemetry"
@@ -51,6 +52,14 @@ func TestConsoleInBrowser(t *testing.T) {
 	for _, f := range []string{"read-metrics", "restart-service"} {
 		regtest.Register(t, regtest.Ctx(tid, dev, "dev", "pub"), reg, priv, f, nil)
 	}
+	regtest.RegisterAgent(t, regtest.Ctx(tid, dev, "dev", "pub"), &agents.Registry{DB: db.App, Keys: keys}, priv, "payments", `{
+		"apiVersion":"surya.dev/v1","kind":"Agent","name":"refund-assistant","runtime":"external",
+		"purpose":"Proposes refunds under human approval.",
+		"owner":{"team":"payments","contact":"pay@example.com","operators":["u-1"]},
+		"tools":[{"tool":"pay/refund","force_hitl":true}],"local_tools":["calculate_tax"],
+		"budget":{"monthly_limit_micro_usd":200000000,"per_run_limit_micro_usd":2000000},
+		"limits":{"max_run_minutes":60,"max_tool_calls":200},
+		"artifact":{"version":"v1.4.0","review_url":"https://github.com/acme/refunds/pull/88"}}`)
 	raw, err := os.ReadFile("../../deploy/agentgw/agentgw.example.yaml")
 	if err != nil {
 		t.Fatal(err)

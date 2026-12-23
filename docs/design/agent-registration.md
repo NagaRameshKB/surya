@@ -1,6 +1,7 @@
 # Design: one registration and review path for every agent
 
-Status: proposed; the PR review is the approval gate (Rule 22). No code until it is approved.
+Status: approved by Ram on 2026-12-23 (PR #105), decisions D1 to D3 as recommended. D4: all six
+phases go into v0.2. Phase 1 is built; section 16 lists what it settled.
 Requested by Ram on 2026-12-23: external agents (LangGraph and others) must follow the same
 security review and controls as agents built in SURYA. Ram has accepted the limit in section 3:
 SURYA cannot review an external agent's code.
@@ -82,8 +83,10 @@ artifact:                         # external only
   review_url: https://github.com/acme/refunds/pull/88
 ```
 
-- `owner`, `purpose`, `budget` and `limits` are required for both kinds. No default widens access:
-  a missing field fails validation.
+- `owner`, `purpose`, `budget` and `limits` are required for both kinds, `artifact` for external
+  ones. No default widens access: a new bundle with a missing field is refused. Bundles stored
+  before registration existed can still be promoted and rolled back to; their agents are listed as
+  not registered.
 - The budget is the reviewed maximum in each environment. A tenant admin may set a lower one per
   environment, never a higher one. The environment's own budget still applies on top.
 - The record is part of the signed bundle, so promotion moves it unchanged (invariant 8) and every
@@ -255,9 +258,10 @@ login at each call, not at token issue.
 - A release replaces **only its own pack**. Current release, history, promotion, evaluation and
   rollback are tracked per (environment, pack). The migration fills the pack name from the stored
   bundles.
-- A pack name belongs to the first repository binding that releases it; agent and tool names belong
-  to the pack that first released them. Another pack using the name is refused, with the reason.
-- **Shared tools.** A pack may list tools of another pack under `requires`, with the manifest digest
+- Pack and agent names belong, in the whole tenant, to the repository that first released them. A
+  tool name belongs, in one environment, to the pack that released it there. Another team using the
+  name is refused, with the reason.
+- **Shared tools (phase 2).** A pack may list tools of another pack under `requires`, with the manifest digest
   it was reviewed against. If the owning pack later changes that tool, the dependent agents' calls to
   it are refused until their team re-releases. The owning team sees the affected agents before it
   promotes. A change that only tightens risk, with the same schema and description, does not block.
@@ -291,8 +295,8 @@ Each phase is its own PR set, usable alone, with `docs/STATUS.md` and the runboo
 
 | Phase | Content | What is true afterwards |
 |---|---|---|
-| 1. Records | `agent.v1` fields, pack-scoped releases, agent list in the console | One list of all registered agents; teams can share an environment |
-| 2. Enforcement | Logins, `report` / `required`, run id, tools, budget and limits per agent | Unregistered agents are blocked where required |
+| 1. Records (built) | `agent.v1` fields, pack-scoped releases, agent list in the console | One list of all registered agents; teams can share an environment |
+| 2. Enforcement | Logins, `report` / `required`, run id, tools, budget and limits per agent, shared tools (`requires`) | Unregistered agents are blocked where required |
 | 3. Off switch and separation | Agent halt, launcher, operators excluded from approving | One agent can be stopped; launchers cannot approve |
 | 4. Review | `security_reviewer`, review screen, rejection, external evaluations, re-review rules | External agents pass the same review as built-in ones |
 | 5. Monitoring | Sentinel, baselines and traces for external runs | Same scoring for both kinds |
@@ -319,5 +323,28 @@ OSS-03 PR C; the rest of PR C is unchanged.
   run then has no one excluded).
 - **D3. Review expiry.** Recommended: 12 months, then new production runs are refused. Alternative:
   warn only.
-- **D4. When.** Recommended: v0.3, starting after v0.2.0 (due 31 January), because v0.2 already holds
-  nine P0 requirements. Alternative: phases 1 and 2 in v0.2, which puts its date at risk.
+- **D4. When.** Recommended was v0.3. **Decided: v0.2** (Ram, 2026-12-23). Target 31 January, which
+  can move. Phases 1 to 5 should merge by about 22 January, because the 24-hour soak and the
+  performance report must run after the new checks on every call. If the work falls behind, phase 6
+  moves to v0.2.1 first, then the release date moves; the security review and the monitoring stay.
+
+## 16. What phase 1 settled
+
+- **Record.** `surya.agent_registry` holds one record per agent and environment, signed with the
+  release key over tenant, environment, pack, commit, bundle and record. Every read verifies it; an
+  edited row is listed as `unverified` without its content.
+- **Current release.** `surya.release_current` names the current release per environment and pack.
+  Before the upgrade a release was the whole environment, so only the latest one is carried over.
+- **Renamed pack.** A repository binding releases one pack. If its pack gets a new name, the release
+  replaces the old pack in that environment.
+- **Retiring.** An agent or tool dropped from its pack is retired or quarantined. A pack is retired by
+  releasing it with no agents and no tools.
+- **Names do not move.** There is no command yet to hand a name to another repository. Two
+  repositories that already use the same agent name in different environments keep running, but the
+  one that released it later must rename it at its next release.
+- **External agents without a prompt** have a record but no prompt deployment, so the model gateway
+  finds no prompt for them and refuses calls that name them until phase 2 changes that path.
+- **Evaluation.** External agents fail the evaluation gate, with that reason, until phase 4. An
+  environment that requires an evaluation therefore blocks them, which is the intended safe side.
+- **Not enforced yet.** Tools, budget and limits per agent are recorded and shown. Enforcement is
+  phase 2, and the console says so.

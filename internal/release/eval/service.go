@@ -43,14 +43,12 @@ func (s *Service) Start(ctx context.Context, digest string) (Started, error) {
 	if _, err := s.Authz.Authorize(ctx, "release.evaluate", res); err != nil {
 		return Started{}, fmt.Errorf("%w: %v", release.ErrForbidden, err)
 	}
-	rel, _, env, err := s.Releases.Current(ctx)
+	_, _, env, err := s.Releases.Current(ctx, digest)
 	switch {
 	case err != nil:
 		return Started{}, err
 	case env.Kind != "testing":
 		return Started{}, fmt.Errorf("%w: evaluations run only in testing environments", release.ErrForbidden)
-	case rel.Digest != digest:
-		return Started{}, fmt.Errorf("%w: %s is not the current release of %s", release.ErrGate, digest, env.Name)
 	}
 	in := Input{EvalID: newID(), TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, Digest: digest, RequestedBy: p.Subject}
 	_, err = s.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{

@@ -4,12 +4,31 @@
   "title": "SURYA Agent v1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["apiVersion", "kind", "name", "system_prompt", "tools"],
+  "required": ["apiVersion", "kind", "name", "tools"],
   "properties": {
     "apiVersion": {"const": "surya.dev/v1"},
     "kind": {"const": "Agent"},
     "name": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
     "description": {"type": "string", "maxLength": 2000},
+    "runtime": {
+      "description": "Who runs the agent: SURYA's orchestrator (builtin, the default) or its team (external).",
+      "enum": ["builtin", "external"]
+    },
+    "purpose": {"type": "string", "minLength": 10, "maxLength": 500},
+    "owner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["team", "contact", "operators"],
+      "properties": {
+        "team": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"},
+        "contact": {"type": "string", "minLength": 3, "maxLength": 200},
+        "operators": {
+          "description": "Login subjects of the people who build or launch the agent.",
+          "type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[^\\s#]{1,255}$"}
+        }
+      }
+    },
     "system_prompt": {
       "type": "object",
       "additionalProperties": false,
@@ -28,8 +47,44 @@
         }
       }
     },
+    "local_tools": {
+      "description": "External agents only: tools it runs in its own process, which SURYA does not control.",
+      "type": "array", "maxItems": 128, "uniqueItems": true,
+      "items": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"}
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["monthly_limit_micro_usd", "per_run_limit_micro_usd"],
+      "properties": {
+        "monthly_limit_micro_usd": {"type": "integer", "minimum": 1, "maximum": 1000000000000000},
+        "per_run_limit_micro_usd": {"type": "integer", "minimum": 1, "maximum": 1000000000000000}
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_run_minutes", "max_tool_calls"],
+      "properties": {
+        "max_run_minutes": {"type": "integer", "minimum": 1, "maximum": 10080},
+        "max_tool_calls": {"type": "integer", "minimum": 1, "maximum": 100000}
+      }
+    },
+    "artifact": {
+      "description": "External agents only: the version that was reviewed and where its code review is.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "review_url"],
+      "properties": {
+        "version": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:+-]{0,127}$"},
+        "review_url": {"type": "string", "pattern": "^https://[^\\s]{1,500}$"}
+      }
+    },
     "allowed_delegates": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
     "max_delegation_depth": {"type": "integer", "minimum": 0, "maximum": 5},
     "model_tier_hint": {"enum": ["small", "mid", "frontier"]}
-  }
+  },
+  "if": {"properties": {"runtime": {"const": "external"}}, "required": ["runtime"]},
+  "then": {},
+  "else": {"required": ["system_prompt"], "properties": {"local_tools": false, "artifact": false}}
 }

@@ -5,3 +5,10 @@ description: The dual-LLM extractor's verified system prompt (internal/orchestra
 system_prompt:
   ref: prompts/surya-quarantine.md
 tools: []
+purpose: Extracts bounded data from untrusted tool output for the agents of the quick start.
+owner:
+  team: surya-quickstart
+  contact: quickstart@example.com
+  operators: [quickstart-seed]
+budget: {monthly_limit_micro_usd: 10000000, per_run_limit_micro_usd: 1000000}
+limits: {max_run_minutes: 60, max_tool_calls: 1}

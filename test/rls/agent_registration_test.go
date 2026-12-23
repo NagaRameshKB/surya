@@ -1,0 +1,75 @@
+//go:build rls
+
+package rls
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// seedRegistration adds an agent record, a current release and a name to seedM5's rows.
+func seedRegistration(t *testing.T, w *world, tenant, env string) {
+	t.Helper()
+	seedM5(t, w, tenant, env)
+	for _, s := range []string{
+		`INSERT INTO surya.agent_registry (tenant_id, environment_id, name, pack_name, commit_sha, bundle_digest, record, key_id, signature)
+		 VALUES ($1::uuid, $2::uuid, 'triage', 'p', repeat('c', 40), 'sha256:' || repeat('d', 64), '{}', 'k', decode(repeat('00', 64), 'hex'))`,
+		`INSERT INTO surya.release_current (tenant_id, environment_id, pack_name, release_id)
+		 SELECT tenant_id, environment_id, 'p', id FROM surya.release_history WHERE tenant_id = $1::uuid AND environment_id = $2::uuid`,
+		`INSERT INTO surya.release_names (tenant_id, kind, name, repository_id)
+		 SELECT tenant_id, 'agent', 'triage', 1 FROM surya.environments WHERE tenant_id = $1::uuid AND id = $2::uuid`,
+	} {
+		if _, err := w.db.Admin.Exec(context.Background(), s, tenant, env); err != nil {
+			t.Fatalf("seed: %v\n%s", err, s)
+		}
+	}
+}
+
+func TestAgentRegistrationIsolated(t *testing.T) {
+	w := setup(t)
+	seedRegistration(t, w, w.a, w.envA["testing"])
+	for name, c := range map[string]struct {
+		tenant, env       string
+		inEnv, tenantWide int
+	}{
+		"owner env":        {w.a, w.envA["testing"], 1, 1},
+		"same tenant prod": {w.a, w.envA["prod"], 0, 1},
+		"other tenant":     {w.b, w.envB["prod"], 0, 0},
+		"unset":            {"-", "", 0, 0},
+	} {
+		_ = w.as(t, c.tenant, c.env, func(tx pgx.Tx) error {
+			for tbl, want := range map[string]int{"agent_registry": c.inEnv, "release_current": c.inEnv, "release_names": c.tenantWide} {
+				if n := count(t, tx, tbl); n != want {
+					t.Errorf("%s: %s has %d visible rows, want %d", name, tbl, n, want)
+				}
+			}
+			return nil
+		})
+	}
+}
+
+func TestAgentRegistrationCannotBeMovedOrErased(t *testing.T) {
+	w := setup(t)
+	seedRegistration(t, w, w.a, w.envA["testing"])
+	for name, c := range map[string]struct{ sql, want string }{
+		"erase a record":         {`DELETE FROM surya.agent_registry`, "permission denied"},
+		"rename a record":        {`UPDATE surya.agent_registry SET name = 'other'`, "permission denied"},
+		"move a record":          {`UPDATE surya.agent_registry SET environment_id = '` + w.envA["prod"] + `'`, "permission denied"},
+		"take a name":            {`UPDATE surya.release_names SET repository_id = 2`, "permission denied"},
+		"free a name":            {`DELETE FROM surya.release_names`, "permission denied"},
+		"rename a current pack":  {`UPDATE surya.release_current SET pack_name = 'q'`, "permission denied"},
+		"register in prod":       {`INSERT INTO surya.agent_registry SELECT tenant_id, '` + w.envA["prod"] + `', name, pack_name, commit_sha, bundle_digest, record, key_id, signature FROM surya.agent_registry`, "row-level security"},
+		"name in another tenant": {`INSERT INTO surya.release_names VALUES ('` + w.b + `', 'agent', 'x', 1)`, "row-level security"},
+	} {
+		err := w.as(t, w.a, w.envA["testing"], func(tx pgx.Tx) error {
+			_, err := tx.Exec(context.Background(), c.sql)
+			return err
+		})
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

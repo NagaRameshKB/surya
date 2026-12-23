@@ -10,3 +10,10 @@ tools:
     force_hitl: true
 max_delegation_depth: 0
 model_tier_hint: small
+purpose: Reads a service's metrics and proposes a restart, under human approval, when it is unhealthy.
+owner:
+  team: core-ops
+  contact: core-ops@example.com
+  operators: [core-ops-operator]
+budget: {monthly_limit_micro_usd: 10000000, per_run_limit_micro_usd: 1000000}
+limits: {max_run_minutes: 60, max_tool_calls: 100}
