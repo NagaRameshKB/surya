@@ -12,9 +12,9 @@ within each section. Last updated: 2026-12-23.
   logins per external agent (`agent_logins`, migration 0018), `agent_registration` `report` /
   `required` per environment, unregistered callers refused, `agent_runtime` tokens refused. 2b merged
   (PR #111): recorded tools only, run id and reviewed version required, offered functions
-  checked. 2c in review: each agent's own month and run budget, `max_run_minutes` and
+  checked. 2c merged (PR #112): each agent's own month and run budget, `max_run_minutes` and
   `max_tool_calls` end a run, `PUT /v1/agents/{name}/budget` lowers a month (migration 0019).
-  2d: `requires` in `domainpack.v1` for tools of other packs, refused after a change, affected agents
+  2d in review: `requires` in `domainpack.v1` for tools of other packs, refused after a change, affected agents
   shown to the owner. Next: the list of unregistered logins (2e). Phases 1 to 5 should merge by about
   22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.
