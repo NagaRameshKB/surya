@@ -95,7 +95,36 @@ func (r *Resolver) read(ctx context.Context, tx pgx.Tx, p tenancy.Principal) (au
 	case !a.Registered() || a.External() != external:
 		return authz.Agent{}, nil
 	}
-	return authz.Agent{Name: a.Name, HasPrompt: a.SystemPrompt.Ref != ""}, nil
+	return facts(a), nil
+}
+
+// facts is what the policy and the gateways need of a's record.
+func facts(a Agent) authz.Agent {
+	f := authz.Agent{
+		Name: a.Name, External: a.External(), HasPrompt: a.SystemPrompt.Ref != "",
+		Tools: []string{}, Functions: append([]string{}, a.LocalTools...), ForceHITL: map[string]bool{},
+	}
+	for _, t := range a.Tools {
+		f.Tools = append(f.Tools, t.Tool)
+		f.Functions = append(f.Functions, strings.Replace(t.Tool, "/", "__", 1))
+		if t.ForceHITL {
+			f.ForceHITL[t.Tool] = true
+		}
+	}
+	if a.Artifact != nil {
+		f.Version = a.Artifact.Version
+	}
+	return f
+}
+
+// BuiltIn resolves the agent name that SURYA runs itself, for a caller about to start it.
+func (r *Resolver) BuiltIn(ctx context.Context, name string) (authz.Agent, error) {
+	p, err := tenancy.From(ctx)
+	if err != nil {
+		return authz.Agent{}, err
+	}
+	p.Issuer, p.Subject, p.Roles = "surya://orchestrator", "agent:"+name, []string{tenancy.RoleAgentRuntime}
+	return r.Lookup(tenancy.WithPrincipal(ctx, p))
 }
 
 func (r *Resolver) now() time.Time {

@@ -24,6 +24,12 @@ type Resource struct {
 	RequestedBy              string `json:"requested_by,omitempty"`
 	HITLApproved             bool   `json:"hitl_approved,omitempty"` // a consumed human approval backs this write
 	Agent                    string `json:"agent,omitempty"`         // the agent name the caller claims (from the request)
+	// What a registered agent's call is about; the policy holds it against the agent's record.
+	Tool      string   `json:"tool,omitempty"`      // full registry name
+	Listing   bool     `json:"listing,omitempty"`   // tools/list: the gateway filters the answer by the record
+	Functions []string `json:"functions,omitempty"` // tool definitions offered to a model
+	RunID     string   `json:"run_id,omitempty"`    // a run already confirmed as the caller's
+	Version   string   `json:"version,omitempty"`   // the version an external agent says it runs
 }
 
 // Decision is the policy outcome.
@@ -54,8 +60,18 @@ type Agent struct {
 	Registration string `json:"registration"` // the environment's setting: report | required
 	Name         string `json:"name"`         // "" when the login belongs to no registered agent
 	Tampered     bool   `json:"tampered"`     // a stored row exists but its signature does not verify
-	HasPrompt    bool   `json:"-"`            // the reviewed record has a system prompt
+	External     bool   `json:"external"`
+	// From the reviewed record: registry tools, the function names a model may be offered
+	// (those tools as server__tool, and the declared local ones), and the reviewed version.
+	Tools     []string        `json:"tools"`
+	Functions []string        `json:"functions"`
+	Version   string          `json:"version"`
+	HasPrompt bool            `json:"-"`
+	ForceHITL map[string]bool `json:"-"` // tools that always need a person for this agent
 }
+
+// Enforced reports whether the environment holds the agent to its record.
+func (a Agent) Enforced() bool { return a.Registration == "required" && a.Name != "" }
 
 // AgentLookup resolves the caller in ctx to its registered agent.
 type AgentLookup func(ctx context.Context) (Agent, error)

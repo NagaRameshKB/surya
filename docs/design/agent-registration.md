@@ -369,3 +369,15 @@ First part, logins and refusal:
   serves the agent without a prompt if it has none.
 - **Opening an environment** is a separate call by two admins (`POST /v1/environments/{name}/open`);
   an environment document cannot do it.
+
+Second part, tools and runs:
+
+- **Held to the record only where required.** The tool list, run id, offered functions and version
+  apply in `required` environments, so a `report` environment changes nothing for a running agent.
+  `force_hitl` applies wherever a registered agent is recognised, because it can only tighten.
+- **A call that does not say what it is for is refused.** The gateways pass the tool and the run to
+  the policy; a missing one counts as not allowed.
+- **Function names.** A registry tool `server/tool` is offered to a model as `server__tool`.
+- **New client runs** ask the kill switch and the governor first, in every environment.
+- **Built-in agents over A2A** get their tools from the record in `required` environments. An
+  unregistered or edited one is refused before a task exists.

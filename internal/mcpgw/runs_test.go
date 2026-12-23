@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/runs"
 )
@@ -30,9 +31,9 @@ func TestClientRunsAreCheckedAndScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := &runs.Store{DB: f.db.App, Authz: az}
+	st := &runs.Store{DB: f.db.App, Authz: az, Halt: openPlane{}, Governor: openPlane{}}
 	f.gw.Runs = st
-	r, err := st.Register(bot, "w")
+	r, err := st.Register(bot, "w", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,3 +86,11 @@ func TestClientRunsAreCheckedAndScope(t *testing.T) {
 type downRuns struct{}
 
 func (downRuns) Check(context.Context, string) error { return runs.ErrUnavailable }
+
+type openPlane struct{}
+
+func (openPlane) Halted(context.Context) error { return nil }
+
+func (openPlane) Check(context.Context, suryav1.TelemetryKind, string, string, string, []string) error {
+	return nil
+}

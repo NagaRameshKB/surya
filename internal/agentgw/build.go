@@ -90,7 +90,8 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 		return nil, err
 	}
 	agentReg := &agents.Registry{DB: d.DB, Keys: keys}
-	az.Agents = (&agents.Resolver{Registry: agentReg, Setting: profiles.Registration}).Lookup
+	resolver := &agents.Resolver{Registry: agentReg, Setting: profiles.Registration}
+	az.Agents = resolver.Lookup
 	rec := audit.Recorder{DB: d.DB}
 	b := &Built{HITL: &hitl.Store{DB: d.DB, Authz: az, TTL: time.Duration(cfg.HITLTTLSeconds) * time.Second}}
 	b.Traces, b.OTLP = buildTraces(ctx, cfg, d)
@@ -113,7 +114,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	}
 	bindSecrets(cfg, broker, profiles, secretsClient)
 	go broker.RunReaper(ctx, reaperInterval(cfg), func(err error) { d.Log.Error("secret lease reaper", "err", err.Error()) })
-	b.Runs = &runs.Store{DB: d.DB, Authz: az}
+	b.Runs = &runs.Store{DB: d.DB, Authz: az, Halt: d.Plane.State, Governor: d.Plane.Bus}
 	b.MCP = &mcpgw.Gateway{
 		Registry: reg, Authz: az, Approvals: b.HITL, Runs: b.Runs,
 		Leases: broker, Audit: rec, Upstream: mcpgw.NewUpstream(up), Backends: backends, Protocols: protocols,
@@ -181,7 +182,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 		if d.Runs == nil {
 			return nil, errors.New("agentgw: a2a requires temporal")
 		}
-		if b.A2A, err = buildA2A(cfg, d, az, rec); err != nil {
+		if b.A2A, err = buildA2A(cfg, d, az, rec, resolver); err != nil {
 			return nil, err
 		}
 		b.A2A.Routes(mux, d.Authn)
@@ -190,7 +191,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	return b, nil
 }
 
-func buildA2A(cfg Config, d Deps, az *authz.Authorizer, rec audit.Recorder) (*a2agw.Server, error) {
+func buildA2A(cfg Config, d Deps, az *authz.Authorizer, rec audit.Recorder, records *agents.Resolver) (*a2agw.Server, error) {
 	a := cfg.A2A
 	raw, err := devmode.Secret(a.CardKeyEnv, d.Getenv(a.CardKeyEnv), cfg.Development)
 	if err != nil {
@@ -213,7 +214,7 @@ func buildA2A(cfg Config, d Deps, az *authz.Authorizer, rec audit.Recorder) (*a2
 	}
 	return &a2agw.Server{
 		DB: d.DB, Authz: az, Audit: rec, Runs: d.Runs, Agent: a.Agent,
-		AllowedTools: a.AllowedTools, ForceHITLTools: a.ForceHITLTools, Card: card, Log: d.Log,
+		Records: records, AllowedTools: a.AllowedTools, ForceHITLTools: a.ForceHITLTools, Card: card, Log: d.Log,
 		Halt: d.Plane.State, Governor: d.Plane.Bus,
 	}, nil
 }

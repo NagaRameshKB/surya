@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"slices"
 	"time"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
@@ -183,7 +184,7 @@ func (g *Gateway) list(ctx context.Context, server string) (any, *rpcError) {
 		return nil, rpcErr(codeForbidden, "not permitted", nil)
 	}
 	d, err := g.Authz.Decide(ctx, "tool.call.read", authz.Resource{
-		TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID, EnvKind: pr.EnvKind,
+		TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID, EnvKind: pr.EnvKind, Listing: true,
 	})
 	if err != nil {
 		return nil, rpcErr(codeUnavailable, "policy unavailable", nil)
@@ -199,6 +200,9 @@ func (g *Gateway) list(ctx context.Context, server string) (any, *rpcError) {
 	}
 	out := make([]map[string]any, 0, len(ts))
 	for _, t := range ts {
+		if d.Agent.Enforced() && !slices.Contains(d.Agent.Tools, t.Name) {
+			continue // an agent sees only what it was reviewed for
+		}
 		out = append(out, map[string]any{
 			"name": shortName(t.Name), "description": t.Description, "inputSchema": tools.WithoutHeaderParams(t.InputSchema),
 			"annotations": map[string]bool{"readOnlyHint": t.AccessMode == "read", "destructiveHint": t.Destructive},

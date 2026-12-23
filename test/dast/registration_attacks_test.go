@@ -29,12 +29,22 @@ func TestUnregisteredAgentsRefusedByModelGateway(t *testing.T) {
 	reg := &agents.Registry{DB: tg.db.App, Keys: keys}
 	admin := regtest.Ctx(ids[0], ids[1], "dev", "admin", "tenant_admin")
 	for _, a := range []string{"refunds", "payroll"} {
-		regtest.RegisterAgent(t, admin, reg, priv, "p", regtest.ExternalAgent(a))
+		regtest.RegisterAgent(t, admin, reg, priv, "p", regtest.ExternalAgent(a, "pay/read"))
 		regtest.BindLogin(t, admin, reg, priv, a, tg.is.URL, "svc-"+a)
 	}
 	tok := func(tenant, sub string, roles ...string) string {
 		return tg.token(tenant, roles, map[string]any{"sub": sub})
 	}
+	run := func(subject string) map[string]string { // a run as surya-agentgw records it
+		id := ""
+		if err := tg.db.Admin.QueryRow(context.Background(), `INSERT INTO surya.agent_runs (tenant_id, environment_id, id, agent,
+			requested_by, state, kind, started_at, updated_at) VALUES ($1, $2, gen_random_uuid(), 'a', $3, 'TASK_STATE_WORKING', 'client', now(), now())
+			RETURNING id::text`, ids[0], ids[1], subject).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return map[string]string{"X-Surya-Run-Id": id}
+	}
+	mine, stolen := run("svc-refunds"), run("svc-payroll")
 	tg.db.RequireRegistration(t, ids[1]) // before acme's first call: a gateway may trust the old setting for 10 s
 	before := tg.calls("local-up") + tg.calls("hardened-up")
 	for name, c := range map[string]struct {
@@ -46,6 +56,8 @@ func TestUnregisteredAgentsRefusedByModelGateway(t *testing.T) {
 		"claims a registered name":  {tok("acme", "stranger", "agent_client"), map[string]string{"X-Surya-Agent": "refunds"}, 403},
 		"a person":                  {tok("acme", "ann", "tenant_admin"), nil, 403},
 		"another agent's name":      {tok("acme", "svc-refunds", "agent_client"), map[string]string{"X-Surya-Agent": "payroll"}, 403},
+		"no run":                    {tok("acme", "svc-refunds", "agent_client"), nil, 403},
+		"another agent's run":       {tok("acme", "svc-refunds", "agent_client"), stolen, 403},
 		"extra role on the login":   {tok("acme", "svc-refunds", "agent_client", "operator"), nil, 403},
 		"orchestrator role":         {tok("acme", "agent:refunds", "agent_runtime"), nil, 401},
 		"orchestrator role as well": {tok("acme", "svc-refunds", "agent_client", "agent_runtime"), nil, 401},
@@ -54,10 +66,19 @@ func TestUnregisteredAgentsRefusedByModelGateway(t *testing.T) {
 			t.Errorf("%s: %d %s", name, r.status, r.body)
 		}
 	}
+	for fn, want := range map[string]int{"pay__read": 200, "pay__issue": 403, "shell": 403} {
+		body := strings.Replace(ask, `"max_tokens"`, `"tools":[{"type":"function","function":{"name":"`+fn+`","parameters":{"type":"object"}}}],"max_tokens"`, 1)
+		if r := tg.chat(tok("acme", "svc-refunds", "agent_client"), body, mine); r.status != want {
+			t.Errorf("function %s offered: %d %s", fn, r.status, r.body)
+		}
+		if want == 200 {
+			before = tg.calls("local-up") + tg.calls("hardened-up")
+		}
+	}
 	if n := tg.calls("local-up") + tg.calls("hardened-up") - before; n != 0 {
 		t.Fatalf("refused callers reached a model %d times", n)
 	}
-	if r := tg.chat(tok("acme", "svc-refunds", "agent_client"), ask, nil); r.status != 200 {
+	if r := tg.chat(tok("acme", "svc-refunds", "agent_client"), ask, mine); r.status != 200 {
 		t.Fatalf("registered agent refused: %d %s", r.status, r.body)
 	}
 	if r := tg.chat(tok("acme", "stranger", "agent_client"), ask, nil); r.status != 403 {
@@ -113,10 +134,26 @@ func TestUnregisteredAgentsRefusedByAgentGateway(t *testing.T) {
 	if r := at.send("POST", "/v1/runs", bot, "application/json", `{"agent":"payroll"}`, nil); r.status != 403 {
 		t.Errorf("run under another agent's name: %d", r.status)
 	}
-	if r := at.send("POST", "/v1/runs", bot, "application/json", `{}`, nil); r.status != 201 || !strings.Contains(r.body, `"agent":"refunds"`) {
-		t.Errorf("own run: %d %s", r.status, r.body)
+	for _, body := range []string{`{}`, `{"version":"v2"}`} {
+		if r := at.send("POST", "/v1/runs", bot, "application/json", body, nil); r.status != 403 {
+			t.Errorf("run of an unreviewed version %s: %d", body, r.status)
+		}
 	}
-	if c, _ := rpcCode(at.mcp(bot, "read_metrics", "read_metrics", `{"service":"checkout"}`, nil)); c != 0 {
+	r := at.send("POST", "/v1/runs", bot, "application/json", `{"version":"v1"}`, nil)
+	if r.status != 201 || !strings.Contains(r.body, `"agent":"refunds"`) {
+		t.Fatalf("own run: %d %s", r.status, r.body)
+	}
+	meta := map[string]string{"dev.surya/runId": field(r, "run_id")}
+	if c, _ := rpcCode(at.mcp(bot, "read_metrics", "read_metrics", `{"service":"checkout"}`, nil)); c != -32012 {
+		t.Errorf("call without a run: %d", c)
+	}
+	if c, _ := rpcCode(at.mcp(bot, "restart_service", "restart_service", `{"service":"checkout"}`, meta)); c != -32012 {
+		t.Errorf("tool outside the record: %d", c)
+	}
+	if l := list(bot); strings.Contains(l.body, "restart_service") || !strings.Contains(l.body, "read_metrics") {
+		t.Errorf("listed tools are not the record's: %s", l.body)
+	}
+	if c, _ := rpcCode(at.mcp(bot, "read_metrics", "read_metrics", `{"service":"checkout"}`, meta)); c != 0 {
 		t.Errorf("registered agent refused: %d", c)
 	}
 }
