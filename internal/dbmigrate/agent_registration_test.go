@@ -8,7 +8,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/NagaRameshKB/surya/internal/dbmigrate"
 	"github.com/NagaRameshKB/surya/internal/testpg"
 	"github.com/NagaRameshKB/surya/migrations"
 )
@@ -46,15 +45,11 @@ func TestAgentRegistrationBackfill(t *testing.T) {
 			before[n] = &fstest.MapFile{Data: raw}
 		}
 	}
-	if _, err := dbmigrate.Apply(ctx, conn, before); err != nil {
-		t.Fatal(err)
-	}
+	testpg.Migrate(t, conn, before)
 	if _, err := conn.Exec(ctx, oldInstall); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dbmigrate.Apply(ctx, conn, migrations.FS); err != nil {
-		t.Fatal(err)
-	}
+	testpg.Migrate(t, conn, migrations.FS)
 	for what, c := range map[string]struct{ sql, want string }{
 		"current release": {`SELECT string_agg(c.pack_name || ' ' || h.action, ',') FROM surya.release_current c
 			JOIN surya.release_history h ON h.id = c.release_id`, "new-pack promote"},
