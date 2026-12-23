@@ -1,10 +1,14 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-22.
+within each section. Last updated: 2026-12-23.
 
 ## In flight
 
+- **Agent registration:** design proposed in `docs/design/agent-registration.md`, waiting for
+  approval. One reviewed record (owner, purpose, tools, budget) and one path for built-in and
+  external agents: registration, evaluation, security review, per-agent limits, monitoring and off
+  switch; packs of several teams in one environment. No code before approval.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22
   (`docs/design/compatibility-suite.md`): OpenAI, Gemini and Anthropic capped at $20 a month each,
   plus keyless Ollama; vLLM listed as not tested. PRs A, B and C built (PR #96):

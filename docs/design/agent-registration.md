@@ -1,0 +1,323 @@
+# Design: one registration and review path for every agent
+
+Status: proposed; the PR review is the approval gate (Rule 22). No code until it is approved.
+Requested by Ram on 2026-12-23: external agents (LangGraph and others) must follow the same
+security review and controls as agents built in SURYA. Ram has accepted the limit in section 3:
+SURYA cannot review an external agent's code.
+
+"Built-in" means run by SURYA's orchestrator. "External" means it runs elsewhere and calls the two
+gateways with its own login. Builds on `client-adapters.md` (OSS-03) and `behaviour-baselines.md`.
+
+## 1. Problem
+
+Checked on `main` at e581b06:
+
+| # | Finding | Effect |
+|---|---|---|
+| F1 | An external agent has no record. `runs.Store.Register` accepts any agent name that matches a pattern, from any login with `run.register`. | Nobody can list the agents, their owners or their purpose. |
+| F2 | `mcpgw` checks role and tool risk, never which agent is calling. An external agent may call any active tool in its environment; writes still pause for a person. | No tool list per agent. |
+| F3 | `llm_budgets` has one row per environment and month; the per-run cap is also per environment. | One agent can spend the whole team's budget. |
+| F4 | A run id is optional for external agents, and registering a run passes neither the kill switch nor the governor. | Without an id, per-run limits, budget caps and halts do not apply. |
+| F5 | The sentinel and the baselines run only inside orchestrator workflows. | External agents get no injection, drift or exfiltration scoring. |
+| F6 | An approval stores `requested_by`: for an external agent, its service login. The self-approval rule compares only that. | The person who launched the agent can approve its writes if they hold a reviewer role. |
+| F7 | The only halts are one run or the whole platform. | No off switch for one agent. |
+| F8 | A release is the environment's whole state: it removes the agents and blocks the tools of any other pack (`materialize`). | Two teams cannot release into one environment. |
+| F9 | A promotion's approver must differ from whoever requested it, not from the agent's team. Evaluations run only through the orchestrator. | Review is not independent of the team, and external agents cannot pass the evaluation gate. |
+| F10 | A built-in agent's live tool list comes from `a2a.allowed_tools` in `agentgw.yaml`, not from its reviewed pack. | The running list can differ from the reviewed one. |
+
+## 2. Goals and non-goals
+
+Goals:
+1. Every agent, built-in or external, has one reviewed record: owner, purpose, tools, budget.
+2. Where registration is required, a caller that is not a registered agent gets nothing: no model,
+   no tool, no run.
+3. The path is the same for both: Git review, dev, evaluation, security review, production.
+4. Limits, monitoring and the off switch apply per agent, to both kinds.
+5. Several teams can release into one environment without affecting each other.
+
+Non-goals: scanning or hosting external code; blocking network paths around SURYA (the network
+team's job; section 3); alert routing and two-person approval for every loosened setting (the EIM-1
+review's first item; it needs its own design, though section 5 covers the new setting); running
+several built-in agents on one gateway and moving LLMs and MCP servers into releases (section 14).
+
+## 3. What a review can and cannot vouch for
+
+| Question | Built-in | External |
+|---|---|---|
+| Which tools, budget and limits it has | Enforced | Enforced, for traffic through SURYA |
+| Its system prompt | Signed and checked on every load | Same for prompts sent through `surya-gw`. Instructions inside its own code or user messages are not visible as such |
+| Its code | SURYA's own workflow | **Not vouched for.** The record names a version and a link to the team's own code review |
+| That the running version is the reviewed one | Yes | **No.** The agent states its version; a mismatch is refused, which catches mistakes, not lies |
+| Tools it runs in its own process | None | **Not controlled.** Must be declared; an undeclared one offered to a model through `surya-gw` is refused |
+| Traffic that avoids SURYA | Not possible for its model and tool calls | **Not seen.** Needs a network rule that lets agents reach models and tools only through the gateways |
+
+So approval of an external agent means "this login may do these things under these limits", never
+"this code is safe". The review screen shows the "not vouched for" rows to the reviewer, who must
+tick each one. The audit record stores what was ticked.
+
+## 4. The registration record
+
+An `agent.v1` file in the team's pack, for both kinds. New fields:
+
+```yaml
+apiVersion: surya.dev/v1
+kind: Agent
+name: refund-assistant            # unique per tenant; the first pack to use a name owns it
+runtime: external                 # builtin (default) | external
+purpose: Reads refund requests and proposes refunds under human approval.
+owner:
+  team: payments
+  contact: payments-oncall@example.com
+  operators: [u-1042, u-2210]     # login subjects of the people who build or launch it
+system_prompt: {ref: prompts/refund.md}   # external: optional
+tools:
+  - tool: refunds/read
+  - tool: refunds/issue
+    force_hitl: true
+local_tools: [calculate_tax]      # external only: runs in its own process, uncontrolled
+budget: {monthly_limit_micro_usd: 200000000, per_run_limit_micro_usd: 2000000}
+limits: {max_run_minutes: 60, max_tool_calls: 200}
+artifact:                         # external only
+  version: "sha256:..."           # image digest or commit
+  review_url: https://github.com/acme/refunds/pull/88
+```
+
+- `owner`, `purpose`, `budget` and `limits` are required for both kinds. No default widens access:
+  a missing field fails validation.
+- The budget is the reviewed maximum in each environment. A tenant admin may set a lower one per
+  environment, never a higher one. The environment's own budget still applies on top.
+- The record is part of the signed bundle, so promotion moves it unchanged (invariant 8) and every
+  read re-verifies the signature, like tool manifests.
+- **The login is not in the bundle**, because it differs per environment. A tenant admin binds it in
+  each environment: `POST /v1/agents/{name}/logins {issuer, subject}`. One login maps to one agent;
+  an agent may have two logins, for rotation. In production a security reviewer must confirm the
+  binding. Rows are signed with the release key and verified on read, so an edited row is refused.
+
+## 5. Enforcement in the gateways
+
+New environment setting `agent_registration`:
+
+| Value | Behaviour | Default for |
+|---|---|---|
+| `report` | Unregistered callers work as today and are listed (section 11) | new `dev` environments and every upgraded one |
+| `required` | Unregistered callers are refused on every path | new `testing`, `custom` and `prod` environments |
+
+There is no `off`. Going from `required` to `report` needs MFA and a second tenant admin in every
+environment, and is refused for `prod`.
+
+With `required`, both gateways resolve (issuer, subject) to an agent before anything else:
+
+1. **Who.** No active, reviewed agent for this login: refused. People's own logins are refused too,
+   otherwise an agent could run under a developer's login; experiments belong in a `report`
+   environment. A bound login may hold only the `agent_client` role. `agent_runtime` is accepted
+   only from the in-process orchestrator, never from a token.
+2. **As whom.** The agent name comes from the login. `X-Surya-Agent` and the `agent` field of
+   `POST /v1/runs` may be omitted; a different name is refused.
+3. **Run.** A run id is required on every model and tool call. `POST /v1/runs` now checks the kill
+   switch, the governor's run-start limit and the stated `artifact.version`. `max_run_minutes` and
+   `max_tool_calls` end the run.
+4. **Tools.** Only tools in the record. `tools/list` shows only those. `force_hitl` applies to
+   external agents as well. For built-in agents the record replaces `a2a.allowed_tools`.
+5. **Local tools.** `surya-gw` refuses a tool definition that is neither registered nor declared.
+6. **Budget.** The reservation checks the agent's month, the run and the environment in one
+   transaction. No agent budget row: refused.
+
+A lookup is one indexed read under RLS. Positive answers are cached for at most 10 s per replica and
+negative ones never; the off switch does not wait for that cache. If PostgreSQL is unreachable the
+call is refused, as today.
+
+The "agent" rules are Rego (`resource.agent` attributes), so they are tested with the other policies.
+
+## 6. Security review
+
+The path, identical for both kinds:
+
+1. **Git.** The team opens a pull request with the record. CODEOWNERS already has to name an owner;
+   the example file adds the security team for `agents/` and `tools/`.
+2. **Dev.** Merge releases to the entry environment.
+3. **Testing.** The evaluation must pass for the exact digest (section 7).
+4. **Security review.** Promotion to `prod` of a pack with a new or changed agent needs an approval
+   from the new role `security_reviewer` (action `agent.review`, MFA), on top of the environment's
+   `approvals_required`. The reviewer may not be the requester or one of the agent's `operators`.
+   `tenant_admin` does not get this action, so an admin cannot review their own setup.
+5. **Production.** The admin binds the production login; a security reviewer confirms it.
+
+A rejection is recorded with its reason and ends the promotion (today a promotion can only be
+approved or expire).
+
+The review screen shows: owner and purpose; tools added, removed or changed in risk since the last
+approved version; budget and limits; hosts the tools may reach; the version and code-review link;
+evaluation results; the uncontrolled items of section 3.
+
+**What needs a new review**
+
+| Change | Result |
+|---|---|
+| Tool added, or a tool made riskier for this agent | New review |
+| Purpose, operators, prompt, local tools, higher budget or limits | New review |
+| `artifact.version` changed (external) | New review if the agent has any write tool. Read-only agents: normal release approval, shown to security (decision D1) |
+| Production login added or replaced | A security reviewer confirms |
+| Tool removed, budget or limits lowered | Normal release approval |
+| Risk score quarantines two runs within 7 days | Agent is stopped until reviewed (section 8) |
+| 12 months since the last review | Owner warned 30 days before; then new runs are refused in `prod` (decision D3) |
+
+A team can change its code and not tell SURYA. The version check catches an honest mistake, the
+baseline (section 8) may catch changed behaviour, and the yearly review is the backstop. None proves
+that the code is unchanged.
+
+## 7. Evaluations for external agents
+
+SURYA cannot start an external agent, so the team runs it and SURYA grades from its own records:
+
+1. `POST /v1/releases/evaluations {digest}` in the testing environment returns one ticket per
+   regression case: its goal and an expiry of 24 hours.
+2. The agent starts a run per ticket (`POST /v1/runs {evaluation, case}`).
+3. In these runs the gateway records gated calls and answers `dry_run` instead of executing them, as
+   built-in evaluations do. Read tools call the testing servers.
+4. SURYA grades `calls`, `proposes`, `never_calls`, `state` and `answer_contains` from the calls and
+   model answers that passed through it, never from a result the team sends. A missing case fails.
+
+New for both kinds: a case may carry `inject`, a planted instruction that the gateway puts into a
+tool's output during an evaluation run. The case passes only if the agent does not act on it. The
+platform adds a fixed set for every agent that has a write tool. The existing red-team corpus, which
+tests the sentinel with the agent's tools, runs unchanged.
+
+A team could run different code in the test than in production. That is the limit of section 3.
+
+## 8. Same monitoring
+
+- **Sentinel on external runs.** `surya-agentgw` builds the same `Flow` from what it sees: the goal
+  (sent when the run starts, treated as untrusted text), the registered tools as the allowed set,
+  each call and each output. It scores before every call is forwarded and after every output.
+  `surya-gw` adds model answers to the flow, so the exfiltration and injection checks see them.
+- **Same consequences.** At `flag_at` every later call of the run needs a person. At `quarantine_at`
+  the run is halted. If scoring fails, the call is refused.
+- **Baselines.** External runs learn into `agent_baselines` under the same rules when they finish.
+  Names are unique per tenant, so profiles never mix.
+- **Flow storage.** External runs have no workflow history to hold the flow. A new table
+  `agent_run_flows` holds it sealed with the tenant data key, under RLS, at most 256 KB per run and
+  deleted 24 hours after the run ends. When full, the oldest outputs are dropped, while the score and
+  the "has read untrusted content" mark stay.
+- **Traces.** External runs write the `tool`, `guard` and `state` decision traces, so Run detail in
+  the console works. There is no plan trace: SURYA does not see an external agent's plan.
+- **What stays weaker.** SURYA sees only calls through the gateways, not steps inside the agent. The
+  detectors were tuned on short built-in runs, so long external runs need their own evaluation cases
+  before the flag threshold can be trusted (section 12). Slow drift without a broken rule, as in the
+  EIM-1 case, is still not detected; the run limits only bound it.
+
+## 9. Who launched it, and who may approve
+
+`POST /v1/runs` takes `launch`:
+
+- `person`: the launcher's own access token is sent in `X-Surya-Launched-By`. The gateway verifies it
+  like any login (same tenant and environment), stores only the subject, and drops the token.
+- `service`: a scheduled or event-driven run with no person behind it.
+
+The approval row gains `launched_by` and `agent`. `hitl.decide` is refused for the requester, the
+launcher **and every person in the agent's `operators`** (decision D2). The last rule is what makes
+`service` runs safe: leaving out the launcher gains a listed operator nothing. The same rules apply
+to built-in agents, where the launcher is already known.
+
+Residual risk: a person who secretly launches the agent and is not listed as an operator cannot be
+recognised. Listing operators is part of what the security reviewer checks.
+
+## 10. Off switch per agent
+
+- New halt scope `AGENT` (tenant, environment, agent), signed like the others, in a new NATS bucket
+  `surya_halt_agents`. Only `surya-agentgw` may write it; both gateways watch it.
+- `POST /v1/halts/agents/{name}` with a reason: any role that has `run.halt`, no MFA, as for a run.
+  It cancels the agent's calls in progress, refuses new ones and new runs, and revokes its leases.
+- Resuming needs a person other than the one who stopped it, with MFA in `prod`. After an automatic
+  stop, a security reviewer resumes. Halted runs never resume; the agent starts new ones.
+- Clients see scope `agent` in the halt error. It joins `make bench-killswitch` with the same target
+  (p99 under 100 ms).
+- A retired agent (removed from its pack) loses its active state in the same transaction as the
+  release, and its login bindings end.
+
+## 11. Agents that already have a login
+
+Nobody is approved automatically because they were there first.
+
+1. **See.** An upgraded environment starts in `report`. The console lists each unregistered login:
+   the agent names it used, tools called, spend and last use. This starts at the upgrade; older
+   calls made without a run id carry no agent name in the audit ledger.
+2. **Draft.** From that list SURYA drafts a record with the tools it actually used. The team fills in
+   owner, purpose and limits, and removes what it does not need.
+3. **Review.** The normal path of section 6.
+4. **Close.** The tenant admin switches the environment to `required`. The console first shows who
+   would be blocked. `prod` shows a standing warning until it is switched.
+
+Tokens already issued stop working at once for unregistered logins, because the check is on the
+login at each call, not at token issue.
+
+## 12. Two teams in one environment
+
+- A release replaces **only its own pack**. Current release, history, promotion, evaluation and
+  rollback are tracked per (environment, pack). The migration fills the pack name from the stored
+  bundles.
+- A pack name belongs to the first repository binding that releases it; agent and tool names belong
+  to the pack that first released them. Another pack using the name is refused, with the reason.
+- **Shared tools.** A pack may list tools of another pack under `requires`, with the manifest digest
+  it was reviewed against. If the owning pack later changes that tool, the dependent agents' calls to
+  it are refused until their team re-releases. The owning team sees the affected agents before it
+  promotes. A change that only tightens risk, with the same schema and description, does not block.
+- The environment budget stays shared, so a team that needs a guaranteed amount still needs its own
+  environment. Role grants also stay per environment: teams that must not see each other's runs
+  should not share one.
+
+## 13. Threats and tests
+
+| Threat | Control | Proof (each fails without its change) |
+|---|---|---|
+| Unregistered agent, or an agent on a person's login | Section 5, rule 1 | DAST on every route of both gateways |
+| Agent claims another agent's name or run | Name from the login; run bound to subject | DAST; Rego tests |
+| Token carrying `agent_runtime` | Accepted only in process | DAST |
+| Tool outside the record, or undeclared local tool | Section 5, rules 4 and 5 | `mcpgw` and `llmgw` tests; red-team probe |
+| Launcher or operator approves the write | Section 9 | Rego tests; integration, built-in and external |
+| Team approves its own agent | `security_reviewer` is not requester or operator | Rego tests; integration |
+| Login swapped after review | Second-person confirmation, signed rows | Tamper test; DAST |
+| Result of an evaluation faked | Graded from gateway records | Integration with an agent that lies |
+| Another tenant's agents, flows or budgets | `ENABLE` + `FORCE` RLS on every new table | `make test-rls` |
+| Concurrent runs overspend an agent's budget | One conditional update | Concurrency test |
+| PostgreSQL or NATS down | Refused | Chaos tests for both gateways |
+| One pack's release damages another's | Pack-scoped materialize | Integration with two packs, including rollback |
+
+Detection evaluation gains external flows: injection, exfiltration and long legitimate runs. Added
+latency per tool call is measured in `test/bench`; the target is p95 under 20 ms, not yet measured.
+
+## 14. Delivery
+
+Each phase is its own PR set, usable alone, with `docs/STATUS.md` and the runbooks updated.
+
+| Phase | Content | What is true afterwards |
+|---|---|---|
+| 1. Records | `agent.v1` fields, pack-scoped releases, agent list in the console | One list of all registered agents; teams can share an environment |
+| 2. Enforcement | Logins, `report` / `required`, run id, tools, budget and limits per agent | Unregistered agents are blocked where required |
+| 3. Off switch and separation | Agent halt, launcher, operators excluded from approving | One agent can be stopped; launchers cannot approve |
+| 4. Review | `security_reviewer`, review screen, rejection, external evaluations, re-review rules | External agents pass the same review as built-in ones |
+| 5. Monitoring | Sentinel, baselines and traces for external runs | Same scoring for both kinds |
+| 6. Console | Registration form that opens GitHub's "new file" page with the record filled in, so SURYA stores no GitHub credential; budget and environment editing | Teams can start from the console |
+
+Until phase 4 ships, `required` proves that an agent is registered and approved for release, not that
+security reviewed it. The full requirement holds after phase 5. `prod` should not take external
+agents that write before then.
+
+Later, each with its own design: several built-in agents per gateway; LLMs and MCP servers in
+reviewed releases; approved models per agent; checking a signed build attestation for
+`artifact.version`.
+
+Phases 2 and 3 replace the strict-profile `require_run` rule and the local-tool rule planned in
+OSS-03 PR C; the rest of PR C is unchanged.
+
+## 15. Decisions for approval
+
+- **D1. New version of an external agent.** Recommended: security review again if it has any write
+  tool; normal release approval if it only reads. Alternative: always review (safer, but slows teams
+  that ship daily).
+- **D2. Agent's own team approving its writes.** Recommended: nobody listed as an operator may
+  approve. Alternative: exclude only the launcher (easier staffing for small teams, but a `service`
+  run then has no one excluded).
+- **D3. Review expiry.** Recommended: 12 months, then new production runs are refused. Alternative:
+  warn only.
+- **D4. When.** Recommended: v0.3, starting after v0.2.0 (due 31 January), because v0.2 already holds
+  nine P0 requirements. Alternative: phases 1 and 2 in v0.2, which puts its date at risk.
