@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Turns the compatibility suite's result files into the published matrix (OSS-04):
 #   scripts/compat-report.sh <results dir> <output dir>
-# reads llm.json, llm-local.json and mcp.json, writes compat.json, README.md and compat.svg.
+# reads llm.json, llm-local.json, llm-vllm.json and mcp.json, writes compat.json, README.md and compat.svg.
 # Result files come from jobs that ran third-party code, so they are untrusted: they are checked
 # against a fixed shape, and every text is encoded before it is put into Markdown or SVG.
 # A missing or malformed file, or a job that failed without naming a failed check, becomes a
 # failed row: a run that broke can never look like a pass. JOB_RESULTS may give the results of
-# the jobs as "llm=success llm-local=failure mcp=success". RUN_URL is linked.
+# the jobs as "llm=success llm-local=failure llm-vllm=success mcp=success". RUN_URL is linked.
 set -euo pipefail
 in=${1:?results directory} out=${2:?output directory}
 mkdir -p "$out"
@@ -23,7 +23,7 @@ shape='
     and (.checks | all(.[]; (.status | IN("pass","pass_on_retry","fail","not_run","n/a")) and ((.note // "") | text(400))))))'
 
 suites=()
-for s in llm llm-local mcp; do
+for s in llm llm-local llm-vllm mcp; do
   job=$(tr ' ' '\n' <<<"${JOB_RESULTS:-}" | sed -n "s/^$s=//p")
   f="$in/$s.json" problem=""
   if [[ ! -f "$f" ]]; then problem="the job left no results"
@@ -38,14 +38,18 @@ for s in llm llm-local mcp; do
     suites+=("$(jq -c --arg s "$s" '{suite: $s, date, checks, rows: [.rows[] | {name, version, checks: (.checks | map_values({status, note: (.note // "")}))}]}' "$f")")
   fi
 done
-printf '%s\n' "${suites[@]}" | jq -s --arg run "${RUN_URL:-}" '{run: $run, suites: .}' > "$out/compat.json"
+# The local model servers run in a job each and share one table, unless one of them left no results.
+printf '%s\n' "${suites[@]}" | jq -s --arg run "${RUN_URL:-}" '
+  {run: $run, suites: (reduce .[] as $s ([];
+    if $s.suite == "llm-vllm" and .[-1].checks == $s.checks and .[-1].date == $s.date
+    then .[-1].rows += $s.rows else . + [$s] end))}' > "$out/compat.json"
 
 # enc encodes everything but letters, digits, space and "-", which is safe in both formats.
 lib='
   def enc: [explode[] | if . < 32 then 32 else . end
     | if (. >= 48 and . <= 57) or (. >= 65 and . <= 90) or (. >= 97 and . <= 122) or . == 32 or . == 45
       then [.] | implode else "&#\(.);" end] | join("");
-  def title: {"llm": "Model providers", "llm-local": "Local model servers", "mcp": "MCP servers"}[.];
+  def title: {"llm": "Model providers", "llm-local": "Local model servers", "llm-vllm": "Local model servers (vLLM)", "mcp": "MCP servers"}[.];
   def word: {"pass": "pass", "pass_on_retry": "pass (retry)", "fail": "FAIL", "not_run": "not run", "n/a": "n/a"}[.];'
 
 jq -r "$lib"'

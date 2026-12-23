@@ -51,7 +51,7 @@ jobs:
           retention-days: 30
 
   local-models:
-    name: local model servers
+    name: Ollama
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -70,7 +70,7 @@ jobs:
       - name: provider checks
         env:
           COMPAT_RESULTS: ${{ runner.temp }}
-          COMPAT_PROVIDERS: local
+          COMPAT_PROVIDERS: ollama
           COMPAT_OLLAMA_URL: http://127.0.0.1:11434/v1
         run: make test-compat-llm
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -78,6 +78,38 @@ jobs:
         with:
           name: compat-llm-local
           path: ${{ runner.temp }}/llm-local.json
+          retention-days: 30
+
+  vllm:
+    name: vLLM without a GPU
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: PostgreSQL 18 server binaries + pgvector
+        run: scripts/install-pg18.sh
+      - name: free disk space (the image and the weights need 13 GB)
+        run: sudo rm -rf /usr/local/lib/android
+      - name: vLLM's own CPU image and a small model, both by digest
+        run: scripts/compat-vllm.sh
+      - name: provider checks
+        env:
+          COMPAT_RESULTS: ${{ runner.temp }}
+          COMPAT_PROVIDERS: vllm
+          COMPAT_VLLM_URL: http://127.0.0.1:8000/v1
+        run: make test-compat-llm
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: compat-llm-vllm
+          path: ${{ runner.temp }}/llm-vllm.json
           retention-days: 30
 
   mcp:
@@ -116,7 +148,7 @@ jobs:
 
   report:
     name: publish the matrix
-    needs: [providers, local-models, mcp]
+    needs: [providers, local-models, vllm, mcp]
     if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -133,7 +165,7 @@ jobs:
       - name: write the matrix
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          JOB_RESULTS: llm=${{ needs.providers.result }} llm-local=${{ needs.local-models.result }} mcp=${{ needs.mcp.result }}
+          JOB_RESULTS: llm=${{ needs.providers.result }} llm-local=${{ needs.local-models.result }} llm-vllm=${{ needs.vllm.result }} mcp=${{ needs.mcp.result }}
         run: |
           mkdir -p "$RUNNER_TEMP/results"
           scripts/compat-report.sh "$RUNNER_TEMP/results" "$RUNNER_TEMP/matrix"
