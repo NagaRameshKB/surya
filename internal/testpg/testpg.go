@@ -107,7 +107,8 @@ func (db *DB) pool(t testing.TB, ctx context.Context, user string) *pgxpool.Pool
 }
 
 // Seed creates a tenant with the given environments (name -> kind) as the admin and returns
-// the tenant id and environment ids by name.
+// the tenant id and environment ids by name. They accept unregistered agents ('report');
+// RequireRegistration closes one.
 func (db *DB) Seed(t testing.TB, tenant string, envs map[string]string) (string, map[string]string) {
 	t.Helper()
 	ctx := context.Background()
@@ -120,7 +121,7 @@ func (db *DB) Seed(t testing.TB, tenant string, envs map[string]string) (string,
 	for name, kind := range envs {
 		var id string
 		err := db.Admin.QueryRow(ctx, `INSERT INTO surya.environments (tenant_id, name, kind,
-			requires_approval_for_write) VALUES ($1, $2, $3, true) RETURNING id::text`,
+			requires_approval_for_write, agent_registration) VALUES ($1, $2, $3, true, 'report') RETURNING id::text`,
 			tid, name, kind).Scan(&id)
 		if err != nil {
 			t.Fatalf("seed env: %v", err)
@@ -128,4 +129,12 @@ func (db *DB) Seed(t testing.TB, tenant string, envs map[string]string) (string,
 		ids[name] = id
 	}
 	return tid, ids
+}
+
+// RequireRegistration makes env refuse callers without a registered agent.
+func (db *DB) RequireRegistration(t testing.TB, env string) {
+	t.Helper()
+	if _, err := db.Admin.Exec(context.Background(), `UPDATE surya.environments SET agent_registration = 'required' WHERE id = $1`, env); err != nil {
+		t.Fatalf("require registration: %v", err)
+	}
 }

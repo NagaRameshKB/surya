@@ -9,7 +9,7 @@ import (
 
 // Routes registers the client-run API on mux behind authn:
 //
-//	POST /v1/runs               {"agent": "..."} -> {"run_id", "agent", "state", "started_at"}
+//	POST /v1/runs               {"agent"?: "..."} -> {"run_id", "agent", "state", "started_at"}
 //	POST /v1/runs/{id}/finish   {"outcome": "completed" | "failed"}
 func (s *Store) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
 	mux.Handle("POST /v1/runs", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -16,6 +16,8 @@ const MaxDocBytes = 64 << 10
 //
 //	GET /v1/environments          the tenant's environments
 //	PUT /v1/environments/{name}   apply an environment.v1 document (JSON) named {name}
+//	POST /v1/environments/{name}/open   accept unregistered agents again: 202 for the first
+//	                                    tenant admin, 200 when a second one completes it
 func (m *Manager) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
 	mux.Handle("GET /v1/environments", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		list, err := m.List(r.Context())
@@ -44,6 +46,17 @@ func (m *Manager) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handl
 			status = http.StatusCreated
 		}
 		httpx.WriteJSON(w, status, e)
+	})))
+	mux.Handle("POST /v1/environments/{name}/open", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		opened, err := m.Open(r.Context(), r.PathValue("name"))
+		switch {
+		case err != nil:
+			writeErr(w, err)
+		case opened:
+			httpx.WriteJSON(w, http.StatusOK, map[string]string{"agent_registration": RegistrationReport})
+		default:
+			httpx.WriteJSON(w, http.StatusAccepted, map[string]string{"agent_registration": RegistrationRequired, "waiting_for": "a second tenant admin"})
+		}
 	})))
 }
 

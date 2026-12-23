@@ -103,6 +103,13 @@ with no agents and no tools. If two repositories use the same agent name, the fi
 Stop releases while old and new `surya-agentgw` replicas run side by side: an old replica still
 treats a release as the whole environment.
 
+**Migration 0018.** Existing environments keep accepting unregistered agents
+(`agent_registration: report`). New `testing`, `custom` and `prod` environments require registered
+agents. Tokens that carry the role `agent_runtime` are now refused everywhere (401): that role belongs
+to SURYA's own orchestrator. Give an outside agent the role `agent_client`. `surya-gw` reads agent
+records with the keys in `prompt_keys`, so the release public key must be there before an environment
+is switched to `required`. Close one environment at a time: [register-agent.md](register-agent.md).
+
 ## Promotion is not an upgrade
 
 Agent and pack releases move between environments by promoting a signed bundle digest

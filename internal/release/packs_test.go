@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/registry/agents"
 	"github.com/NagaRameshKB/surya/internal/registry/prompts"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
@@ -181,9 +182,20 @@ func TestTwoPacksShareAnEnvironment(t *testing.T) {
 		t.Fatalf("current releases %v", cur)
 	}
 	// An empty pack retires what the pack had, and nothing else.
+	az, err := authz.New(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	logins := &agents.Logins{Registry: &agents.Registry{DB: f.db.App, Keys: f.svc.Trusted}, Authz: az, Issuer: "https://idp", KeyID: f.svc.KeyID, Key: f.svc.Key}
+	if _, err := logins.Bind(f.as("dev", "admin", "mfa", "tenant_admin"), "refunds", "", "svc-refunds"); err != nil {
+		t.Fatal(err)
+	}
 	pay.ship(t, 4, empty("payments"))
 	if got := f.agents(t, "dev"); got["refunds"] || !got["triage"] || f.toolActive("dev", "pay/read") || !f.toolActive("dev", "demo-ops/read_metrics") {
 		t.Fatalf("after retiring: %v", got)
+	}
+	if left, err := logins.List(f.as("dev", "v", "", "viewer"), "refunds"); err != nil || len(left) != 0 {
+		t.Fatalf("a retired agent kept its logins: %+v %v", left, err)
 	}
 	_, err = f.svc.Tools.Lookup(f.as("dev", "v", "", "viewer"), "pay/read")
 	is(t, err, tools.ErrQuarantined)

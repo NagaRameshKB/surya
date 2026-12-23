@@ -89,6 +89,8 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	if err != nil {
 		return nil, err
 	}
+	agentReg := &agents.Registry{DB: d.DB, Keys: keys}
+	az.Agents = (&agents.Resolver{Registry: agentReg, Setting: profiles.Registration}).Lookup
 	rec := audit.Recorder{DB: d.DB}
 	b := &Built{HITL: &hitl.Store{DB: d.DB, Authz: az, TTL: time.Duration(cfg.HITLTTLSeconds) * time.Second}}
 	b.Traces, b.OTLP = buildTraces(ctx, cfg, d)
@@ -134,7 +136,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	b.Runs.Routes(mux, d.Authn)
 	(&envmgr.Manager{DB: d.DB, Authz: az, BackendAllowed: grantsOf(cfg).check}).Routes(mux, d.Authn)
 	b.Console = &console.Service{
-		DB: d.DB, Authz: az, Registry: &agents.Registry{DB: d.DB, Keys: keys},
+		DB: d.DB, Authz: az, Registry: agentReg,
 		Issuer: cfg.OIDC.Issuer, Development: cfg.Development, Releases: cfg.Release != nil, Done: ctx.Done(),
 	}
 	if c := cfg.Console; c != nil {
@@ -151,6 +153,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	}
 	if b.Release != nil {
 		b.Release.Routes(mux, d.Authn)
+		(&agents.Logins{Registry: agentReg, Authz: az, Issuer: cfg.OIDC.Issuer, KeyID: b.Release.KeyID, Key: b.Release.Key}).Routes(mux, d.Authn)
 		mountEval(cfg, d, az, b.Release, mux)
 	}
 	if d.Runs != nil {

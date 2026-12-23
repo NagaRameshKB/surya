@@ -36,6 +36,7 @@ type Env struct {
 	EvalRequired             bool     `json:"eval_required"`
 	ApprovalsRequired        int      `json:"approvals_required"`
 	RedteamMinDetection      float64  `json:"redteam_min_detection"`
+	AgentRegistration        string   `json:"agent_registration"` // report | required
 }
 
 // document is environment.v1.
@@ -49,9 +50,10 @@ type document struct {
 		Monthly *int64 `json:"monthly_limit_micro_usd"`
 		PerRun  int64  `json:"per_run_limit_micro_usd"`
 	} `json:"budget"`
-	RequiresApproval *bool  `json:"requires_approval_for_write"`
-	PromoteFrom      string `json:"promote_from"`
-	Gate             *struct {
+	AgentRegistration string `json:"agent_registration"`
+	RequiresApproval  *bool  `json:"requires_approval_for_write"`
+	PromoteFrom       string `json:"promote_from"`
+	Gate              *struct {
 		EvalRequired        bool     `json:"eval_required"`
 		ApprovalsRequired   int      `json:"approvals_required"`
 		RedteamMinDetection *float64 `json:"redteam_min_detection"`
@@ -73,7 +75,7 @@ func Parse(raw []byte) (e Env, setBudget bool, err error) {
 	e = Env{
 		Name: d.Name, Kind: d.Kind, PolicyProfile: orDefault(d.PolicyProfile), RequiresApprovalForWrite: true,
 		SecretBackend: orDefault(d.SecretBackend), Endpoints: d.Endpoints, PromoteFrom: d.PromoteFrom,
-		RedteamMinDetection: 1,
+		RedteamMinDetection: 1, AgentRegistration: d.AgentRegistration,
 	}
 	if e.Endpoints == nil {
 		e.Endpoints = []string{}

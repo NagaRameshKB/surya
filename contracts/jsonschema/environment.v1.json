@@ -58,6 +58,13 @@
         }
       }
     },
+    "agent_registration": {
+      "enum": [
+        "report",
+        "required"
+      ],
+      "description": "required: only registered agents may call models and tools. Default: report for dev, required otherwise"
+    },
     "requires_approval_for_write": {
       "type": "boolean"
     },

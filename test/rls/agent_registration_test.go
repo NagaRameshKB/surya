@@ -17,6 +17,8 @@ func seedRegistration(t *testing.T, w *world, tenant, env string) {
 	for _, s := range []string{
 		`INSERT INTO surya.agent_registry (tenant_id, environment_id, name, pack_name, commit_sha, bundle_digest, record, key_id, signature)
 		 VALUES ($1::uuid, $2::uuid, 'triage', 'p', repeat('c', 40), 'sha256:' || repeat('d', 64), '{}', 'k', decode(repeat('00', 64), 'hex'))`,
+		`INSERT INTO surya.agent_logins (tenant_id, environment_id, issuer, subject, agent, status, requested_by, key_id, signature)
+		 VALUES ($1::uuid, $2::uuid, 'https://idp', 'svc', 'triage', 'active', 'a', 'k', decode(repeat('00', 64), 'hex'))`,
 		`INSERT INTO surya.release_current (tenant_id, environment_id, pack_name, release_id)
 		 SELECT tenant_id, environment_id, 'p', id FROM surya.release_history WHERE tenant_id = $1::uuid AND environment_id = $2::uuid`,
 		`INSERT INTO surya.release_names (tenant_id, kind, name, repository_id)
@@ -41,7 +43,7 @@ func TestAgentRegistrationIsolated(t *testing.T) {
 		"unset":            {"-", "", 0, 0},
 	} {
 		_ = w.as(t, c.tenant, c.env, func(tx pgx.Tx) error {
-			for tbl, want := range map[string]int{"agent_registry": c.inEnv, "release_current": c.inEnv, "release_names": c.tenantWide} {
+			for tbl, want := range map[string]int{"agent_registry": c.inEnv, "agent_logins": c.inEnv, "release_current": c.inEnv, "release_names": c.tenantWide} {
 				if n := count(t, tx, tbl); n != want {
 					t.Errorf("%s: %s has %d visible rows, want %d", name, tbl, n, want)
 				}
@@ -58,6 +60,9 @@ func TestAgentRegistrationCannotBeMovedOrErased(t *testing.T) {
 		"erase a record":         {`DELETE FROM surya.agent_registry`, "permission denied"},
 		"rename a record":        {`UPDATE surya.agent_registry SET name = 'other'`, "permission denied"},
 		"move a record":          {`UPDATE surya.agent_registry SET environment_id = '` + w.envA["prod"] + `'`, "permission denied"},
+		"move a login":           {`UPDATE surya.agent_logins SET environment_id = '` + w.envA["prod"] + `'`, "permission denied"},
+		"give a login away":      {`UPDATE surya.agent_logins SET agent = 'other'`, "permission denied"},
+		"login in prod":          {`INSERT INTO surya.agent_logins SELECT tenant_id, '` + w.envA["prod"] + `', issuer, subject, id, agent, status, requested_by, confirmed_by, key_id, signature FROM surya.agent_logins`, "row-level security"},
 		"take a name":            {`UPDATE surya.release_names SET repository_id = 2`, "permission denied"},
 		"free a name":            {`DELETE FROM surya.release_names`, "permission denied"},
 		"rename a current pack":  {`UPDATE surya.release_current SET pack_name = 'q'`, "permission denied"},

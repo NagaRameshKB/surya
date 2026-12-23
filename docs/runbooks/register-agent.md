@@ -4,9 +4,9 @@ Every agent has one record: who owns it, what it is for, which tools it may use 
 spend. The record is a file in the team's Git repository, released like any other change. Design:
 [agent-registration.md](../design/agent-registration.md).
 
-**What works today (phase 1):** records, several teams per environment, and the agent list in the
-console. The gateways do not yet enforce tools, budgets and limits per agent, and do not yet refuse
-unregistered agents.
+**What works today:** records, several teams per environment, the agent list in the console, a login
+per external agent, and environments that refuse everyone else. The gateways do not yet enforce
+tools, budgets and limits per agent.
 
 ## 1. Write the record
 
@@ -52,6 +52,46 @@ Merge to the bound branch. The release workflow uploads the bundle, SURYA deploy
 environment, and the agent appears under **Agents** in the console. Promotion moves the same record to
 the next environment. An environment that requires an evaluation blocks packs with external agents
 until SURYA can evaluate them (phase 4).
+
+## 4. Connect an external agent's login
+
+An agent that SURYA runs needs nothing here. An external agent signs in to your identity provider
+with its own workload login, which must hold the role `agent_client` and no other SURYA role. A tenant
+admin of the environment ties that login to the agent:
+
+```
+curl -X POST "$AGENTGW/v1/agents/refund-assistant/logins" -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -d '{"subject": "svc-refund-assistant"}'
+```
+
+- `issuer` may be added; it defaults to the gateway's identity provider.
+- In `prod` the login stays `pending` until **another** tenant admin confirms it, both with MFA:
+  `POST /v1/agents/{name}/logins/{id}/confirm`.
+- One login belongs to one agent. An agent may have two logins, so a login can be replaced without
+  downtime: add the new one, move the agent over, then `DELETE /v1/agents/{name}/logins/{id}`. A
+  removed login stops working within 10 seconds.
+- `GET /v1/agents/{name}/logins` lists them. `verified: false` means the stored row was changed
+  outside SURYA; it is refused. Treat it as an incident, remove it and bind the login again.
+- Retiring an agent ends its logins.
+
+SURYA takes the agent's name from the login. `X-Surya-Agent` and the `agent` field of `POST /v1/runs`
+may be left out, and another agent's name is refused.
+
+## 5. Require registration
+
+`agent_registration` in the environment document decides what happens to everyone else:
+
+| Value | Unregistered agents | Default for |
+|---|---|---|
+| `report` | Work as before | new `dev` environments, every environment that existed before v0.2 |
+| `required` | Refused by both gateways (403, or MCP error `-32012`) | new `testing`, `custom` and `prod` environments |
+
+With `required`, people's own logins are refused too, and so is an agent's login that holds a second
+SURYA role. Experiments belong in a `report` environment. To close an environment, bind the logins
+first, then apply its document with `"agent_registration": "required"`; it applies within 10 seconds.
+
+Going back takes two tenant admins with MFA, and is never possible for `prod`: each calls
+`POST /v1/environments/{name}/open`, the second within an hour of the first.
 
 ## Several teams in one environment
 

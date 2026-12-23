@@ -348,3 +348,24 @@ OSS-03 PR C; the rest of PR C is unchanged.
   environment that requires an evaluation therefore blocks them, which is the intended safe side.
 - **Not enforced yet.** Tools, budget and limits per agent are recorded and shown. Enforcement is
   phase 2, and the console says so.
+
+## 17. What phase 2 settled
+
+First part, logins and refusal:
+
+- **One place.** The rules of section 5 are part of the authorization policy (`agent_actions` in
+  `authz.rego`: model calls, tool calls and lists, registering a run). `internal/authz` asks
+  `agents.Resolver` who the caller is, so every path of both gateways takes the same decision and an
+  unreachable database refuses.
+- **`agent_runtime` in a token** is refused in every environment, not only in `required` ones. It lets
+  its holder act in a person's name, and no supported setup used it.
+- **Built-in agents** are looked up by name. Without an active, complete record they are refused in a
+  `required` environment like any other agent.
+- **A second person in `prod`.** Until the role `security_reviewer` exists (phase 4), another tenant
+  admin confirms a production login.
+- **Another agent's name** is refused for a bound login in `report` environments as well: binding a
+  login states who it is.
+- **Prompt.** The model gateway loads a registered external agent's prompt if its record has one, and
+  serves the agent without a prompt if it has none.
+- **Opening an environment** is a separate call by two admins (`POST /v1/environments/{name}/open`);
+  an environment document cannot do it.

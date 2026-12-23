@@ -20,6 +20,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/llmgw/cache"
 	"github.com/NagaRameshKB/surya/internal/llmgw/httpapi"
 	"github.com/NagaRameshKB/surya/internal/llmgw/router"
+	"github.com/NagaRameshKB/surya/internal/registry/agents"
 	"github.com/NagaRameshKB/surya/internal/registry/prompts"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/runs"
@@ -148,11 +149,13 @@ func BuildGateway(ctx context.Context, cfg Config, d Deps) (*llmgw.Gateway, erro
 		Scope:            cache.Scope{CommitSHA: cfg.CommitSHA, PolicyVersion: PolicyVersion()},
 		DefaultMaxTokens: 1024, MaxTokensCap: cfg.Router.MaxTokensCap, SLAms: cfg.Router.LatencySLAms,
 	}
+	keys, err := signing.Parser{AllowDevelopment: cfg.Development}.Keyring(cfg.PromptKeys)
+	if err != nil {
+		return nil, err
+	}
+	// The release key signs prompts, agent records and logins alike; without it no agent verifies.
+	az.Agents = (&agents.Resolver{Registry: &agents.Registry{DB: d.DB, Keys: keys}, Setting: profiles.Registration}).Lookup
 	if len(cfg.PromptKeys) > 0 {
-		keys, err := signing.Parser{AllowDevelopment: cfg.Development}.Keyring(cfg.PromptKeys)
-		if err != nil {
-			return nil, err
-		}
 		g.Prompts = &prompts.Registry{DB: d.DB, Keys: keys}
 	}
 	if g.MaxTokensCap == 0 {

@@ -133,6 +133,11 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (tenancy.Principal, e
 			return tenancy.Principal{}, fmt.Errorf("%w: %v", ErrUnauthenticated, err)
 		}
 	}
+	// Only the in-process orchestrator is agent_runtime: the role speaks for the person who
+	// started a run, so no token may carry it, whatever the identity provider says.
+	if p.HasRole(tenancy.RoleAgentRuntime) {
+		return tenancy.Principal{}, fmt.Errorf("%w: a token cannot hold %s", ErrUnauthenticated, tenancy.RoleAgentRuntime)
+	}
 	if err := p.Validate(); err != nil {
 		return tenancy.Principal{}, fmt.Errorf("%w: %v", ErrUnauthenticated, err)
 	}

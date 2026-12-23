@@ -24,6 +24,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/authn"
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
+	"github.com/NagaRameshKB/surya/internal/registry/agents"
 	"github.com/NagaRameshKB/surya/internal/registry/regtest"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/testoidc"
@@ -82,6 +83,7 @@ type agentTarget struct {
 	rig  *kstest.Rig
 	db   *testpg.DB                    // M6: seeds the console's read model
 	add  func(file, name, path string) // registers a pack tool as name, served at path, for acme
+	bind func(agent, subject string)   // registers an external agent for acme and gives it the login
 }
 
 func startAgent(t *testing.T) *agentTarget {
@@ -111,6 +113,12 @@ func startAgent(t *testing.T) *agentTarget {
 		regtest.Register(t, regtest.Ctx(ids[0], ids[1], "dev", "pub"), reg, priv, file, func(m map[string]any) {
 			m["name"], m["server"] = name, up.URL+path
 		})
+	}
+	at.bind = func(agent, subject string) {
+		ids, areg := at.tenants["acme"], &agents.Registry{DB: db.App, Keys: keys}
+		admin := regtest.Ctx(ids[0], ids[1], "dev", "admin", "tenant_admin")
+		regtest.RegisterAgent(t, admin, areg, priv, "p", regtest.ExternalAgent(agent, "demo-ops/read_metrics"))
+		regtest.BindLogin(t, admin, areg, priv, agent, at.is.URL, subject)
 	}
 	raw, err := os.ReadFile("../../deploy/agentgw/agentgw.example.yaml")
 	if err != nil {

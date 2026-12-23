@@ -129,7 +129,7 @@ no cycles; domain packs are data and are never imported by Go code.
 - Kill switch / governor / sentinel: `docs/milestones/M4-design.md`; protos `killswitch`,
   `governor`, `sentinel`; halt state lives in NATS KV `surya_halt_{runs,global,lifts}`
 - Agent registration (record, packs sharing an environment): `docs/design/agent-registration.md`,
-  tables `agent_registry`, `release_current`, `release_names`; how: `docs/runbooks/register-agent.md`
+  tables `agent_registry`, `agent_logins` (login -> agent), `release_current`, `release_names`; how: `docs/runbooks/register-agent.md`
 - Release / environments / promotion: `docs/milestones/M5-design.md`; protos `release`, `environment`;
   schemas `environment.v1`, `evalsuite.v1`; bundle format in `internal/release/bundle`; red-team corpus in `release/eval`
 - Console / traces / Rule 26 enforcement: `docs/milestones/M6-design.md`; protos `run`, `trace_event`;

@@ -88,6 +88,7 @@ type Environment struct {
 	McpEndpoints             []string               `protobuf:"bytes,7,rep,name=mcp_endpoints,json=mcpEndpoints,proto3" json:"mcp_endpoints,omitempty"`    // allowlisted MCP server URLs
 	Budget                   *FinOpsBudget          `protobuf:"bytes,8,opt,name=budget,proto3" json:"budget,omitempty"`
 	RequiresApprovalForWrite bool                   `protobuf:"varint,9,opt,name=requires_approval_for_write,json=requiresApprovalForWrite,proto3" json:"requires_approval_for_write,omitempty"`
+	AgentRegistration        string                 `protobuf:"bytes,10,opt,name=agent_registration,json=agentRegistration,proto3" json:"agent_registration,omitempty"` // "report" | "required": refuse callers without a registered agent
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -185,6 +186,13 @@ func (x *Environment) GetRequiresApprovalForWrite() bool {
 	return false
 }
 
+func (x *Environment) GetAgentRegistration() string {
+	if x != nil {
+		return x.AgentRegistration
+	}
+	return ""
+}
+
 type FinOpsBudget struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	MonthlyLimitMicroUsd int64                  `protobuf:"varint,1,opt,name=monthly_limit_micro_usd,json=monthlyLimitMicroUsd,proto3" json:"monthly_limit_micro_usd,omitempty"`
@@ -241,7 +249,7 @@ var File_surya_v1_environment_proto protoreflect.FileDescriptor
 
 const file_surya_v1_environment_proto_rawDesc = "" +
 	"\n" +
-	"\x1asurya/v1/environment.proto\x12\bsurya.v1\"\xdf\x02\n" +
+	"\x1asurya/v1/environment.proto\x12\bsurya.v1\"\x8e\x03\n" +
 	"\vEnvironment\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x12\n" +
@@ -251,7 +259,9 @@ const file_surya_v1_environment_proto_rawDesc = "" +
 	"\x0esecret_backend\x18\x06 \x01(\tR\rsecretBackend\x12#\n" +
 	"\rmcp_endpoints\x18\a \x03(\tR\fmcpEndpoints\x12.\n" +
 	"\x06budget\x18\b \x01(\v2\x16.surya.v1.FinOpsBudgetR\x06budget\x12=\n" +
-	"\x1brequires_approval_for_write\x18\t \x01(\bR\x18requiresApprovalForWrite\"{\n" +
+	"\x1brequires_approval_for_write\x18\t \x01(\bR\x18requiresApprovalForWrite\x12-\n" +
+	"\x12agent_registration\x18\n" +
+	" \x01(\tR\x11agentRegistration\"{\n" +
 	"\fFinOpsBudget\x125\n" +
 	"\x17monthly_limit_micro_usd\x18\x01 \x01(\x03R\x14monthlyLimitMicroUsd\x124\n" +
 	"\x17per_run_limit_micro_usd\x18\x02 \x01(\x03R\x13perRunLimitMicroUsd*\xa3\x01\n" +
