@@ -29,6 +29,9 @@ within each section. Last updated: 2026-12-23.
   that models priced at 0 (the shipped Ollama configs) got HTTP 503; fixed (PR #108). vLLM (in
   review) runs in its own job on a GitHub runner, without a GPU or AWS. Next: a run on main with
   vLLM, then close #41.
+- **MCP servers from the console:** design proposed in `docs/design/mcp-server-requests.md` (request,
+  second-person approval, no restart; tools stay in Git), waiting for approval. Found while designing:
+  `mcp_endpoints` is checked only at release, so removing a URL does not stop calls to released tools.
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
   by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37
