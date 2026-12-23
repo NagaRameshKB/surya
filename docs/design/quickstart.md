@@ -256,7 +256,7 @@ Where the code differs from the text above, and why:
   it afterwards does not run it (it ends `TASK_STATE_CANCELED`).
 - **Mock model:** `demo-small` is marked `injection_hardened` (it answers from a fixed script
   and never follows its input; tainted content may only reach hardened models) and priced at a
-  nominal $0.10 per million tokens, because the budget ledger refuses a zero reservation. The
+  nominal $0.10 per million tokens, so that the budget has something to count. The
   seeded `dev` environment has a $10 monthly and $1 per-run budget.
 - **NATS:** the development client certificates carry the development organisation, so
   `surya dev init` maps the NATS users to those subjects in the generated `nats.conf`.

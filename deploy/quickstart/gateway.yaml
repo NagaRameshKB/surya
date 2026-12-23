@@ -27,7 +27,7 @@ models:
     # The mock answers from a fixed script and never follows instructions in its input, so it
     # may receive tainted content. Mark a real model hardened only after the injection eval.
     injection_hardened: true
-    input_micro_usd_per_mtok: 100000   # a nominal price: the budget ledger reserves a positive amount
+    input_micro_usd_per_mtok: 100000   # a nominal price, so that the budget has something to count
     output_micro_usd_per_mtok: 100000
     context_window_tokens: 128000
     p50_latency_ms: 50
@@ -38,7 +38,7 @@ models:
     upstream_model: surya-demo-embed
     tier: small
     embedding: true
-    input_micro_usd_per_mtok: 100000   # a nominal price: the budget ledger reserves a positive amount
+    input_micro_usd_per_mtok: 100000   # a nominal price, so that the budget has something to count
     output_micro_usd_per_mtok: 100000
     context_window_tokens: 512
   # A real provider (docs/runbooks/quickstart.md, "Use a real model"): export the key, uncomment,

@@ -164,7 +164,7 @@ func gitRepo(e *serverEnv) error {
 // playwright uses the machine's Chrome, or the browser COMPAT_BROWSER names. The page it opens
 // is ours, so the browser's own sandbox, which CI runners do not allow, is not needed.
 func playwright(e *serverEnv) []string {
-	a := node("@playwright/mcp", "cli.js", "--port", "{port}", "--headless", "--no-sandbox", "--isolated", "--output-dir", "{work}")(e)
+	a := node("@playwright/mcp", "cli.js", "--host", "127.0.0.1", "--port", "{port}", "--headless", "--no-sandbox", "--isolated", "--output-dir", "{work}")(e)
 	if b := os.Getenv("COMPAT_BROWSER"); b != "" {
 		a = append(a, "--executable-path", b)
 	}

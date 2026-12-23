@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"io/fs"
 	"os"
 	"testing"
 	"time"
@@ -42,12 +43,6 @@ func New(t testing.TB) *DB {
 		t.Fatalf("testpg: connect admin: %v", err)
 	}
 	defer root.Close(ctx)
-	// Roles are cluster-wide; serialise migrations across concurrently running test packages.
-	if _, err := root.Exec(ctx, `SELECT pg_advisory_lock(7419)`); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _, _ = root.Exec(context.Background(), `SELECT pg_advisory_unlock(7419)`) }()
-
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	name := "surya_t_" + hex.EncodeToString(b)
@@ -60,9 +55,7 @@ func New(t testing.TB) *DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dbmigrate.Apply(ctx, mig, migrations.FS); err != nil {
-		t.Fatalf("testpg: migrate: %v", err)
-	}
+	Migrate(t, mig, migrations.FS)
 	_ = mig.Close(ctx)
 
 	db := &DB{Name: name, adminCf: cf}
@@ -80,6 +73,31 @@ func New(t testing.TB) *DB {
 		}
 	})
 	return db
+}
+
+// roleLock is the advisory lock key held, in the DSN's own database, while a test migrates.
+const roleLock = 7419
+
+// Migrate applies fsys to conn's database. Roles are cluster-wide, so the migrations that alter
+// them fail with "tuple concurrently updated" when two databases run them at once; the lock
+// serialises them across test packages. Advisory locks are per database, so it is always taken
+// in the DSN's database, never in the one being migrated. Tests that migrate a database of
+// their own must use this, not dbmigrate.Apply.
+func Migrate(t testing.TB, conn *pgx.Conn, fsys fs.FS) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	lock, err := pgx.Connect(ctx, os.Getenv("SURYA_TEST_PG_DSN"))
+	if err != nil {
+		t.Fatalf("testpg: connect for the migration lock: %v", err)
+	}
+	defer func() { _ = lock.Close(context.Background()) }() // ends the session, releasing the lock
+	if _, err := lock.Exec(ctx, `SELECT pg_advisory_lock($1)`, roleLock); err != nil {
+		t.Fatalf("testpg: migration lock: %v", err)
+	}
+	if _, err := dbmigrate.Apply(ctx, conn, fsys); err != nil {
+		t.Fatalf("testpg: migrate: %v", err)
+	}
 }
 
 // ConnConfigAs returns a connection config for user on this database.
