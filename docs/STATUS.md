@@ -5,10 +5,13 @@ within each section. Last updated: 2026-12-23.
 
 ## In flight
 
-- **Agent registration:** design proposed in `docs/design/agent-registration.md`, waiting for
-  approval. One reviewed record (owner, purpose, tools, budget) and one path for built-in and
-  external agents: registration, evaluation, security review, per-agent limits, monitoring and off
-  switch; packs of several teams in one environment. No code before approval.
+- **Agent registration (v0.2, all six phases):** design approved 2026-12-23
+  (`docs/design/agent-registration.md`, PR #105). Phase 1 in review: owner, purpose, tools, budget
+  and limits in `agent.v1`, signed records in `internal/registry/agents` (migration 0017), a release
+  replaces only its own pack, console page "Agents". Recorded, not enforced yet. Next: phase 2
+  (logins, `report` / `required`, tools and budget per agent). Phases 1 to 5 should merge by about
+  22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
+  `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22
   (`docs/design/compatibility-suite.md`): OpenAI, Gemini and Anthropic capped at $20 a month each,
   plus keyless Ollama; vLLM listed as not tested. PRs A, B and C built (PR #96):

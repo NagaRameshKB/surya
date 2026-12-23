@@ -58,7 +58,7 @@ func (s *Service) validate(w http.ResponseWriter, r *http.Request) error {
 	b, err := bundle.New(1, "studio/draft", draftCommit, d.PackPath, files)
 	if err == nil {
 		var p *contracts.Pack
-		if p, err = bundle.Validate(b); err == nil {
+		if p, err = bundle.ValidateNew(b); err == nil {
 			httpx.WriteJSON(w, http.StatusOK, summarize(p))
 			return nil
 		}

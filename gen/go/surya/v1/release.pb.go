@@ -239,6 +239,8 @@ type Release struct {
 	Action           ReleaseAction          `protobuf:"varint,5,opt,name=action,proto3,enum=surya.v1.ReleaseAction" json:"action,omitempty"`
 	Actor            string                 `protobuf:"bytes,6,opt,name=actor,proto3" json:"actor,omitempty"`
 	ReleasedAtUnixMs int64                  `protobuf:"varint,7,opt,name=released_at_unix_ms,json=releasedAtUnixMs,proto3" json:"released_at_unix_ms,omitempty"`
+	Pack             string                 `protobuf:"bytes,8,opt,name=pack,proto3" json:"pack,omitempty"`
+	Current          bool                   `protobuf:"varint,9,opt,name=current,proto3" json:"current,omitempty"` // the environment's current release of pack; each pack has its own
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -320,6 +322,20 @@ func (x *Release) GetReleasedAtUnixMs() int64 {
 		return x.ReleasedAtUnixMs
 	}
 	return 0
+}
+
+func (x *Release) GetPack() string {
+	if x != nil {
+		return x.Pack
+	}
+	return ""
+}
+
+func (x *Release) GetCurrent() bool {
+	if x != nil {
+		return x.Current
+	}
+	return false
 }
 
 // Promotion moves one digest from a source environment to a target environment.
@@ -621,7 +637,7 @@ const file_surya_v1_release_proto_rawDesc = "" +
 	"commit_sha\x18\x04 \x01(\tR\tcommitSha\x12\x1b\n" +
 	"\tpack_name\x18\x05 \x01(\tR\bpackName\x12!\n" +
 	"\fpack_version\x18\x06 \x01(\tR\vpackVersion\x12*\n" +
-	"\x05files\x18\a \x03(\v2\x14.surya.v1.BundleFileR\x05files\"\xed\x01\n" +
+	"\x05files\x18\a \x03(\v2\x14.surya.v1.BundleFileR\x05files\"\x9b\x02\n" +
 	"\aRelease\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12%\n" +
 	"\x0eenvironment_id\x18\x02 \x01(\tR\renvironmentId\x12\x16\n" +
@@ -630,7 +646,9 @@ const file_surya_v1_release_proto_rawDesc = "" +
 	"commit_sha\x18\x04 \x01(\tR\tcommitSha\x12/\n" +
 	"\x06action\x18\x05 \x01(\x0e2\x17.surya.v1.ReleaseActionR\x06action\x12\x14\n" +
 	"\x05actor\x18\x06 \x01(\tR\x05actor\x12-\n" +
-	"\x13released_at_unix_ms\x18\a \x01(\x03R\x10releasedAtUnixMs\"\xc6\x02\n" +
+	"\x13released_at_unix_ms\x18\a \x01(\x03R\x10releasedAtUnixMs\x12\x12\n" +
+	"\x04pack\x18\b \x01(\tR\x04pack\x12\x18\n" +
+	"\acurrent\x18\t \x01(\bR\acurrent\"\xc6\x02\n" +
 	"\tPromotion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +
 	"\x15source_environment_id\x18\x02 \x01(\tR\x13sourceEnvironmentId\x122\n" +

@@ -40,6 +40,8 @@ message Release {
   ReleaseAction action = 5;
   string actor = 6;
   int64 released_at_unix_ms = 7;
+  string pack = 8;
+  bool current = 9; // the environment's current release of pack; each pack has its own
 }
 
 // Promotion moves one digest from a source environment to a target environment.

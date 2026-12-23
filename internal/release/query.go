@@ -3,6 +3,8 @@ package release
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -19,17 +21,14 @@ func (s *Service) History(ctx context.Context) ([]Release, error) {
 	}
 	var out []Release
 	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id::text, environment_id::text, digest, commit_sha, action,
-			coalesce(promotion_id::text, ''), actor, released_at FROM surya.release_history
-			ORDER BY released_at DESC, id LIMIT 200`)
+		rows, err := tx.Query(ctx, selectRelease+` ORDER BY h.released_at DESC, h.id LIMIT 200`)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var r Release
-			if err := rows.Scan(&r.ID, &r.Environment, &r.Digest, &r.Commit, &r.Action, &r.PromotionID,
-				&r.Actor, &r.ReleasedAt); err != nil {
+			r, err := scanRelease(rows)
+			if err != nil {
 				return err
 			}
 			out = append(out, r)
@@ -68,16 +67,19 @@ func (s *Service) Promotions(ctx context.Context) ([]Promotion, error) {
 	return out, err
 }
 
-// Current returns the caller's environment's current release and its pack, re-verified
-// (digest, release signature, schemas) exactly as a deploy would.
-func (s *Service) Current(ctx context.Context) (Release, *contracts.Pack, envmgr.Env, error) {
+// Current returns digest's release and pack if it is the current release of its pack in the
+// caller's environment (else ErrGate), re-verified (digest, release signature, schemas) exactly
+// as a deploy would.
+func (s *Service) Current(ctx context.Context, digest string) (Release, *contracts.Pack, envmgr.Env, error) {
 	var rel Release
 	var pack *contracts.Pack
 	var env envmgr.Env
 	err := s.inEnv(ctx, func(tx pgx.Tx, e envmgr.Env) error {
 		env = e
 		var err error
-		if rel, err = current(ctx, tx); err != nil {
+		if rel, err = current(ctx, tx, digest); errors.Is(err, ErrNotFound) {
+			return fmt.Errorf("%w: %s is not the current release of %s", ErrGate, digest, e.Name)
+		} else if err != nil {
 			return err
 		}
 		op, err := s.open(ctx, tx, rel.Digest)

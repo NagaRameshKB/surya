@@ -10,9 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/NagaRameshKB/surya/contracts"
+	"github.com/NagaRameshKB/surya/internal/registry/agents"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
@@ -78,4 +82,15 @@ func Ctx(tenant, env, kind, subject string, roles ...string) context.Context {
 		Issuer: "https://idp.test", Subject: subject, TenantID: tenant, EnvironmentID: env,
 		EnvKind: kind, Roles: roles,
 	})
+}
+
+// RegisterAgent signs and registers an agent.v1 document (JSON) of pack in ctx's scope.
+func RegisterAgent(t testing.TB, ctx context.Context, r *agents.Registry, priv ed25519.PrivateKey, pack, doc string) {
+	t.Helper()
+	src := agents.Source{Pack: pack, CommitSHA: strings.Repeat("c", 40), BundleDigest: "sha256:" + strings.Repeat("b", 64)}
+	if err := tenancy.WithTx(ctx, r.DB, func(tx pgx.Tx) error {
+		return r.RegisterTx(ctx, tx, []byte(doc), src, KeyID, signing.Ed25519Private(priv))
+	}); err != nil {
+		t.Fatal(err)
+	}
 }
