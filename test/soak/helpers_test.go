@@ -70,13 +70,14 @@ func TestSuccessChecks(t *testing.T) {
 	start := time.Unix(0, 0)
 	r := &report{
 		Started: start, Ended: start.Add(2*time.Hour + 6*time.Minute), Hourly: map[int]int{0: 5},
-		Tallies: map[string]*tally{"runs": {OK: 95, Failed: 5}, "chat": {OK: 80, Failed: 20}, "halts": {OK: 3}},
+		Tallies: map[string]*tally{"runs": {OK: 95, Failed: 5}, "chat": {OK: 80, Failed: 20}, "halts": {OK: 3}, "runs quickstart": {OK: 50}},
 	}
 	got := map[string]bool{}
 	for _, c := range r.successChecks(0.9) {
 		got[c.Name] = c.OK
 	}
-	want := map[string]bool{"runs succeed": true, "chat succeed": false, "halts succeed": true, "streams succeed": false, "runs complete every hour": false}
+	want := map[string]bool{"runs succeed": true, "chat succeed": false, "halts succeed": true, "streams succeed": false, "runs complete every hour": false,
+		"runs quickstart succeed": true, "runs quickstart-2 succeed": false}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s ok=%v, want %v", k, got[k], v)

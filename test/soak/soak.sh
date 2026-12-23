@@ -28,7 +28,27 @@ trap down EXIT
 eval "$(docker run --rm --user 0:0 --network none -v "$root:/src:ro" -v "$qs:/q" "$SURYA_REGISTRY/surya:$SURYA_VERSION" dev env --dir /q)"
 SURYA_CA_BUNDLE="$qs/pki/ca.crt"
 export SURYA_CA_BUNDLE SURYA_ADMIN_DSN
-compose up -d nats surya-gw surya-agentgw
+
+# A second tenant (users operator-2, ...), and a task-scoped credential on every demo-ops call:
+# both environments name the demo token service in demo-mcp (compose.soak.yaml), so each call
+# leases a token and revokes it, through whichever replica, against a server that checks it.
+compose run --rm quickstart-seed dev seed --src /src --dir /q --tenants 2 --secret-backend demo-sts
+allow=$(compose exec -T postgres psql -U surya_admin -d surya -tAc \
+  "SELECT string_agg(format('{tenant: %s, environments: [\"*\"]}', id), ', ') FROM surya.tenants")
+mkdir -p "$qs/soak" && echo soak-workload > "$qs/soak/subject-token" && chmod 0644 "$qs/soak/subject-token"
+sed -i 's/{name: demo-ops, credential: none}/{name: demo-ops, credential: environment}/' "$qs/config/agentgw.yaml"
+cat >> "$qs/config/agentgw.yaml" <<EOF
+secret_backends:
+  - name: demo-sts
+    kind: token_exchange
+    token_endpoint: https://mcp.demo-ops.internal/sts/token
+    revoke_endpoint: https://mcp.demo-ops.internal/sts/revoke
+    client_id: surya-agentgw
+    subject_token_file: /etc/surya/soak/subject-token
+    audiences: {"https://mcp.demo-ops.internal/mcp": demo-ops}
+    allow: [$allow]
+EOF
+compose up -d --force-recreate dex demo-mcp nats surya-gw surya-agentgw
 SOAK_COMMIT=${SOAK_COMMIT:-$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)}
 export SOAK_COMMIT
 

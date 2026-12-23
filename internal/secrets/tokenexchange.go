@@ -42,17 +42,28 @@ func (te *TokenExchange) client() *http.Client {
 	return &http.Client{Timeout: 10 * time.Second}
 }
 
+// post sends a form to endpoint. With ClientSecret the client authenticates with HTTP Basic;
+// without one (secret_backends configure none) it is a public client that names itself with
+// client_id in the form (RFC 6749, section 2.3.1), and the subject token is the proof.
 func (te *TokenExchange) post(ctx context.Context, endpoint string, form url.Values) (*http.Response, error) {
-	secret, err := te.ClientSecret(ctx)
-	if err != nil {
-		return nil, err
+	var secret string
+	if te.ClientSecret != nil {
+		s, err := te.ClientSecret(ctx)
+		if err != nil {
+			return nil, err
+		}
+		secret = s
+	} else if te.ClientID != "" {
+		form.Set("client_id", te.ClientID)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.SetBasicAuth(url.QueryEscape(te.ClientID), url.QueryEscape(secret))
+	if te.ClientSecret != nil {
+		req.SetBasicAuth(url.QueryEscape(te.ClientID), url.QueryEscape(secret))
+	}
 	return te.client().Do(req)
 }
 
