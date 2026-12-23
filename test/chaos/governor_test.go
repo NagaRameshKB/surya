@@ -5,6 +5,7 @@ package chaos
 import (
 	"context"
 	"errors"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
 // TestGovernorLoopHaltsRun closes the governor suite gap (issue #45): an agent run that
@@ -29,15 +31,24 @@ func TestGovernorLoopHaltsRun(t *testing.T) {
 	// A new process starts halted until it sees a verified RESUMED value and a heartbeat; wait
 	// for that so the checks below see the run halt and not the start-up state.
 	kstest.WaitRunning(t, other.State)
-	agent := tg.tok("agent:ops-bot", "agent_runtime")
+	// The orchestrator's identity exists only in process, so the run calls as its worker does.
+	agent := tenancy.WithPrincipal(context.Background(), tenancy.Principal{
+		Issuer: "surya://orchestrator", Subject: "agent:ops-bot", TenantID: tg.tid, EnvironmentID: tg.env,
+		EnvKind: "dev", Roles: []string{tenancy.RoleAgentRuntime},
+	})
 	const run, calm = "7f3c2a10-0000-4000-8000-0000000000a1", "7f3c2a10-0000-4000-8000-0000000000a2"
 	call := func(runID string) reply {
 		body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_metrics","arguments":{"service":"checkout"},` +
 			`"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{},` +
 			`"dev.surya/onBehalfOf":"alice","dev.surya/runId":"` + runID + `"}}}`
-		return tg.send("POST", "/mcp/demo-ops", agent, body, map[string]string{
-			"MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "read_metrics",
-		})
+		req := httptest.NewRequestWithContext(agent, "POST", "/mcp/demo-ops", strings.NewReader(body))
+		req.SetPathValue("server", "demo-ops")
+		for k, v := range map[string]string{"MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": "read_metrics"} {
+			req.Header.Set(k, v)
+		}
+		rec := httptest.NewRecorder()
+		tg.built.MCP.ServeHTTP(rec, req)
+		return reply{status: rec.Code, body: rec.Body.String()}
 	}
 	if r := call(run); !ok(r) {
 		t.Fatalf("baseline call: %d %s", r.status, r.body)

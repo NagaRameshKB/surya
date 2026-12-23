@@ -6,10 +6,13 @@ within each section. Last updated: 2026-12-23.
 ## In flight
 
 - **Agent registration (v0.2, all six phases):** design approved 2026-12-23
-  (`docs/design/agent-registration.md`, PR #105). Phase 1 in review: owner, purpose, tools, budget
+  (`docs/design/agent-registration.md`, PR #105). Phase 1 merged (PR #106): owner, purpose, tools, budget
   and limits in `agent.v1`, signed records in `internal/registry/agents` (migration 0017), a release
-  replaces only its own pack, console page "Agents". Recorded, not enforced yet. Next: phase 2
-  (logins, `report` / `required`, tools and budget per agent). Phases 1 to 5 should merge by about
+  replaces only its own pack, console page "Agents". Phase 2 in several PRs. 2a in
+  review: logins per external agent (`agent_logins`, migration 0018), `agent_registration`
+  `report` / `required` per environment, unregistered callers refused by policy in both gateways,
+  `agent_runtime` tokens refused. Next: tools and run id (2b), budget and run limits (2c), shared
+  tools and the list of unregistered logins (2d). Phases 1 to 5 should merge by about
   22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22
@@ -19,9 +22,9 @@ within each section. Last updated: 2026-12-23.
   that skips models refusing a forced tool choice, `x-mcp-header` arguments sent as `Mcp-Param-*`,
   and opt-in MCP 2025-11-25 servers (`mcp_servers[].protocol`, one session per call). The nightly
   suite is `test/compat` + `.github/workflows/compat.yml` (runbook `docs/runbooks/compatibility.md`):
-  nine of ten MCP servers pass locally; no live provider call yet. Next: Ram adds the `compat`
-  environment with three keys, then the first run confirms the provider options (G1, G2, G5, G6)
-  and Cloudflare Docs. #41 stays open for vLLM.
+  first live run 2026-12-23: OpenAI, Gemini, Anthropic and eight MCP servers pass. It found that models
+  priced at 0 (the shipped Ollama configs) got HTTP 503; fixed. Next: a run on main that
+  confirms Ollama, Playwright and Cloudflare Docs. #41 stays open for vLLM.
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
   by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37

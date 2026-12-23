@@ -78,24 +78,31 @@ func (s *Store) now() time.Time {
 	return time.Now()
 }
 
-// Register starts a client run for the caller. The audit record is appended in the same
+// Register starts a client run for the caller. A registered agent's name comes from its login:
+// agent may then be empty, and the policy refuses any other name. The audit record is appended in the same
 // transaction, before the row exists (invariant 7).
 func (s *Store) Register(ctx context.Context, agent string) (Run, error) {
 	p, err := tenancy.From(ctx)
 	if err != nil {
 		return Run{}, errors.Join(ErrForbidden, err)
 	}
-	if !agentRE.MatchString(agent) {
+	if agent != "" && !agentRE.MatchString(agent) {
 		return Run{}, fmt.Errorf("%w: agent must match %s", ErrBadRequest, agentRE)
 	}
 	d, err := s.Authz.Decide(ctx, "run.register", authz.Resource{
-		TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind,
+		TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind, Agent: agent,
 	})
 	if err != nil {
 		return Run{}, errors.Join(ErrUnavailable, err)
 	}
 	if !d.Allow {
 		return Run{}, fmt.Errorf("%w: %v", ErrForbidden, d.Reasons)
+	}
+	if d.Agent.Name != "" {
+		agent = d.Agent.Name
+	}
+	if agent == "" {
+		return Run{}, fmt.Errorf("%w: agent is required", ErrBadRequest)
 	}
 	r := Run{Agent: agent, State: StateWorking, StartedAt: s.now().UTC()}
 	err = tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {

@@ -184,8 +184,8 @@ func seedTenant(ctx context.Context, env func(string) string, appPassword, name 
 		if err := tx.QueryRow(ctx, `INSERT INTO surya.tenants (name) VALUES ($1) RETURNING id::text`, name).Scan(&tid); err != nil {
 			return err
 		}
-		return tx.QueryRow(ctx, `INSERT INTO surya.environments (tenant_id, name, kind, requires_approval_for_write)
-			VALUES ($1, $2, 'dev', false) RETURNING id::text`, tid, seedEnv).Scan(&envID)
+		return tx.QueryRow(ctx, `INSERT INTO surya.environments (tenant_id, name, kind, requires_approval_for_write,
+			agent_registration) VALUES ($1, $2, 'dev', false, 'report') RETURNING id::text`, tid, seedEnv).Scan(&envID)
 	})
 	return tid, envID, err
 }

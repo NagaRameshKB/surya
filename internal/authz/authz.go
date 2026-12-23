@@ -23,6 +23,7 @@ type Resource struct {
 	RequiresApprovalForWrite bool   `json:"requires_approval_for_write,omitempty"`
 	RequestedBy              string `json:"requested_by,omitempty"`
 	HITLApproved             bool   `json:"hitl_approved,omitempty"` // a consumed human approval backs this write
+	Agent                    string `json:"agent,omitempty"`         // the agent name the caller claims (from the request)
 }
 
 // Decision is the policy outcome.
@@ -30,6 +31,7 @@ type Decision struct {
 	Allow        bool
 	RequiresHITL bool
 	Reasons      []string
+	Agent        Agent // the caller's registered agent, for agent actions
 }
 
 // ErrUnknownEnvironment is what a ProfileLookup returns for an environment that does not
@@ -47,6 +49,17 @@ type ProfileLookup func(ctx context.Context, tenantID, envID string) (string, er
 // tenantID; like ProfileLookup it runs in the caller's tenancy scope.
 type KindLookup func(ctx context.Context, tenantID, envID string) (string, error)
 
+// Agent is what the registry says about the calling login (agent registration, section 5).
+type Agent struct {
+	Registration string `json:"registration"` // the environment's setting: report | required
+	Name         string `json:"name"`         // "" when the login belongs to no registered agent
+	Tampered     bool   `json:"tampered"`     // a stored row exists but its signature does not verify
+	HasPrompt    bool   `json:"-"`            // the reviewed record has a system prompt
+}
+
+// AgentLookup resolves the caller in ctx to its registered agent.
+type AgentLookup func(ctx context.Context) (Agent, error)
+
 // Authorizer holds the prepared policy query; it is safe for concurrent use.
 type Authorizer struct {
 	q rego.PreparedEvalQuery
@@ -57,7 +70,13 @@ type Authorizer struct {
 	// resource's env_kind always comes from the database, and a token whose kind claim
 	// disagrees with its own environment's stored kind is denied. A lookup error denies.
 	Kinds KindLookup
+	// Agents resolves the caller's registered agent for agent actions; a lookup error denies.
+	// Without it every environment is evaluated as accepting unregistered agents.
+	Agents AgentLookup
 }
+
+// agentActions are the actions the policy ties to a registered agent (agent_actions in Rego).
+var agentActions = map[string]bool{"llm.invoke": true, "tool.call.read": true, "tool.call.write": true, "run.register": true}
 
 // emergency actions never wait on the profile lookup (a database): a halt must work while
 // PostgreSQL is down (M4 D1). Profiles cannot relax a halt; they only add requirements.
@@ -119,11 +138,20 @@ func (a *Authorizer) Decide(ctx context.Context, action string, res Resource) (D
 		}
 		input["env"] = map[string]any{"profile": prof}
 	}
+	var agent Agent
+	if a.Agents != nil && agentActions[action] {
+		if agent, err = a.Agents(ctx); err != nil {
+			return Decision{Reasons: []string{"agent registry unavailable"}}, fmt.Errorf("authz: agent: %w", err)
+		}
+		input["agent"] = agent
+	}
 	rs, err := a.q.Eval(ctx, rego.EvalInput(input))
 	if err != nil {
 		return Decision{Reasons: []string{"policy error"}}, fmt.Errorf("authz: eval: %w", err)
 	}
-	return parse(rs)
+	d, err := parse(rs)
+	d.Agent = agent
+	return d, err
 }
 
 // storedKinds checks the principal's kind claim against its environment's stored kind and

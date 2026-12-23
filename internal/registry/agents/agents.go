@@ -106,26 +106,15 @@ func (r *Registry) List(ctx context.Context) ([]Agent, error) {
 	}
 	out := []Agent{}
 	err = tenancy.WithTx(ctx, r.DB, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT name, pack_name, commit_sha, bundle_digest, record, key_id, signature,
-			status = 'active', registered_at FROM surya.agent_registry ORDER BY name`)
+		rows, err := tx.Query(ctx, selectAgent+` ORDER BY name`)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var a Agent
-			var name, record, keyID string
-			var sig []byte
-			if err := rows.Scan(&name, &a.Pack, &a.CommitSHA, &a.BundleDigest, &record, &keyID, &sig,
-				&a.Active, &a.RegisteredAt); err != nil {
+			a, err := r.scan(p, rows)
+			if err != nil {
 				return err
-			}
-			err := r.Keys.Verify(keyID, signingKind, payload(p, a.Source, record), sig)
-			if err == nil {
-				err = json.Unmarshal([]byte(record), &a.AgentSpec)
-			}
-			if a.Verified = err == nil && a.Name == name; !a.Verified {
-				a = Agent{AgentSpec: contracts.AgentSpec{Name: name}}
 			}
 			out = append(out, a)
 		}
@@ -133,3 +122,28 @@ func (r *Registry) List(ctx context.Context) ([]Agent, error) {
 	})
 	return out, err
 }
+
+const selectAgent = `SELECT name, pack_name, commit_sha, bundle_digest, record, key_id, signature,
+	status = 'active', registered_at FROM surya.agent_registry`
+
+// scan reads one selectAgent row and verifies it.
+func (r *Registry) scan(p tenancy.Principal, row pgx.Row) (Agent, error) {
+	var a Agent
+	var name, record, keyID string
+	var sig []byte
+	if err := row.Scan(&name, &a.Pack, &a.CommitSHA, &a.BundleDigest, &record, &keyID, &sig,
+		&a.Active, &a.RegisteredAt); err != nil {
+		return Agent{}, err
+	}
+	err := r.Keys.Verify(keyID, signingKind, payload(p, a.Source, record), sig)
+	if err == nil {
+		err = json.Unmarshal([]byte(record), &a.AgentSpec)
+	}
+	if a.Verified = err == nil && a.Name == name; !a.Verified {
+		a = Agent{AgentSpec: contracts.AgentSpec{Name: name}}
+	}
+	return a, nil
+}
+
+// Registered reports whether a is in force: verified, in its pack's current release, complete.
+func (a Agent) Registered() bool { return a.Verified && a.Active && len(a.Missing()) == 0 }

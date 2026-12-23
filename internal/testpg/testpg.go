@@ -8,6 +8,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"io/fs"
 	"os"
 	"testing"
 	"time"
@@ -28,9 +29,6 @@ type DB struct {
 	adminCf *pgx.ConnConfig
 }
 
-// The advisory lock that serialises migrations across test packages (roles are cluster-wide).
-const lockSQL, unlockSQL = `SELECT pg_advisory_lock(7419)`, `SELECT pg_advisory_unlock(7419)`
-
 // New creates and migrates a fresh database and drops it when the test ends.
 func New(t testing.TB) *DB {
 	t.Helper()
@@ -45,12 +43,6 @@ func New(t testing.TB) *DB {
 		t.Fatalf("testpg: connect admin: %v", err)
 	}
 	defer root.Close(ctx)
-	// Roles are cluster-wide; serialise migrations across concurrently running test packages.
-	if _, err := root.Exec(ctx, lockSQL); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _, _ = root.Exec(context.Background(), unlockSQL) }()
-
 	b := make([]byte, 6)
 	_, _ = rand.Read(b)
 	name := "surya_t_" + hex.EncodeToString(b)
@@ -63,9 +55,7 @@ func New(t testing.TB) *DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dbmigrate.Apply(ctx, mig, migrations.FS); err != nil {
-		t.Fatalf("testpg: migrate: %v", err)
-	}
+	Migrate(t, mig, migrations.FS)
 	_ = mig.Close(ctx)
 
 	db := &DB{Name: name, adminCf: cf}
@@ -85,24 +75,28 @@ func New(t testing.TB) *DB {
 	return db
 }
 
-// LockMigrations serialises a test's own migration runs with every other test package's:
-// roles are cluster-wide, and two migrations creating or granting them at once fail with
-// "tuple concurrently updated". It takes the advisory lock New takes, on the same server
-// database (advisory locks are per database), and returns the unlock.
-func LockMigrations(t testing.TB) func() {
+// roleLock is the advisory lock key held, in the DSN's own database, while a test migrates.
+const roleLock = 7419
+
+// Migrate applies fsys to conn's database. Roles are cluster-wide, so the migrations that alter
+// them fail with "tuple concurrently updated" when two databases run them at once; the lock
+// serialises them across test packages. Advisory locks are per database, so it is always taken
+// in the DSN's database, never in the one being migrated. Tests that migrate a database of
+// their own must use this, not dbmigrate.Apply.
+func Migrate(t testing.TB, conn *pgx.Conn, fsys fs.FS) {
 	t.Helper()
-	ctx := context.Background()
-	root, err := pgx.Connect(ctx, os.Getenv("SURYA_TEST_PG_DSN"))
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	lock, err := pgx.Connect(ctx, os.Getenv("SURYA_TEST_PG_DSN"))
 	if err != nil {
-		t.Fatalf("testpg: connect admin: %v", err)
+		t.Fatalf("testpg: connect for the migration lock: %v", err)
 	}
-	if _, err := root.Exec(ctx, lockSQL); err != nil {
-		_ = root.Close(ctx)
-		t.Fatal(err)
+	defer func() { _ = lock.Close(context.Background()) }() // ends the session, releasing the lock
+	if _, err := lock.Exec(ctx, `SELECT pg_advisory_lock($1)`, roleLock); err != nil {
+		t.Fatalf("testpg: migration lock: %v", err)
 	}
-	return func() {
-		_, _ = root.Exec(ctx, unlockSQL)
-		_ = root.Close(ctx)
+	if _, err := dbmigrate.Apply(ctx, conn, fsys); err != nil {
+		t.Fatalf("testpg: migrate: %v", err)
 	}
 }
 
@@ -131,7 +125,8 @@ func (db *DB) pool(t testing.TB, ctx context.Context, user string) *pgxpool.Pool
 }
 
 // Seed creates a tenant with the given environments (name -> kind) as the admin and returns
-// the tenant id and environment ids by name.
+// the tenant id and environment ids by name. They accept unregistered agents ('report');
+// RequireRegistration closes one.
 func (db *DB) Seed(t testing.TB, tenant string, envs map[string]string) (string, map[string]string) {
 	t.Helper()
 	ctx := context.Background()
@@ -144,7 +139,7 @@ func (db *DB) Seed(t testing.TB, tenant string, envs map[string]string) (string,
 	for name, kind := range envs {
 		var id string
 		err := db.Admin.QueryRow(ctx, `INSERT INTO surya.environments (tenant_id, name, kind,
-			requires_approval_for_write) VALUES ($1, $2, $3, true) RETURNING id::text`,
+			requires_approval_for_write, agent_registration) VALUES ($1, $2, $3, true, 'report') RETURNING id::text`,
 			tid, name, kind).Scan(&id)
 		if err != nil {
 			t.Fatalf("seed env: %v", err)
@@ -152,4 +147,12 @@ func (db *DB) Seed(t testing.TB, tenant string, envs map[string]string) (string,
 		ids[name] = id
 	}
 	return tid, ids
+}
+
+// RequireRegistration makes env refuse callers without a registered agent.
+func (db *DB) RequireRegistration(t testing.TB, env string) {
+	t.Helper()
+	if _, err := db.Admin.Exec(context.Background(), `UPDATE surya.environments SET agent_registration = 'required' WHERE id = $1`, env); err != nil {
+		t.Fatalf("require registration: %v", err)
+	}
 }

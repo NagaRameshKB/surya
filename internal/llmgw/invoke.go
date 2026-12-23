@@ -11,7 +11,6 @@ import (
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/audit"
-	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/llmgw/budget"
 	"github.com/NagaRameshKB/surya/internal/llmgw/cache"
 	"github.com/NagaRameshKB/surya/internal/llmgw/router"
@@ -99,26 +98,14 @@ func (g *Gateway) prepare(ctx context.Context, c Call) (prepared, error) {
 	return p, nil
 }
 
-func (g *Gateway) authorize(ctx context.Context, pr tenancy.Principal) error {
-	d, err := g.Authz.Decide(ctx, "llm.invoke", authz.Resource{
-		TenantID: pr.TenantID, EnvironmentID: pr.EnvironmentID, EnvKind: pr.EnvKind,
-	})
-	if err != nil {
-		return errors.Join(ErrUnavailable, err)
-	}
-	if !d.Allow {
-		return fmt.Errorf("%w: %v", ErrForbidden, d.Reasons)
-	}
-	return nil
-}
-
 // Invoke runs one governed model call. emit is nil for non-streaming calls.
 func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (Result, error) {
 	pr, err := tenancy.From(ctx)
 	if err != nil {
 		return Result{}, errors.Join(ErrForbidden, err)
 	}
-	if err := g.authorize(ctx, pr); err != nil {
+	agent, err := g.authorize(ctx, pr, &c)
+	if err != nil {
 		return Result{}, err
 	}
 	if b, ok := g.Failover.Halt.(Binder); ok { // a halt cancels this call at once (M4)
@@ -140,7 +127,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 		}
 	}
 	if g.Governor != nil {
-		if err := g.Governor.Check(ctx, suryav1.TelemetryKind_TELEMETRY_KIND_LLM_CALL, c.Agent, "", "", nil); err != nil {
+		if err := g.Governor.Check(ctx, suryav1.TelemetryKind_TELEMETRY_KIND_LLM_CALL, agent, "", "", nil); err != nil {
 			return Result{}, errors.Join(ErrThrottled, err)
 		}
 	}
@@ -162,9 +149,13 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 	if err != nil {
 		return Result{}, errors.Join(ErrNoCandidate, err)
 	}
-	resv, err := g.Budget.Reserve(ctx, d.Reserve)
-	if err != nil {
-		return Result{}, budgetErr(err)
+	// Free models (price 0, usually local) have nothing to hold. Headroom above has already
+	// refused an environment without a budget.
+	var resv budget.Reservation
+	if d.Reserve > 0 {
+		if resv, err = g.Budget.Reserve(ctx, d.Reserve); err != nil {
+			return Result{}, budgetErr(err)
+		}
 	}
 	trust := suryav1.TrustLevel_TRUST_LEVEL_AUTHENTICATED_USER
 	if p.tainted {
@@ -174,7 +165,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 	if err := g.Audit.Record(ctx, audit.Event{Type: "llm.invoke", Payload: map[string]any{
 		"request_digest": p.digest, "requested_model": p.model, "routed_model": d.Candidates[0].Name,
 		"tier": d.Tier.String(), "input_trust": trust.String(), "reserved_micro_usd": d.Reserve,
-		"complexity": d.Complexity, "stream": emit != nil, "agent": c.Agent, "prompt_sha256": p.promptSHA,
+		"complexity": d.Complexity, "stream": emit != nil, "agent": agent, "prompt_sha256": p.promptSHA,
 		"tools": toolNames(p.tools),
 	}}); err != nil {
 		g.settle(ctx, resv, 0)
@@ -243,6 +234,9 @@ func (g *Gateway) call(ctx context.Context, p prepared, d router.Decision, resv 
 }
 
 func (g *Gateway) settle(ctx context.Context, r budget.Reservation, actual int64) {
+	if r == (budget.Reservation{}) {
+		return // free: nothing was held
+	}
 	if err := g.Budget.Settle(context.WithoutCancel(ctx), r, actual); err != nil {
 		g.log().Error("budget settle failed", "reservation", r.ID, "err", err.Error())
 	}

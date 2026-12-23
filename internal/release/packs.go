@@ -119,6 +119,9 @@ func retire(ctx context.Context, tx pgx.Tx, pack *openPack, replaces []string, d
 			AND NOT (agent = ANY($2))`, []any{replaces, sortedKeys(pack.Prompts)}},
 		{`UPDATE surya.agent_registry SET status = 'retired' WHERE status = 'active' AND pack_name = ANY($1)
 			AND NOT (name = ANY($2))`, []any{replaces, agents}},
+		// A retired agent's logins end with it; releasing it again needs new ones.
+		{`DELETE FROM surya.agent_logins l USING surya.agent_registry r
+			WHERE r.name = l.agent AND r.status = 'retired'`, nil},
 		{`UPDATE surya.tool_registry SET pack_name = $1 WHERE name = ANY($2)`, []any{pack.Name, sortedKeys(pack.Tools)}},
 		{
 			`UPDATE surya.tool_registry SET pack_name = NULL, status = 'quarantined',

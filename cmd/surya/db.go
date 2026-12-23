@@ -81,8 +81,8 @@ func dbCommand(ctx context.Context, args []string, out, errOut io.Writer, env fu
 			return 2
 		}
 		var id string
-		if err := tx.QueryRow(ctx, `INSERT INTO surya.environments (tenant_id, name, kind, requires_approval_for_write)
-			VALUES ($1, $2, $3, $3 = 'prod') RETURNING id::text`, tid, n, k).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO surya.environments (tenant_id, name, kind, requires_approval_for_write,
+			agent_registration) VALUES ($1, $2, $3, $3 = 'prod', CASE WHEN $3 = 'dev' THEN 'report' ELSE 'required' END) RETURNING id::text`, tid, n, k).Scan(&id); err != nil {
 			fmt.Fprintln(errOut, "create environment:", err)
 			return 1
 		}

@@ -8,7 +8,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/NagaRameshKB/surya/internal/dbmigrate"
 	"github.com/NagaRameshKB/surya/internal/testpg"
 	"github.com/NagaRameshKB/surya/migrations"
 )
@@ -46,20 +45,11 @@ func TestAgentRegistrationBackfill(t *testing.T) {
 			before[n] = &fstest.MapFile{Data: raw}
 		}
 	}
-	// The migrations create and grant cluster-wide roles: run them under testpg's lock, or a
-	// test package migrating at the same time fails one of them ("tuple concurrently updated").
-	unlock := testpg.LockMigrations(t)
-	_, err = dbmigrate.Apply(ctx, conn, before)
-	if err == nil {
-		_, err = conn.Exec(ctx, oldInstall)
-	}
-	if err == nil {
-		_, err = dbmigrate.Apply(ctx, conn, migrations.FS)
-	}
-	unlock()
-	if err != nil {
+	testpg.Migrate(t, conn, before)
+	if _, err := conn.Exec(ctx, oldInstall); err != nil {
 		t.Fatal(err)
 	}
+	testpg.Migrate(t, conn, migrations.FS)
 	for what, c := range map[string]struct{ sql, want string }{
 		"current release": {`SELECT string_agg(c.pack_name || ' ' || h.action, ',') FROM surya.release_current c
 			JOIN surya.release_history h ON h.id = c.release_id`, "new-pack promote"},
@@ -69,6 +59,9 @@ func TestAgentRegistrationBackfill(t *testing.T) {
 			`SELECT string_agg(kind || ' ' || name || ' ' || repository_id, ',' ORDER BY kind, name) FROM surya.release_names`,
 			"agent triage 2,pack new-pack 2,pack old-pack 1",
 		},
+		"existing environments stay open, new ones do not": {`SELECT string_agg(agent_registration, ',') || ' ' ||
+			(SELECT column_default FROM information_schema.columns WHERE table_schema = 'surya' AND column_name = 'agent_registration')
+			FROM surya.environments`, "report 'required'::text"},
 		"tables without forced row security": {`SELECT coalesce(string_agg(relname, ','), '') FROM pg_class
 			WHERE relnamespace = 'surya'::regnamespace AND relkind = 'r' AND NOT (relrowsecurity AND relforcerowsecurity)`, ""},
 	} {

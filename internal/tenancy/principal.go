@@ -14,6 +14,10 @@ var ErrInvalidPrincipal = errors.New("tenancy: invalid principal")
 
 var uuidRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
+// RoleAgentRuntime is the orchestrator's own identity. It exists only in process: authn refuses
+// every token that carries it.
+const RoleAgentRuntime = "agent_runtime"
+
 // Principal is the verified identity and scope of a caller. It is built only by authn from a
 // verified token, never from request headers or bodies.
 type Principal struct {

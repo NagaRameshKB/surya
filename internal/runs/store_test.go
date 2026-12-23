@@ -223,3 +223,32 @@ func TestRoutes(t *testing.T) {
 		t.Fatalf("outage: %d %s", w.Code, w.Body)
 	}
 }
+
+// A registered agent's run is named by its login; the request may leave the name out.
+func TestRegisterTakesTheNameFromTheLogin(t *testing.T) {
+	e := newEnv(t)
+	az, err := authz.New(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	bound := authz.Agent{Registration: "required", Name: "refunds"}
+	az.Agents = func(context.Context) (authz.Agent, error) { return bound, nil }
+	e.st.Authz = az
+	bot := e.as("dev", "svc", "agent_client")
+	for _, name := range []string{"", "refunds"} {
+		if r, err := e.st.Register(bot, name); err != nil || r.Agent != "refunds" {
+			t.Fatalf("%q: %+v %v", name, r, err)
+		}
+	}
+	if _, err := e.st.Register(bot, "payroll"); !errors.Is(err, runs.ErrForbidden) {
+		t.Fatalf("another agent's name: %v", err)
+	}
+	bound = authz.Agent{Registration: "required"}
+	if _, err := e.st.Register(bot, "refunds"); !errors.Is(err, runs.ErrForbidden) {
+		t.Fatalf("unregistered login: %v", err)
+	}
+	bound = authz.Agent{Registration: "report"}
+	if _, err := e.st.Register(bot, ""); !errors.Is(err, runs.ErrBadRequest) {
+		t.Fatalf("no name at all: %v", err)
+	}
+}

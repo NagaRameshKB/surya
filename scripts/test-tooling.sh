@@ -234,7 +234,7 @@ grep -q 'digest-ref.sh "$ref"' deploy/airgap/bundle.sh && ok "bundle.sh copies b
 echo "== release notes: hand-written notes lead, a .0 release needs them"
 rn() { VERSION=$1 REPO=o/r IMAGES="ghcr.io/o/surya@sha256:ab" scripts/release-notes.sh 2>/dev/null; }
 [[ "$(rn v0.1.0 | head -1)" == "# SURYA v0.1.0" ]] && ok "v0.1.0 notes start with docs/releases/v0.1.0.md" || ko "v0.1.0 notes: $(rn v0.1.0 | head -1)"
-rn v0.1.0 | grep -q 'ghcr.io/o/surya@sha256:ab' && ok "notes list the image digests" || ko "notes lack the image digests"
+grep -q 'ghcr.io/o/surya@sha256:ab' <<<"$(rn v0.1.0)" && ok "notes list the image digests" || ko "notes lack the image digests" # no pipe: grep -q exits early, and pipefail reports the SIGPIPE
 rn v9.9.0 >/dev/null && ko "a .0 release without notes was accepted" || ok "a .0 release without notes is refused"
 [[ "$(rn v9.9.1 | head -1)" == "Images (sign: keyless, this workflow; SBOM attested):" ]] && ok "a patch release without notes lists images" || ko "patch release notes: $(rn v9.9.1 | head -1)"
 
