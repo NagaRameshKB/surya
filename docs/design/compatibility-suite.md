@@ -202,8 +202,9 @@ needs no GPU for a small model. A GitHub runner has the same size, so the suite 
 | Approval | none, runs every night | the `soak` environment asks each time | a new role and environment |
 
 Measured on 4 vCPUs and 16 GB with vLLM 0.35.0 and Qwen3 1.7B: all six checks pass in 22 s with
-AVX-512, and in 95 s when vLLM is held to AVX2, which older runner CPUs have. It uses about 8 GB of
-memory. Weights come from Docker Hub (`ai/qwen3`) because a digest pins every file.
+AVX-512 (bfloat16, about 8 GB of memory) and in 78 s held to AVX2 (float32, about 12 GB). GitHub
+assigns both kinds of CPU. bfloat16 without AVX-512 did not start within 15 minutes on 2026-12-24.
+Weights come from Docker Hub (`ai/qwen3`) because a digest pins every file.
 
 ## Tests (regression gates)
 

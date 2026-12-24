@@ -115,6 +115,9 @@ func TestSelfCheck(t *testing.T) {
 					t.Errorf("leaked: %s", c.Note)
 				}
 			}
+			if n := w.Checks[llmStreaming].Note; defect == "one chunk" && !strings.Contains(n, "1 chunk; the provider sent 4 stream events") {
+				t.Errorf("the note does not say who joined the text: %q", n)
+			}
 			if n := w.Checks[llmCompletion].Note; defect == "refuses" && !strings.Contains(n, "HTTP 401") {
 				t.Errorf("the note does not say what the provider answered: %q", n)
 			}
