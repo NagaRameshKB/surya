@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -27,12 +28,29 @@ type guard struct {
 	total int
 	again bool
 	why   string
+	raw   bytes.Buffer // what the provider streamed
 }
 
 func (g *guard) reset() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.again, g.why = false, ""
+	g.raw.Reset()
+}
+
+// events counts the stream events that the provider sent since the last reset, so that a failed
+// streaming check can say whether the provider or the gateway joined the text.
+func (g *guard) events() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return bytes.Count(g.raw.Bytes(), []byte("data:"))
+}
+
+// Write keeps a copy of a stream; maxTokens bounds its size.
+func (g *guard) Write(p []byte) (int, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.raw.Write(p)
 }
 
 func (g *guard) calls() int {
@@ -96,8 +114,18 @@ func (g *guard) once(r *http.Request) (*http.Response, error) {
 		return nil, fmt.Errorf("more than %d requests to one provider", maxCalls)
 	}
 	resp, err := g.next.RoundTrip(r)
-	if err != nil || resp.StatusCode < 400 {
+	if err != nil {
 		return resp, err
+	}
+	if resp.StatusCode < 400 {
+		if strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream") {
+			body := resp.Body
+			resp.Body = struct {
+				io.Reader
+				io.Closer
+			}{io.TeeReader(body, g), body}
+		}
+		return resp, nil
 	}
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 	_ = resp.Body.Close()

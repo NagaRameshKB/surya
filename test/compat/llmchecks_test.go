@@ -53,8 +53,9 @@ func (l *llmTarget) completion() error {
 	return nil
 }
 
+// streaming asks for about a hundred tokens: a provider may send a short answer in one chunk.
 func (l *llmTarget) streaming() error {
-	a, err := l.ask(modelName, true, question("List the seven colours of the rainbow, one per line."))
+	a, err := l.ask(modelName, true, question("Count from one to forty in words, separated by commas."))
 	if err != nil {
 		return err
 	}
@@ -62,7 +63,7 @@ func (l *llmTarget) streaming() error {
 		return errors.New("the stream did not end with [DONE]")
 	}
 	if a.chunks < 2 {
-		return fmt.Errorf("the text came in %d chunk", a.chunks)
+		return fmt.Errorf("the text came in %d chunk; the provider sent %d stream events", a.chunks, l.guard.events())
 	}
 	return answered(a)
 }

@@ -35,8 +35,8 @@ within each section. Last updated: 2026-12-24.
   suite is `test/compat` + `.github/workflows/compat.yml` (runbook `docs/runbooks/compatibility.md`):
   all hosted models, Ollama and ten MCP servers pass on main since 2026-12-23. The first runs found
   that models priced at 0 (the shipped Ollama configs) got HTTP 503; fixed (PR #108). vLLM
-  (PR #114) runs without a GPU or AWS and passes on a GitHub runner; adding it broke how the Ollama
-  job finds its model, fixed next. Next: a run on main where every row passes, then close #41.
+  (PR #114) runs without a GPU or AWS on a GitHub runner, with float32 on CPUs without AVX-512.
+  Next: a run on main where every row passes, then close #41.
 - **MCP servers from the console:** design approved 2026-12-24 (`docs/design/mcp-server-requests.md`:
   request, second-person approval, no restart; tools stay in Git). Part A (allowed URLs checked on every
   call) in v0.2, in review; parts B to D in v0.3, after agent registration phase 4.

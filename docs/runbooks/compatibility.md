@@ -87,7 +87,8 @@ directory for the result files; `scripts/compat-report.sh <results> <out>` makes
 ## vLLM
 
 vLLM runs without a GPU, in its own CPU image, on the same free GitHub runner size (4 CPUs, 16 GB)
-as the other jobs. It starts in 2 to 6 minutes, depending on the CPU the runner gets. This shows
+as the other jobs. It starts in 2 to 4 minutes. Runners
+have different CPUs: without AVX-512 the script uses float32, because bfloat16 is then very slow. This shows
 that SURYA and vLLM work together; it says nothing about speed or about large models. The image is
 pinned in `test/compat/servers/vllm/Dockerfile` (Dependabot bumps it) and the model by digest in
 `scripts/compat-vllm.sh`. For your own model, start vLLM with `--enable-auto-tool-choice` and the
