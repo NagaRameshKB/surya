@@ -1,5 +1,5 @@
 {
-  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51615005700",
+  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51631909556",
   "suites": [
     {
       "suite": "llm",
@@ -64,8 +64,8 @@
               "note": ""
             },
             "Streaming": {
-              "status": "fail",
-              "note": "the text came in 1 chunk"
+              "status": "pass",
+              "note": ""
             },
             "Tool calls": {
               "status": "pass",
@@ -172,27 +172,38 @@
               "note": ""
             },
             "Tool calls": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "stream false: 2 tool calls, not 1"
             }
           }
-        }
-      ]
-    },
-    {
-      "suite": "llm-vllm",
-      "date": "2026-12-24",
-      "checks": [
-        "Run"
-      ],
-      "rows": [
+        },
         {
-          "name": "The llm-vllm tests",
-          "version": "",
+          "name": "vLLM (local)",
+          "version": "qwen3-1.7b",
           "checks": {
-            "Run": {
-              "status": "fail",
-              "note": "the job left no results"
+            "Caching": {
+              "status": "pass",
+              "note": ""
+            },
+            "Completion": {
+              "status": "pass",
+              "note": ""
+            },
+            "Failover": {
+              "status": "pass",
+              "note": ""
+            },
+            "Human approval": {
+              "status": "pass",
+              "note": ""
+            },
+            "Streaming": {
+              "status": "pass",
+              "note": ""
+            },
+            "Tool calls": {
+              "status": "pass",
+              "note": ""
             }
           }
         }
@@ -240,23 +251,23 @@
           "version": "2.5.0",
           "checks": {
             "Approved write": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Audit trail": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Bad arguments": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Discovery": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "0 of 2 tools listed; quarantined: none"
             },
             "Read call": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             }
           }
@@ -266,23 +277,23 @@
           "version": "2.2.4",
           "checks": {
             "Approved write": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Audit trail": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Bad arguments": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Discovery": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "0 of 2 tools listed; quarantined: none"
             },
             "Read call": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             }
           }
@@ -292,24 +303,24 @@
           "version": "2.2.2",
           "checks": {
             "Approved write": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Audit trail": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Bad arguments": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Discovery": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "0 of 1 tools listed; quarantined: none"
             },
             "Read call": {
-              "status": "n/a",
-              "note": "the server has no read-only tool in this suite"
+              "status": "not_run",
+              "note": ""
             }
           }
         },
@@ -318,23 +329,23 @@
           "version": "2026.12.18",
           "checks": {
             "Approved write": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Audit trail": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Bad arguments": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Discovery": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "0 of 2 tools listed; quarantined: none"
             },
             "Read call": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             }
           }
@@ -344,23 +355,23 @@
           "version": "2026.12.18",
           "checks": {
             "Approved write": {
-              "status": "n/a",
-              "note": "the server has read-only tools"
+              "status": "not_run",
+              "note": ""
             },
             "Audit trail": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Bad arguments": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Discovery": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "0 of 1 tools listed; quarantined: none"
             },
             "Read call": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             }
           }
@@ -370,23 +381,23 @@
           "version": "2026.12.18",
           "checks": {
             "Approved write": {
-              "status": "n/a",
-              "note": "the server has read-only tools"
+              "status": "not_run",
+              "note": ""
             },
             "Audit trail": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Bad arguments": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Discovery": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "0 of 1 tools listed; quarantined: none"
             },
             "Read call": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             }
           }
@@ -396,23 +407,23 @@
           "version": "1.14.0",
           "checks": {
             "Approved write": {
-              "status": "n/a",
-              "note": "run with --read-only"
+              "status": "not_run",
+              "note": ""
             },
             "Audit trail": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Bad arguments": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Discovery": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "0 of 1 tools listed; quarantined: none"
             },
             "Read call": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             }
           }
@@ -422,24 +433,24 @@
           "version": "0.0.88",
           "checks": {
             "Approved write": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Audit trail": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Bad arguments": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Discovery": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "0 of 1 tools listed; quarantined: none"
             },
             "Read call": {
-              "status": "n/a",
-              "note": "the server has no read-only tool in this suite"
+              "status": "not_run",
+              "note": ""
             }
           }
         },
@@ -448,23 +459,23 @@
           "version": "hosted",
           "checks": {
             "Approved write": {
-              "status": "n/a",
-              "note": "the server has read-only tools"
+              "status": "not_run",
+              "note": ""
             },
             "Audit trail": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Bad arguments": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             },
             "Discovery": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "0 of 1 tools listed; quarantined: none"
             },
             "Read call": {
-              "status": "pass",
+              "status": "not_run",
               "note": ""
             }
           }
