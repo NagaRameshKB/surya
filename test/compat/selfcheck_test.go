@@ -53,7 +53,15 @@ func (s *standIn) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.defect == "bad arguments" {
 		args = `{}`
 	}
-	tool := `"tool_calls":[{"index":0,"id":"c1","type":"function","function":{"name":"restart_service","arguments":"` + args + `"}}]`
+	one := `{"index":%d,"id":"%s","type":"function","function":{"name":"restart_service","arguments":"` + args + `"}}`
+	calls := fmt.Sprintf(one, 0, "c1")
+	switch s.defect {
+	case "two calls":
+		calls += "," + fmt.Sprintf(one, 1, "c2")
+	case "repeated call":
+		calls += "," + fmt.Sprintf(one, 1, "c1")
+	}
+	tool := `"tool_calls":[` + calls + `]`
 	if !req.Stream {
 		msg, finish := `"content":"red green"`, "stop"
 		if call {
@@ -83,11 +91,13 @@ func TestSelfCheck(t *testing.T) {
 		"":              "",
 		"busy once":     "",
 		"free model":    "", // no defect: price 0, like a local model
+		"two calls":     "", // no defect: a model may call a tool twice in one turn
 		"refuses":       all,
 		"no usage":      noCache,
 		"one chunk":     llmStreaming,
 		"no tool calls": llmTools + "," + llmHITL,
 		"bad arguments": llmTools + "," + llmHITL,
+		"repeated call": llmTools + "," + llmHITL,
 	} {
 		t.Run("defect "+defect, func(t *testing.T) {
 			up := mustServer(t, &standIn{defect: defect})
@@ -109,6 +119,9 @@ func TestSelfCheck(t *testing.T) {
 			}
 			if s := w.Checks[llmCompletion].Status; (defect == "busy once") != (s == passRetry) {
 				t.Errorf("completion is %q", s)
+			}
+			if n := l.ops.restarts(); defect == "two calls" && n != 2 {
+				t.Errorf("%d approved calls ran, not 2", n)
 			}
 			for _, c := range w.Checks { // what is published names no key and no person
 				if strings.Contains(c.Note, "sk-a") || strings.Contains(c.Note, "jane") {
