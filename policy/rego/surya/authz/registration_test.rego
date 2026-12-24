@@ -136,7 +136,8 @@ test_security_review if {
 	me := r.principal.subject
 	"whoever asked for a release cannot review it" in authz.deny with input as with_res(r, "requested_by", me)
 	"reviewer is an operator of the agent" in authz.deny with input as with_res(r, "operators", [me])
-	"a security review requires MFA (acr)" in authz.deny with input as req(["security_reviewer"], "dev", "pwd", "agent.review")
+	no_mfa := req(["security_reviewer"], "dev", "pwd", "agent.review")
+	"a security review requires MFA (acr)" in authz.deny with input as no_mfa
 	not authz.decision.allow with input as req(["tenant_admin", "release_approver"], "prod", "mfa", "agent.review")
 	login := req(["security_reviewer"], "prod", "mfa", "agent.confirm_login")
 	authz.decision.allow with input as login

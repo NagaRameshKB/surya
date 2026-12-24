@@ -94,6 +94,17 @@ enforced if {
 
 tool_calls := {"tool.call.read", "tool.call.write"}
 
+# Decisions that the person who asked for them cannot take, with the reason of the refusal.
+second_person := {
+	"release.approve": "approver cannot approve their own promotion",
+	"hitl.decide": "reviewer cannot approve their own request",
+	"agent.resume": "a stopped agent must be resumed by a second person",
+	"killswitch.lift_global": "a global lift must be confirmed by a second operator",
+	"agent.review": "whoever asked for a release cannot review it",
+	"agent.confirm_login": "a production login must be confirmed by a second person",
+	"environment.loosen": "opening an environment needs a second tenant admin",
+}
+
 granted contains action if {
 	some role in input.principal.roles
 	some action in permissions[role]
@@ -119,17 +130,6 @@ deny contains "non-prod principal cannot act on prod" if {
 deny contains "repository bindings require MFA (acr)" if {
 	input.action == "github.bind"
 	not input.principal.acr in strong_acr
-}
-
-# Decisions that the person who asked for them cannot take, with the reason of the refusal.
-second_person := {
-	"release.approve": "approver cannot approve their own promotion",
-	"hitl.decide": "reviewer cannot approve their own request",
-	"agent.resume": "a stopped agent must be resumed by a second person",
-	"killswitch.lift_global": "a global lift must be confirmed by a second operator",
-	"agent.review": "whoever asked for a release cannot review it",
-	"agent.confirm_login": "a production login must be confirmed by a second person",
-	"environment.loosen": "opening an environment needs a second tenant admin",
 }
 
 deny contains second_person[input.action] if input.resource.requested_by == input.principal.subject
