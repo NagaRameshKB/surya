@@ -1,5 +1,5 @@
 {
-  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51554003091",
+  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51615005700",
   "suites": [
     {
       "suite": "llm",
@@ -64,8 +64,8 @@
               "note": ""
             },
             "Streaming": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "the text came in 1 chunk"
             },
             "Tool calls": {
               "status": "pass",
@@ -139,25 +139,6 @@
       "suite": "llm-local",
       "date": "2026-12-24",
       "checks": [
-        "Run"
-      ],
-      "rows": [
-        {
-          "name": "The llm-local tests",
-          "version": "",
-          "checks": {
-            "Run": {
-              "status": "fail",
-              "note": "the job left no results"
-            }
-          }
-        }
-      ]
-    },
-    {
-      "suite": "llm-vllm",
-      "date": "2026-12-24",
-      "checks": [
         "Completion",
         "Streaming",
         "Tool calls",
@@ -167,8 +148,8 @@
       ],
       "rows": [
         {
-          "name": "vLLM (local)",
-          "version": "qwen3-1.7b",
+          "name": "Ollama (local)",
+          "version": "qwen3:1.7b",
           "checks": {
             "Caching": {
               "status": "pass",
@@ -193,6 +174,25 @@
             "Tool calls": {
               "status": "pass",
               "note": ""
+            }
+          }
+        }
+      ]
+    },
+    {
+      "suite": "llm-vllm",
+      "date": "2026-12-24",
+      "checks": [
+        "Run"
+      ],
+      "rows": [
+        {
+          "name": "The llm-vllm tests",
+          "version": "",
+          "checks": {
+            "Run": {
+              "status": "fail",
+              "note": "the job left no results"
             }
           }
         }

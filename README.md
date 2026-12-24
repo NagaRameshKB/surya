@@ -1,6 +1,6 @@
 # SURYA compatibility matrix
 
-Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/51554003091)). "Not run" is not a pass.
+Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/51615005700)). "Not run" is not a pass.
 The suite marks every model as trusted for tool results so that it can test it. That is not a security rating.
 
 ## Model providers
@@ -10,33 +10,34 @@ Last run: 2026-12-24
 | Name | Version | Completion | Streaming | Tool calls | Failover | Caching | Human approval |
 |---|---|---|---|---|---|---|---|
 | OpenAI | gpt-6-luna | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
-| Google Gemini | gemini-3&#46;5-flash-lite | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
+| Google Gemini | gemini-3&#46;5-flash-lite | ✅ pass | ❌ **fail** | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
 | Anthropic | claude-haiku-5-5 | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
 | Anthropic | claude-sonnet-5-5 | n/a | n/a | ✅ pass | n/a | n/a | n/a |
 
 Notes:
 
+- Google Gemini gemini-3&#46;5-flash-lite, Streaming: the text came in 1 chunk
 - Anthropic claude-sonnet-5-5, Caching, Completion, Failover, Human approval, Streaming: see the provider&#39;s other model
 
 ## Local model servers
 
 Last run: 2026-12-24
 
-| Name | Version | Run |
-|---|---|---|
-| The llm-local tests |  | ❌ **fail** |
-
-Notes:
-
-- The llm-local tests , all checks: the job left no results
+| Name | Version | Completion | Streaming | Tool calls | Failover | Caching | Human approval |
+|---|---|---|---|---|---|---|---|
+| Ollama &#40;local&#41; | qwen3&#58;1&#46;7b | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
 
 ## Local model servers (vLLM)
 
 Last run: 2026-12-24
 
-| Name | Version | Completion | Streaming | Tool calls | Failover | Caching | Human approval |
-|---|---|---|---|---|---|---|---|
-| vLLM &#40;local&#41; | qwen3-1&#46;7b | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
+| Name | Version | Run |
+|---|---|---|
+| The llm-vllm tests |  | ❌ **fail** |
+
+Notes:
+
+- The llm-vllm tests , all checks: the job left no results
 
 ## MCP servers
 
