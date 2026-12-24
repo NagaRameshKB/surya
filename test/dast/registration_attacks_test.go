@@ -202,7 +202,9 @@ func TestLoginBindingAbuse(t *testing.T) {
 	}
 	one := path + "/" + field(r, "id")
 	for name, r := range map[string]reply{
-		"requester confirms":    admin("prod", "ann")("POST", one+"/confirm", ""),
+		"requester confirms":    rt.as("acme", "prod", "ann", "mfa", "tenant_admin", "security_reviewer")("POST", one+"/confirm", ""),
+		"second admin confirms": admin("prod", "bob")("POST", one+"/confirm", ""),
+		"operator confirms":     rt.as("acme", "prod", "u-1", "mfa", "security_reviewer")("POST", one+"/confirm", ""),
 		"other tenant confirms": rt.as("globex", "dev", "eve", "mfa", "tenant_admin")("POST", one+"/confirm", ""),
 		"other env confirms":    admin("dev", "bob")("POST", one+"/confirm", ""),
 		"viewer removes":        rt.as("acme", "prod", "vic", "mfa", "viewer")("DELETE", one, ""),
@@ -215,8 +217,8 @@ func TestLoginBindingAbuse(t *testing.T) {
 	if r := rt.as("globex", "dev", "eve", "mfa", "tenant_admin")("GET", path, ""); strings.Contains(r.body, "svc-refunds") {
 		t.Errorf("another tenant read the login: %s", r.body)
 	}
-	if r := admin("prod", "bob")("POST", one+"/confirm", ""); r.status != 200 || field(r, "status") != "active" {
-		t.Fatalf("second admin: %d %s", r.status, r.body)
+	if r := rt.as("acme", "prod", "sec", "mfa", "security_reviewer")("POST", one+"/confirm", ""); r.status != 200 || field(r, "status") != "active" {
+		t.Fatalf("security reviewer: %d %s", r.status, r.body)
 	}
 	// Opening a closed environment takes two admins; prod never opens.
 	for name, c := range map[string]struct {

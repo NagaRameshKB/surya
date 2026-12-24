@@ -18,7 +18,7 @@ func (f *fixture) passEval(t *testing.T, digest, id string) {
 	}
 }
 
-// toProd moves digest dev -> qa (eval) -> prod (two approvals) and returns the executed promotion.
+// toProd moves digest dev -> qa (eval) -> prod (two approvals and, when it takes one, the security review) and returns the executed promotion.
 func (f *fixture) toProd(t *testing.T, digest, evalID string) release.Promotion {
 	t.Helper()
 	pr, err := f.svc.Promote(f.as("qa", "rm", "mfa", "release_manager"), digest)
@@ -40,6 +40,11 @@ func (f *fixture) toProd(t *testing.T, digest, evalID string) release.Promotion 
 	is(t, err, release.ErrConflict)
 	_, err = f.svc.Approve(f.as("prod", "bob", "pwd", "release_approver"), pr.ID)
 	is(t, err, release.ErrForbidden)
+	if len(pr.ReviewAgents) > 0 {
+		if p, err := f.svc.ApproveReview(f.as("prod", "sec", "mfa", "security_reviewer"), pr.ID); err != nil || p.Status != "pending" {
+			t.Fatalf("security review: %+v %v", p, err)
+		}
+	}
 	p, err := f.svc.Approve(f.as("prod", "bob", "mfa", "release_approver"), pr.ID)
 	if err != nil || p.Status != "executed" || p.Release == nil || p.Release.Digest != digest {
 		t.Fatalf("second approval: %+v %v", p, err)
@@ -164,6 +169,9 @@ func TestFinalApprovalRechecksTheGate(t *testing.T) {
 		t.Fatalf("%+v %v", pr, err)
 	}
 	if _, err := f.svc.Approve(f.as("prod", "ann", "mfa", "release_approver"), pr.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.ApproveReview(f.as("prod", "sec", "mfa", "security_reviewer"), pr.ID); err != nil {
 		t.Fatal(err)
 	}
 	d2 := f.ship(t, 2, "v2") // qa moves on before the last approval

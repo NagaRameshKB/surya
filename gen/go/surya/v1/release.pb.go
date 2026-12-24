@@ -349,7 +349,11 @@ type Promotion struct {
 	RequestedBy         string                 `protobuf:"bytes,6,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`
 	ApprovedBy          []string               `protobuf:"bytes,7,rep,name=approved_by,json=approvedBy,proto3" json:"approved_by,omitempty"`
 	ApprovalsRequired   int32                  `protobuf:"varint,8,opt,name=approvals_required,json=approvalsRequired,proto3" json:"approvals_required,omitempty"`
-	Status              string                 `protobuf:"bytes,9,opt,name=status,proto3" json:"status,omitempty"` // pending | executed | expired
+	Status              string                 `protobuf:"bytes,9,opt,name=status,proto3" json:"status,omitempty"`                                  // pending | executed | expired | rejected
+	ReviewAgents        []string               `protobuf:"bytes,10,rep,name=review_agents,json=reviewAgents,proto3" json:"review_agents,omitempty"` // take a security review before the promotion is carried out
+	ReviewedBy          string                 `protobuf:"bytes,11,opt,name=reviewed_by,json=reviewedBy,proto3" json:"reviewed_by,omitempty"`
+	RejectedBy          string                 `protobuf:"bytes,12,opt,name=rejected_by,json=rejectedBy,proto3" json:"rejected_by,omitempty"`
+	Reason              string                 `protobuf:"bytes,13,opt,name=reason,proto3" json:"reason,omitempty"` // of the rejection
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -443,6 +447,34 @@ func (x *Promotion) GetApprovalsRequired() int32 {
 func (x *Promotion) GetStatus() string {
 	if x != nil {
 		return x.Status
+	}
+	return ""
+}
+
+func (x *Promotion) GetReviewAgents() []string {
+	if x != nil {
+		return x.ReviewAgents
+	}
+	return nil
+}
+
+func (x *Promotion) GetReviewedBy() string {
+	if x != nil {
+		return x.ReviewedBy
+	}
+	return ""
+}
+
+func (x *Promotion) GetRejectedBy() string {
+	if x != nil {
+		return x.RejectedBy
+	}
+	return ""
+}
+
+func (x *Promotion) GetReason() string {
+	if x != nil {
+		return x.Reason
 	}
 	return ""
 }
@@ -648,7 +680,7 @@ const file_surya_v1_release_proto_rawDesc = "" +
 	"\x05actor\x18\x06 \x01(\tR\x05actor\x12-\n" +
 	"\x13released_at_unix_ms\x18\a \x01(\x03R\x10releasedAtUnixMs\x12\x12\n" +
 	"\x04pack\x18\b \x01(\tR\x04pack\x12\x18\n" +
-	"\acurrent\x18\t \x01(\bR\acurrent\"\xc6\x02\n" +
+	"\acurrent\x18\t \x01(\bR\acurrent\"\xc5\x03\n" +
 	"\tPromotion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +
 	"\x15source_environment_id\x18\x02 \x01(\tR\x13sourceEnvironmentId\x122\n" +
@@ -659,7 +691,14 @@ const file_surya_v1_release_proto_rawDesc = "" +
 	"\vapproved_by\x18\a \x03(\tR\n" +
 	"approvedBy\x12-\n" +
 	"\x12approvals_required\x18\b \x01(\x05R\x11approvalsRequired\x12\x16\n" +
-	"\x06status\x18\t \x01(\tR\x06status\"\xda\x01\n" +
+	"\x06status\x18\t \x01(\tR\x06status\x12#\n" +
+	"\rreview_agents\x18\n" +
+	" \x03(\tR\freviewAgents\x12\x1f\n" +
+	"\vreviewed_by\x18\v \x01(\tR\n" +
+	"reviewedBy\x12\x1f\n" +
+	"\vrejected_by\x18\f \x01(\tR\n" +
+	"rejectedBy\x12\x16\n" +
+	"\x06reason\x18\r \x01(\tR\x06reason\"\xda\x01\n" +
 	"\bEvalCase\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +

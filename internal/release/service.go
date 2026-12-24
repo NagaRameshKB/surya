@@ -29,6 +29,9 @@ var (
 // PromotionTTL is how long a promotion waits for its approvals.
 const PromotionTTL = 24 * time.Hour
 
+// ReviewTTL is the same for a promotion that also takes a security review.
+const ReviewTTL = 7 * 24 * time.Hour
+
 // Authorizer is satisfied by *authz.Authorizer.
 type Authorizer interface {
 	Authorize(ctx context.Context, action string, res authz.Resource) (authz.Decision, error)
@@ -90,13 +93,14 @@ func systemCtx(ctx context.Context, tenant, env, kind string) context.Context {
 	})
 }
 
-// authorize checks action on the caller's own environment.
-func (s *Service) authorize(ctx context.Context, action, requestedBy string) (tenancy.Principal, error) {
+// authorize checks action on the caller's own environment; operators are the people who build or
+// run the agents it is about.
+func (s *Service) authorize(ctx context.Context, action, requestedBy string, operators ...string) (tenancy.Principal, error) {
 	p, err := tenancy.From(ctx)
 	if err != nil {
 		return p, err
 	}
-	res := authz.Resource{TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind, RequestedBy: requestedBy}
+	res := authz.Resource{TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind, RequestedBy: requestedBy, Operators: operators}
 	if _, err := s.Authz.Authorize(ctx, action, res); err != nil {
 		return p, fmt.Errorf("%w: %v", ErrForbidden, err)
 	}

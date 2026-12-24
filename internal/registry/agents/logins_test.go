@@ -115,7 +115,7 @@ func TestProdLoginNeedsASecondPerson(t *testing.T) {
 	f := setup(t)
 	s := f.logins(t)
 	f.must(t, "prod", record)
-	ann, bob := f.who("prod", "ann", "mfa", "tenant_admin"), f.who("prod", "bob", "mfa", "tenant_admin")
+	ann, bob := f.who("prod", "ann", "mfa", "tenant_admin", "security_reviewer"), f.who("prod", "bob", "mfa", "security_reviewer")
 	if _, err := s.Bind(f.who("prod", "ann", "pwd", "tenant_admin"), "refunds", "", "svc"); !errors.Is(err, agents.ErrForbidden) {
 		t.Fatalf("bound in prod without MFA: %v", err)
 	}
@@ -130,6 +130,14 @@ func TestProdLoginNeedsASecondPerson(t *testing.T) {
 	}
 	if _, err := s.Confirm(ann, "refunds", l.ID); !errors.Is(err, agents.ErrForbidden) {
 		t.Fatalf("confirmed by the requester: %v", err)
+	}
+	for name, c := range map[string]context.Context{
+		"another admin": f.who("prod", "cid", "mfa", "tenant_admin"),
+		"an operator":   f.who("prod", "u-1", "mfa", "security_reviewer"),
+	} {
+		if _, err := s.Confirm(c, "refunds", l.ID); !errors.Is(err, agents.ErrForbidden) {
+			t.Fatalf("%s confirmed the login: %v", name, err)
+		}
 	}
 	if l, err = s.Confirm(bob, "refunds", l.ID); err != nil || l.Status != agents.LoginActive || l.ConfirmedBy != "bob" {
 		t.Fatalf("%+v %v", l, err)

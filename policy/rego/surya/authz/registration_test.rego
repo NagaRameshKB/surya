@@ -61,7 +61,7 @@ test_binding_logins if {
 	authz.decision.allow with input as req(["tenant_admin"], "prod", "mfa", "agent.bind_login")
 	not authz.decision.allow with input as req(["tenant_admin"], "prod", "pwd", "agent.bind_login")
 	not authz.decision.allow with input as req(["release_manager"], "dev", "mfa", "agent.bind_login")
-	r := req(["tenant_admin"], "prod", "mfa", "agent.confirm_login")
+	r := req(["security_reviewer"], "prod", "mfa", "agent.confirm_login")
 	authz.decision.allow with input as with_res(r, "requested_by", "someone-else")
 	self := with_res(r, "requested_by", "alice")
 	"a production login must be confirmed by a second person" in authz.deny with input as self
@@ -127,4 +127,19 @@ test_agents_own_team_cannot_decide if {
 	me := r.principal.subject
 	"reviewer launched the run" in authz.deny with input as with_res(r, "launched_by", me)
 	"reviewer is an operator of the agent" in authz.deny with input as with_res(r, "operators", ["someone-else", me])
+}
+
+# Section 6: the security review of a production release, and of a login there.
+test_security_review if {
+	r := req(["security_reviewer"], "prod", "mfa", "agent.review")
+	authz.decision.allow with input as r
+	me := r.principal.subject
+	"whoever asked for a release cannot review it" in authz.deny with input as with_res(r, "requested_by", me)
+	"reviewer is an operator of the agent" in authz.deny with input as with_res(r, "operators", [me])
+	"a security review requires MFA (acr)" in authz.deny with input as req(["security_reviewer"], "dev", "pwd", "agent.review")
+	not authz.decision.allow with input as req(["tenant_admin", "release_approver"], "prod", "mfa", "agent.review")
+	login := req(["security_reviewer"], "prod", "mfa", "agent.confirm_login")
+	authz.decision.allow with input as login
+	not authz.decision.allow with input as with_res(login, "operators", [me])
+	not authz.decision.allow with input as req(["tenant_admin"], "prod", "mfa", "agent.confirm_login")
 }

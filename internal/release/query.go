@@ -45,19 +45,14 @@ func (s *Service) Promotions(ctx context.Context) ([]Promotion, error) {
 	}
 	var out []Promotion
 	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT p.id::text, p.environment_id::text, p.source_env::text, p.digest,
-			coalesce(p.eval_run_id::text, ''), p.requested_by, p.status, p.expires_at, e.approvals_required,
-			(SELECT count(*) FROM surya.promotion_approvals a WHERE a.promotion_id = p.id)
-			FROM surya.promotions p JOIN surya.environments e ON e.tenant_id = p.tenant_id AND e.id = p.environment_id
-			ORDER BY p.created_at DESC, p.id LIMIT 100`)
+		rows, err := tx.Query(ctx, selectPromotion+` ORDER BY p.created_at DESC, p.id LIMIT 100`)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var p Promotion
-			if err := rows.Scan(&p.ID, &p.Target, &p.Source, &p.Digest, &p.EvalRunID, &p.RequestedBy, &p.Status,
-				&p.ExpiresAt, &p.Required, &p.Approvals); err != nil {
+			p, err := scanPromotion(rows)
+			if err != nil {
 				return err
 			}
 			out = append(out, p)

@@ -24,6 +24,9 @@ var digestRE = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 //	POST /v1/releases/affected {"digest"}           agents of other packs that would lose a tool
 //	POST /v1/releases/promotions {"digest"}         GET /v1/releases/promotions
 //	POST /v1/releases/promotions/{id}/approve       POST /v1/releases/rollback {"digest"}
+//	GET  /v1/releases/promotions/{id}/review        what changes for each agent (release.review)
+//	POST /v1/releases/promotions/{id}/review        the security review's approval (agent.review)
+//	POST /v1/releases/promotions/{id}/reject {"reason"}
 func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
 	mux.HandleFunc("POST /v1/github/webhooks/{tenant}/{binding}", func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, github.MaxWebhookBytes))
@@ -81,6 +84,25 @@ func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handl
 	})))
 	mux.Handle("POST /v1/releases/promotions/{id}/approve", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		pr, err := s.Approve(r.Context(), r.PathValue("id"))
+		reply(w, http.StatusOK, pr, err)
+	})))
+	mux.Handle("GET /v1/releases/promotions/{id}/review", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, err := s.Review(r.Context(), r.PathValue("id"))
+		reply(w, http.StatusOK, page, err)
+	})))
+	mux.Handle("POST /v1/releases/promotions/{id}/review", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pr, err := s.ApproveReview(r.Context(), r.PathValue("id"))
+		reply(w, http.StatusOK, pr, err)
+	})))
+	mux.Handle("POST /v1/releases/promotions/{id}/reject", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Reason string `json:"reason"`
+		}
+		if err := httpx.DecodeJSON(w, r, 8192, &body); err != nil {
+			WriteError(w, ErrInvalid)
+			return
+		}
+		pr, err := s.Reject(r.Context(), r.PathValue("id"), body.Reason)
 		reply(w, http.StatusOK, pr, err)
 	})))
 	mux.Handle("POST /v1/releases/rollback", authn(digestHandler(func(r *http.Request, d string) (any, error) {

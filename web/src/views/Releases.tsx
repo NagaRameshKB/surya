@@ -1,16 +1,18 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { api, type Environment, type Promotion, type Release } from "../api.ts";
 import { Badge, ErrorBox, Section, Subject, short, useLoad, when } from "../components.tsx";
 import { displayClaims, getClaims, uiConfig } from "../auth.ts";
 import { currentDigests } from "../releases.ts";
+import { SecurityReview } from "./SecurityReview.tsx";
 
 type Binding = { id: string; repository: string; branch: string; workflow: string; pack_path: string; deploy_environment: string };
 
+const tone: Record<string, string> = { executed: "ok", pending: "warn", rejected: "bad" };
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 
 // Releases is the GitHub & Environment Release Manager: repository bindings, the promotion
 // path between environments, this environment's release history (rollback) and promotions
-// (request and approve). The server enforces eval gates, quorum, MFA and segregation of duties.
+// (request, approve, security review, reject). The server enforces eval gates, quorum, MFA and segregation of duties.
 export function Releases() {
   const envs = useLoad(() => api<{ environments: Environment[] }>("/v1/environments"), []);
   const cfg = useLoad(uiConfig, []);
@@ -55,6 +57,7 @@ function Manager({ here }: { here?: Environment }) {
   const [digest, setDigest] = useState("");
   const [err, setErr] = useState<unknown>(undefined);
   const [note, setNote] = useState("");
+  const [open, setOpen] = useState("");
   const act = async (what: string, path: string, body?: unknown) => {
     setErr(undefined);
     setNote("");
@@ -134,21 +137,57 @@ function Manager({ here }: { here?: Environment }) {
         <table className="grid" data-testid="promotions">
           <tbody>
             {(proms.data?.promotions ?? []).map((p) => (
-              <tr key={p.id}>
-                <td>
-                  <code title={p.digest}>{short(p.digest, 19)}</code>
-                </td>
-                <td>
-                  <Subject sub={p.requested_by} />
-                </td>
-                <td>
-                  <Badge tone={p.status === "executed" ? "ok" : p.status === "pending" ? "warn" : ""}>{p.status}</Badge>
-                </td>
-                <td>
-                  {p.approvals}/{p.approvals_required}
-                </td>
-                <td>{p.status === "pending" ? <button onClick={() => act("approval", `/v1/releases/promotions/${p.id}/approve`)}>Approve</button> : null}</td>
-              </tr>
+              <Fragment key={p.id}>
+                <tr>
+                  <td>
+                    <code title={p.digest}>{short(p.digest, 19)}</code>
+                  </td>
+                  <td>
+                    <Subject sub={p.requested_by} />
+                  </td>
+                  <td>
+                    <Badge tone={tone[p.status] ?? ""}>{p.status}</Badge>
+                    {p.rejected_by ? (
+                      <small>
+                        by <Subject sub={p.rejected_by} />: {p.reason}
+                      </small>
+                    ) : null}
+                  </td>
+                  <td>
+                    {p.approvals}/{p.approvals_required}
+                  </td>
+                  <td>
+                    {p.reviewed_by ? (
+                      <Badge tone="ok">security review done</Badge>
+                    ) : p.review_agents.length > 0 ? (
+                      <Badge tone="warn" title={p.review_agents.join(", ")}>
+                        security review
+                      </Badge>
+                    ) : null}
+                  </td>
+                  <td>
+                    {p.status === "pending" ? (
+                      <>
+                        <button onClick={() => act("approval", `/v1/releases/promotions/${p.id}/approve`)}>Approve</button>{" "}
+                        <button onClick={() => setOpen(open === p.id ? "" : p.id)}>{open === p.id ? "Hide" : "Look at it"}</button>
+                      </>
+                    ) : null}
+                  </td>
+                </tr>
+                {open === p.id && p.status === "pending" ? (
+                  <tr>
+                    <td colSpan={6}>
+                      <SecurityReview
+                        promotion={p}
+                        done={() => {
+                          hist.reload();
+                          proms.reload();
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
             ))}
           </tbody>
         </table>

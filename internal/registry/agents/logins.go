@@ -21,7 +21,7 @@ const MaxLogins = 2
 
 // Login states.
 const (
-	LoginPending = "pending" // prod: waits for a second person
+	LoginPending = "pending" // prod: waits for a security reviewer
 	LoginActive  = "active"
 )
 
@@ -100,13 +100,13 @@ func (s *Logins) sign(p tenancy.Principal, l Login) ([]byte, error) {
 	return sig, s.Registry.Keys.Verify(s.KeyID, loginSigningKind, msg, sig)
 }
 
-func (s *Logins) authorize(ctx context.Context, action, requestedBy string) (tenancy.Principal, error) {
+func (s *Logins) authorize(ctx context.Context, action, requestedBy string, operators ...string) (tenancy.Principal, error) {
 	p, err := tenancy.From(ctx)
 	if err != nil {
 		return p, errors.Join(ErrForbidden, err)
 	}
 	d, err := s.Authz.Decide(ctx, action, authz.Resource{
-		TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind, RequestedBy: requestedBy,
+		TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind, RequestedBy: requestedBy, Operators: operators,
 	})
 	if err != nil {
 		return p, errors.Join(ErrUnavailable, err)
@@ -142,8 +142,8 @@ func (s *Logins) List(ctx context.Context, agent string) ([]Login, error) {
 	return out, classify(err)
 }
 
-// Bind gives agent the login (issuer, subject). In prod it stays pending until another person
-// confirms it.
+// Bind gives agent the login (issuer, subject). In prod it stays pending until a security
+// reviewer confirms it.
 func (s *Logins) Bind(ctx context.Context, agent, issuer, subject string) (Login, error) {
 	p, err := s.authorize(ctx, "agent.bind_login", "")
 	if err != nil {
@@ -206,11 +206,16 @@ func (s *Logins) Bind(ctx context.Context, agent, issuer, subject string) (Login
 	return l, nil
 }
 
-// Confirm activates a pending login; the policy refuses the person who requested it.
+// Confirm activates a pending login. The policy wants a security reviewer who neither requested
+// it nor operates the agent.
 func (s *Logins) Confirm(ctx context.Context, agent, id string) (Login, error) {
 	var l Login
 	err := s.change(ctx, agent, id, func(tx pgx.Tx, cur Login) error {
-		p, err := s.authorize(ctx, "agent.confirm_login", cur.RequestedBy)
+		ops, err := s.Registry.Operators(ctx, tx, agent)
+		if err != nil {
+			return err
+		}
+		p, err := s.authorize(ctx, "agent.confirm_login", cur.RequestedBy, ops...)
 		if err != nil {
 			return err
 		}
