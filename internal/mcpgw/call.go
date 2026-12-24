@@ -60,14 +60,11 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	}
 	force := pr.HasRole("agent_runtime") && p.metaString(metaForceHITL) == "true"
 	ctx = tenancy.WithRun(ctx, runID)
-	if g.Halt != nil {
-		if err := g.Halt.Halted(ctx); err != nil {
-			return nil, halted(err)
-		}
-		var stop context.CancelFunc
-		ctx, stop = g.Halt.BindRun(ctx) // a halt cancels the upstream call at once
-		defer stop()
+	ctx, stop, err := g.running(ctx)
+	if err != nil {
+		return nil, halted(err)
 	}
+	defer stop()
 	if g.Governor != nil {
 		if err := g.Governor.Check(ctx, suryav1.TelemetryKind_TELEMETRY_KIND_TOOL_CALL, pr.Subject, t.Name, digest, nil); err != nil {
 			return nil, rpcErr(codeThrottled, "throttled by the platform governor", nil)
@@ -90,6 +87,12 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	if !d.Allow {
 		return nil, rpcErr(codeForbidden, "not permitted", nil)
 	}
+	if d.Agent.Name != "" { // a login's agent is known only now: its off switch applies too
+		if ctx, stop, err = g.running(tenancy.WithAgent(ctx, d.Agent.Name)); err != nil {
+			return nil, halted(err)
+		}
+		defer stop()
+	}
 	if !asReviewed(d.Agent, t) {
 		return nil, rpcErr(codeForbidden, "the tool changed since the agent was reviewed: its team must release the agent again", nil)
 	}
@@ -110,8 +113,20 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	return g.forward(ctx, t, canon, headers, digest, approvalID)
 }
 
+// running refuses work that is halted and binds the rest: a halt cancels the upstream call at once.
+func (g *Gateway) running(ctx context.Context) (context.Context, context.CancelFunc, error) {
+	if g.Halt == nil {
+		return ctx, func() {}, nil
+	}
+	if err := g.Halt.Halted(ctx); err != nil {
+		return ctx, nil, err
+	}
+	ctx, stop := g.Halt.BindRun(ctx)
+	return ctx, stop, nil
+}
+
 // halted is the -32014 answer. Its scope tells a client whether this run is over ("run") or
-// the platform is paused ("platform"); either way the client must not retry the run (G5).
+// the agent is stopped ("agent") or the platform is paused ("platform"); in every case the client must not retry the run (G5).
 func halted(err error) *rpcError {
 	return rpcErr(codeHalted, "halted by the kill switch", map[string]any{"scope": killswitch.Scope(err)})
 }

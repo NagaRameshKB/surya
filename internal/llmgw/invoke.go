@@ -108,6 +108,7 @@ func (g *Gateway) Invoke(ctx context.Context, c Call, emit func(Chunk) error) (R
 	if err != nil {
 		return Result{}, err
 	}
+	ctx = tenancy.WithAgent(ctx, agent)
 	if b, ok := g.Failover.Halt.(Binder); ok { // a halt cancels this call at once (M4)
 		var stop context.CancelFunc
 		ctx, stop = b.BindRun(ctx)

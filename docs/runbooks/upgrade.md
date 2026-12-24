@@ -11,7 +11,12 @@ migration: rolling back the schema means restoring a backup ([backup-restore.md]
 2. Take a backup and confirm it restores ([backup-restore.md](backup-restore.md)).
 3. Record the audit head per tenant: `surya audit verify --tenant <uuid>` prints the head
    `<seq>:<hash>`; keep it as the anchor for after.
-4. `make check-deploy` on the new chart/configs; air-gap sites verify the bundle first.
+4. **NATS permissions** (once, for the release that brings the off switch per agent): both gateway
+   users need the subjects of `surya_halt_agents` listed in `deploy/compose/config/nats.conf`.
+   Without them the new gateways stay halted (fail closed). On compose, restart NATS after the file
+   changed (`docker compose -f deploy/compose/compose.yaml restart nats`); work is refused for that moment.
+   Old gateway pods do not know agent stops, so do not rely on one before the rollout is complete.
+5. `make check-deploy` on the new chart/configs; air-gap sites verify the bundle first.
 
 ## Apply
 

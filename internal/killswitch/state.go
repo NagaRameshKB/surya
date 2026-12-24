@@ -16,28 +16,34 @@ import (
 var (
 	ErrHalted             = errors.New("killswitch: halted")
 	ErrGlobalHalt         = errors.Join(ErrHalted, errors.New("platform-wide halt in force"))
-	ErrRunHalted    error = runHalt{errors.Join(ErrHalted, errors.New("run halted"))}
+	ErrRunHalted    error = scopedHalt{errors.Join(ErrHalted, errors.New("run halted")), ScopeRun}
+	ErrAgentHalted  error = scopedHalt{errors.Join(ErrHalted, errors.New("agent stopped")), ScopeAgent}
 	ErrNoHeartbeat        = errors.Join(ErrHalted, errors.New("kill-switch heartbeat lost (fail closed)"))
 	ErrNotConfirmed       = errors.Join(ErrHalted, errors.New("no verified RESUMED state (fail closed)"))
 	errWatchClosed        = errors.New("killswitch: watch closed")
 )
 
-// runHalt marks the halt of one run, so gateways can tell clients that this run is over
-// (scope "run") rather than the platform being paused (docs/design/client-adapters.md, G5).
-type runHalt struct{ error }
+// scopedHalt marks the halt of one run or one agent, so gateways can tell clients that this run
+// is over (scope "run") or the agent is stopped ("agent") rather than the platform being paused
+// (docs/design/client-adapters.md, G5).
+type scopedHalt struct {
+	error
+	scope string
+}
 
-func (e runHalt) Unwrap() error { return e.error }
+func (e scopedHalt) Unwrap() error { return e.error }
 
-// HaltScope is "run". Every other halt error is platform-wide.
-func (runHalt) HaltScope() string { return ScopeRun }
+// HaltScope is "run" or "agent". Every other halt error is platform-wide.
+func (e scopedHalt) HaltScope() string { return e.scope }
 
 // Halt scopes as clients see them.
 const (
 	ScopeRun      = "run"
+	ScopeAgent    = "agent"
 	ScopePlatform = "platform"
 )
 
-// Scope returns the scope of a halt error: "run" for a run halt, otherwise "platform". It
+// Scope returns the scope of a halt error: "run", "agent" or "platform". It
 // relies only on the HaltScope method, so callers need not import this package.
 func Scope(err error) string {
 	var s interface{ HaltScope() string }
@@ -59,9 +65,10 @@ type State struct {
 	globalSeq uint64 // highest accepted global seq (replays are older)
 	lastBeat  time.Time
 	watching  bool
-	runs      map[string]string // run key -> reason
+	runs      map[string]string    // run key -> reason
+	agents    map[string]AgentHalt // agent key -> stop in force
 	nextID    uint64
-	waiters   map[string]map[uint64]context.CancelCauseFunc // run key -> bound contexts
+	waiters   map[string]map[uint64]context.CancelCauseFunc // run or agent key -> bound contexts
 	synced    bool                                          // latched by Synced
 }
 
@@ -75,7 +82,7 @@ func NewState(keys signing.Keyring, maxSilence time.Duration, now func() time.Ti
 	}
 	return &State{
 		keys: keys, now: now, maxSilence: maxSilence,
-		runs: map[string]string{}, waiters: map[string]map[uint64]context.CancelCauseFunc{},
+		runs: map[string]string{}, agents: map[string]AgentHalt{}, waiters: map[string]map[uint64]context.CancelCauseFunc{},
 	}
 }
 
@@ -107,27 +114,36 @@ func (s *State) Synced() bool {
 	return s.synced
 }
 
-// Check returns nil only when neither the platform nor runKey ("" for none) is halted.
-func (s *State) Check(runKey string) error {
+// stoppedErr reports whether key, a run or agent key ("" for none), is halted. Callers hold mu.
+func (s *State) stoppedErr(key string) error {
+	if _, ok := s.runs[key]; ok && key != "" {
+		return ErrRunHalted
+	}
+	if _, ok := s.agents[key]; ok && key != "" {
+		return ErrAgentHalted
+	}
+	return nil
+}
+
+// Check returns nil only when neither the platform nor key, a run or agent key ("" for none),
+// is halted.
+func (s *State) Check(key string) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	if err := s.globalErr(); err != nil {
 		return err
 	}
-	if _, ok := s.runs[runKey]; ok && runKey != "" {
-		return ErrRunHalted
-	}
-	return nil
+	return s.stoppedErr(key)
 }
 
-// Bind returns a context cancelled (cause = a halt error) as soon as runKey or the platform
+// Bind returns a context cancelled (cause = a halt error) as soon as key or the platform
 // is halted. The returned stop releases the registration; it must be called.
-func (s *State) Bind(ctx context.Context, runKey string) (context.Context, context.CancelFunc) {
+func (s *State) Bind(ctx context.Context, key string) (context.Context, context.CancelFunc) {
 	cctx, cancel := context.WithCancelCause(ctx)
 	s.mu.Lock()
 	err := s.globalErr()
-	if _, ok := s.runs[runKey]; ok && runKey != "" && err == nil {
-		err = ErrRunHalted
+	if err == nil {
+		err = s.stoppedErr(key)
 	}
 	if err != nil {
 		s.mu.Unlock()
@@ -136,26 +152,26 @@ func (s *State) Bind(ctx context.Context, runKey string) (context.Context, conte
 	}
 	s.nextID++
 	id := s.nextID
-	if s.waiters[runKey] == nil {
-		s.waiters[runKey] = map[uint64]context.CancelCauseFunc{}
+	if s.waiters[key] == nil {
+		s.waiters[key] = map[uint64]context.CancelCauseFunc{}
 	}
-	s.waiters[runKey][id] = cancel
+	s.waiters[key][id] = cancel
 	s.mu.Unlock()
 	return cctx, func() {
 		s.mu.Lock()
-		delete(s.waiters[runKey], id)
-		if len(s.waiters[runKey]) == 0 {
-			delete(s.waiters, runKey)
+		delete(s.waiters[key], id)
+		if len(s.waiters[key]) == 0 {
+			delete(s.waiters, key)
 		}
 		s.mu.Unlock()
 		cancel(context.Canceled)
 	}
 }
 
-// cancelLocked cancels the waiters of one run key, or of every key when all is true.
-func (s *State) cancelLocked(runKey string, all bool, cause error) {
+// cancelLocked cancels the waiters of one key, or of every key when all is true.
+func (s *State) cancelLocked(key string, all bool, cause error) {
 	for k, ws := range s.waiters {
-		if !all && k != runKey {
+		if !all && k != key {
 			continue
 		}
 		for _, c := range ws {

@@ -17,11 +17,13 @@ const (
 // KV layout.
 const (
 	BucketRuns     = "surya_halt_runs"
+	BucketAgents   = "surya_halt_agents"
 	BucketGlobal   = "surya_halt_global"
 	BucketLifts    = "surya_halt_lifts"
 	KeyGlobal      = "state"
 	SubjectBeat    = "surya.halt.heartbeat"
 	runKeyPrefix   = "run."
+	agentKeyPrefix = "agent."
 	minConfirmers  = 2
 	BootstrapIssue = "bootstrap"
 )

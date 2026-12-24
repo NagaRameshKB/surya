@@ -73,6 +73,14 @@ try {
   for (const want of ["registered", "external", "payments", "pay@example.com", "Proposes refunds", "pay/refund", "calculate_tax", "not controlled", "$200.00 a month"]) {
     expect(list.includes(want), "agent record shows " + want + ": " + list);
   }
+  await page.getByLabel("Stop reason for refund-assistant").fill("wrong refunds");
+  const control = page.getByTestId("switch-refund-assistant");
+  await control.getByRole("button", { name: "Stop" }).click();
+  await control.getByText("Someone else must resume it").waitFor();
+  await page.getByLabel("Resume reason for refund-assistant").fill("fixed");
+  await control.getByRole("button", { name: "Resume" }).click();
+  await control.getByText("not permitted").waitFor(); // the person who stopped it cannot resume it
+  step("Agents: stop one agent, resuming needs a second person");
   const strangers = page.getByTestId("unregistered");
   await strangers.getByText("nightly-bot").first().waitFor();
   await strangers.getByText("Show").click();

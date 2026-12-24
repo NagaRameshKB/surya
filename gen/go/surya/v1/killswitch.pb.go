@@ -28,6 +28,7 @@ const (
 	HaltScope_HALT_SCOPE_UNSPECIFIED HaltScope = 0
 	HaltScope_HALT_SCOPE_RUN         HaltScope = 1 // one agent run (terminal, never lifted)
 	HaltScope_HALT_SCOPE_GLOBAL      HaltScope = 2 // every tenant, environment and run
+	HaltScope_HALT_SCOPE_AGENT       HaltScope = 3 // one agent in one environment, until a second person resumes it
 )
 
 // Enum value maps for HaltScope.
@@ -36,11 +37,13 @@ var (
 		0: "HALT_SCOPE_UNSPECIFIED",
 		1: "HALT_SCOPE_RUN",
 		2: "HALT_SCOPE_GLOBAL",
+		3: "HALT_SCOPE_AGENT",
 	}
 	HaltScope_value = map[string]int32{
 		"HALT_SCOPE_UNSPECIFIED": 0,
 		"HALT_SCOPE_RUN":         1,
 		"HALT_SCOPE_GLOBAL":      2,
+		"HALT_SCOPE_AGENT":       3,
 	}
 )
 
@@ -77,7 +80,7 @@ type HaltAction int32
 const (
 	HaltAction_HALT_ACTION_UNSPECIFIED HaltAction = 0
 	HaltAction_HALT_ACTION_HALT        HaltAction = 1
-	HaltAction_HALT_ACTION_RESUMED     HaltAction = 2 // global scope only; written after dual-control confirmation
+	HaltAction_HALT_ACTION_RESUMED     HaltAction = 2 // global and agent scope; written after a second person confirmed
 )
 
 // Enum value maps for HaltAction.
@@ -126,15 +129,16 @@ type HaltPayload struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Scope          HaltScope              `protobuf:"varint,1,opt,name=scope,proto3,enum=surya.v1.HaltScope" json:"scope,omitempty"`
 	Action         HaltAction             `protobuf:"varint,2,opt,name=action,proto3,enum=surya.v1.HaltAction" json:"action,omitempty"`
-	TenantId       string                 `protobuf:"bytes,3,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`                // run scope only
-	EnvironmentId  string                 `protobuf:"bytes,4,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"` // run scope only
+	TenantId       string                 `protobuf:"bytes,3,opt,name=tenant_id,json=tenantId,proto3" json:"tenant_id,omitempty"`                // run and agent scope
+	EnvironmentId  string                 `protobuf:"bytes,4,opt,name=environment_id,json=environmentId,proto3" json:"environment_id,omitempty"` // run and agent scope
 	RunId          string                 `protobuf:"bytes,5,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`                         // run scope only
 	Reason         string                 `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
 	IssuedBy       string                 `protobuf:"bytes,7,opt,name=issued_by,json=issuedBy,proto3" json:"issued_by,omitempty"` // operator subject, or "governor:<detector>" / "sentinel"
 	IssuedAtUnixMs int64                  `protobuf:"varint,8,opt,name=issued_at_unix_ms,json=issuedAtUnixMs,proto3" json:"issued_at_unix_ms,omitempty"`
 	Seq            uint64                 `protobuf:"varint,9,opt,name=seq,proto3" json:"seq,omitempty"`                                    // strictly increasing per key; older values are replays
-	ConfirmedBy    []string               `protobuf:"bytes,10,rep,name=confirmed_by,json=confirmedBy,proto3" json:"confirmed_by,omitempty"` // RESUMED: the two distinct operators
-	EnvKind        string                 `protobuf:"bytes,11,opt,name=env_kind,json=envKind,proto3" json:"env_kind,omitempty"`             // run scope only
+	ConfirmedBy    []string               `protobuf:"bytes,10,rep,name=confirmed_by,json=confirmedBy,proto3" json:"confirmed_by,omitempty"` // RESUMED: the two distinct people
+	EnvKind        string                 `protobuf:"bytes,11,opt,name=env_kind,json=envKind,proto3" json:"env_kind,omitempty"`             // run and agent scope
+	Agent          string                 `protobuf:"bytes,12,opt,name=agent,proto3" json:"agent,omitempty"`                                // agent scope only
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -242,6 +246,13 @@ func (x *HaltPayload) GetConfirmedBy() []string {
 func (x *HaltPayload) GetEnvKind() string {
 	if x != nil {
 		return x.EnvKind
+	}
+	return ""
+}
+
+func (x *HaltPayload) GetAgent() string {
+	if x != nil {
+		return x.Agent
 	}
 	return ""
 }
@@ -384,7 +395,7 @@ var File_surya_v1_killswitch_proto protoreflect.FileDescriptor
 
 const file_surya_v1_killswitch_proto_rawDesc = "" +
 	"\n" +
-	"\x19surya/v1/killswitch.proto\x12\bsurya.v1\"\xf1\x02\n" +
+	"\x19surya/v1/killswitch.proto\x12\bsurya.v1\"\x87\x03\n" +
 	"\vHaltPayload\x12)\n" +
 	"\x05scope\x18\x01 \x01(\x0e2\x13.surya.v1.HaltScopeR\x05scope\x12,\n" +
 	"\x06action\x18\x02 \x01(\x0e2\x14.surya.v1.HaltActionR\x06action\x12\x1b\n" +
@@ -397,7 +408,8 @@ const file_surya_v1_killswitch_proto_rawDesc = "" +
 	"\x03seq\x18\t \x01(\x04R\x03seq\x12!\n" +
 	"\fconfirmed_by\x18\n" +
 	" \x03(\tR\vconfirmedBy\x12\x19\n" +
-	"\benv_kind\x18\v \x01(\tR\aenvKind\"[\n" +
+	"\benv_kind\x18\v \x01(\tR\aenvKind\x12\x14\n" +
+	"\x05agent\x18\f \x01(\tR\x05agent\"[\n" +
 	"\n" +
 	"SignedHalt\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\x12\x15\n" +
@@ -409,11 +421,12 @@ const file_surya_v1_killswitch_proto_rawDesc = "" +
 	"controller\x12)\n" +
 	"\x11issued_at_unix_ms\x18\x02 \x01(\x03R\x0eissuedAtUnixMs\x12\x10\n" +
 	"\x03seq\x18\x03 \x01(\x04R\x03seq\x12#\n" +
-	"\rglobal_halted\x18\x04 \x01(\bR\fglobalHalted*R\n" +
+	"\rglobal_halted\x18\x04 \x01(\bR\fglobalHalted*h\n" +
 	"\tHaltScope\x12\x1a\n" +
 	"\x16HALT_SCOPE_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eHALT_SCOPE_RUN\x10\x01\x12\x15\n" +
-	"\x11HALT_SCOPE_GLOBAL\x10\x02*X\n" +
+	"\x11HALT_SCOPE_GLOBAL\x10\x02\x12\x14\n" +
+	"\x10HALT_SCOPE_AGENT\x10\x03*X\n" +
 	"\n" +
 	"HaltAction\x12\x1b\n" +
 	"\x17HALT_ACTION_UNSPECIFIED\x10\x00\x12\x14\n" +
