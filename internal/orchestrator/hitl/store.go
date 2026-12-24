@@ -44,6 +44,8 @@ type Approval struct {
 	ArgsSHA256  string    `json:"args_sha256"`
 	RequestedBy string    `json:"requested_by"`
 	RunID       string    `json:"run_id,omitempty"`
+	Agent       string    `json:"agent,omitempty"`       // whose call it is, "" for a person's own
+	LaunchedBy  string    `json:"launched_by,omitempty"` // who launched the run, if that is not requested_by
 	Status      string    `json:"status"`
 	DecidedBy   string    `json:"decided_by,omitempty"`
 	DecidedACR  string    `json:"decided_acr,omitempty"`
@@ -67,6 +69,9 @@ type Store struct {
 	// OnDecision, if set, is called after a decision on an approval that names a run is
 	// committed (the orchestrator signals the waiting workflow). Errors are the callee's.
 	OnDecision func(ctx context.Context, a Approval)
+	// Operators returns the operators in the reviewed record of an agent, none if it has no
+	// record (agents.Registry.Operators). Without it no call of an agent can be decided.
+	Operators func(ctx context.Context, tx pgx.Tx, agent string) ([]string, error)
 }
 
 func (s *Store) now() time.Time {
@@ -79,7 +84,7 @@ func (s *Store) now() time.Time {
 // Request opens a pending approval for a gated call. runID, when set, names the agent run
 // that waits for the decision; args are the canonical arguments, kept redacted for display.
 // A repeat of a call that already waits for a decision (same server, tool, argument digest,
-// requester and run) gets the open approval's id instead of a second inbox entry (G2 of
+// requester, agent and run) gets the open approval's id instead of a second inbox entry (G2 of
 // docs/design/client-adapters.md): a client that re-runs a step after a pause must not
 // flood reviewers. The transaction-scoped advisory lock makes this race-free.
 func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy, runID string, args []byte) (string, error) {
@@ -91,48 +96,50 @@ func (s *Store) Request(ctx context.Context, server, tool, argsSHA, requestedBy,
 	if ttl <= 0 {
 		ttl = DefaultTTL
 	}
-	var id string
+	id, agent := "", tenancy.AgentFrom(ctx)
 	err = tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
 		p, _ := tenancy.From(ctx)
-		key := p.TenantID + "|" + p.EnvironmentID + "|" + server + "|" + tool + "|" + argsSHA + "|" + requestedBy + "|" + runID
+		key := p.TenantID + "|" + p.EnvironmentID + "|" + server + "|" + tool + "|" + argsSHA + "|" + requestedBy + "|" + runID + "|" + agent
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, key); err != nil {
 			return err
 		}
 		err := tx.QueryRow(ctx, `SELECT id::text FROM surya.hitl_approvals WHERE status = 'pending' AND expires_at > $1
 			AND server = $2 AND tool = $3 AND args_sha256 = $4 AND requested_by = $5 AND coalesce(run_id, '') = $6
-			AND args IS NOT DISTINCT FROM $7 ORDER BY created_at LIMIT 1`,
-			s.now(), server, tool, argsSHA, requestedBy, runID, full).Scan(&id)
+			AND args IS NOT DISTINCT FROM $7 AND agent = $8 ORDER BY created_at LIMIT 1`,
+			s.now(), server, tool, argsSHA, requestedBy, runID, full, agent).Scan(&id)
 		if err == nil {
 			return nil // already waiting for a reviewer
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text`).Scan(&id); err != nil {
+		var launchedBy string
+		if err := tx.QueryRow(ctx, `SELECT gen_random_uuid()::text, coalesce((SELECT launched_by FROM surya.agent_runs WHERE id = $1), '')`,
+			runID).Scan(&id, &launchedBy); err != nil {
 			return err
 		}
 		if _, err := audit.Append(ctx, tx, audit.Event{Type: "hitl.requested", Payload: map[string]any{
 			"approval_id": id, "server": server, "tool": tool, "args_sha256": argsSHA, "requested_by": requestedBy,
-			"run_id": runID,
+			"run_id": runID, "agent": agent, "launched_by": launchedBy,
 		}}); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO surya.hitl_approvals (tenant_id, environment_id, id, server, tool,
-			args_sha256, requested_by, run_id, expires_at, args_preview, args)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, $10, $11)`,
-			p.TenantID, p.EnvironmentID, id, server, tool, argsSHA, requestedBy, runID, s.now().Add(ttl), Preview(args), full)
+			args_sha256, requested_by, run_id, expires_at, args_preview, args, agent, launched_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8, ''), $9, $10, $11, $12, $13)`,
+			p.TenantID, p.EnvironmentID, id, server, tool, argsSHA, requestedBy, runID, s.now().Add(ttl), Preview(args), full, agent, launchedBy)
 		return err
 	})
 	return id, err
 }
 
-const cols = `id::text, server, tool, args_sha256, requested_by, coalesce(run_id, ''), status, coalesce(decided_by, ''),
+const cols = `id::text, server, tool, args_sha256, requested_by, coalesce(run_id, ''), agent, launched_by, status, coalesce(decided_by, ''),
 	coalesce(decided_acr, ''), coalesce(reason, ''), created_at, expires_at, args_preview, coalesce(args, '') FROM surya.hitl_approvals`
 
 func scan(row pgx.Row) (Approval, error) {
 	var a Approval
 	var args string
-	err := row.Scan(&a.ID, &a.Server, &a.Tool, &a.ArgsSHA256, &a.RequestedBy, &a.RunID, &a.Status, &a.DecidedBy,
+	err := row.Scan(&a.ID, &a.Server, &a.Tool, &a.ArgsSHA256, &a.RequestedBy, &a.RunID, &a.Agent, &a.LaunchedBy, &a.Status, &a.DecidedBy,
 		&a.DecidedACR, &a.Reason, &a.CreatedAt, &a.ExpiresAt, &args, &a.full)
 	a.Args, a.ArgsRedacted = json.RawMessage(args), true
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -188,8 +195,8 @@ func (s *Store) Pending(ctx context.Context) ([]Approval, error) {
 	return out, err
 }
 
-// Decide records a reviewer's decision. The policy rejects self-approval and, in prod,
-// reviewers without MFA. The audit record carries the reviewer, their acr and the digest.
+// Decide records a reviewer's decision. The policy rejects self-approval, the person
+// who launched the run, the operators of the agent and, in prod, reviewers without MFA. The audit record carries the reviewer, their acr and the digest.
 func (s *Store) Decide(ctx context.Context, id string, approve bool, reason string) (Approval, error) {
 	p, err := tenancy.From(ctx)
 	if err != nil {
@@ -207,9 +214,14 @@ func (s *Store) Decide(ctx context.Context, id string, approve bool, reason stri
 		if !s.now().Before(a.ExpiresAt) {
 			return ErrExpired
 		}
+		ops, err := s.operators(ctx, tx, a.Agent)
+		if err != nil {
+			return err
+		}
 		d, err := s.Authz.Decide(ctx, "hitl.decide", authz.Resource{
 			TenantID:      p.TenantID,
 			EnvironmentID: p.EnvironmentID, EnvKind: p.EnvKind, RequestedBy: a.RequestedBy,
+			LaunchedBy: a.LaunchedBy, Operators: ops,
 		})
 		if err != nil || !d.Allow {
 			return fmt.Errorf("%w: %v", ErrForbidden, d.Reasons)
@@ -220,7 +232,7 @@ func (s *Store) Decide(ctx context.Context, id string, approve bool, reason stri
 		}
 		if _, err := audit.Append(ctx, tx, audit.Event{Type: "hitl.decision", Payload: map[string]any{
 			"approval_id": a.ID, "tool": a.Tool, "args_sha256": a.ArgsSHA256, "requested_by": a.RequestedBy,
-			"decision": a.Status, "reviewer": p.Subject, "acr": p.ACR, "reason": reason,
+			"agent": a.Agent, "launched_by": a.LaunchedBy, "decision": a.Status, "reviewer": p.Subject, "acr": p.ACR, "reason": reason,
 		}}); err != nil {
 			return err
 		}
@@ -236,6 +248,17 @@ func (s *Store) Decide(ctx context.Context, id string, approve bool, reason stri
 		s.OnDecision(ctx, a)
 	}
 	return a, err
+}
+
+// operators are the people who may not decide a call of agent: those its record lists now.
+func (s *Store) operators(ctx context.Context, tx pgx.Tx, agent string) ([]string, error) {
+	switch {
+	case agent == "":
+		return nil, nil
+	case s.Operators == nil:
+		return nil, fmt.Errorf("%w: the agent's operators are unknown", ErrForbidden)
+	}
+	return s.Operators(ctx, tx, agent)
 }
 
 // expire marks a stale pending approval expired (best effort; it is unusable either way).

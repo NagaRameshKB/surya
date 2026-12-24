@@ -72,6 +72,8 @@ func TestAgentRegistrationCannotBeMovedOrErased(t *testing.T) {
 		"spend in prod":          {`INSERT INTO surya.agent_budgets SELECT tenant_id, '` + w.envA["prod"] + `', agent, period_start FROM surya.agent_budgets`, "row-level security"},
 		"move a budget limit":    {`UPDATE surya.agent_budget_limits SET environment_id = '` + w.envA["prod"] + `'`, "permission denied"},
 		"budget limit in prod":   {`INSERT INTO surya.agent_budget_limits SELECT tenant_id, '` + w.envA["prod"] + `', agent, limit_micro_usd, set_by FROM surya.agent_budget_limits`, "row-level security"},
+		"change the launcher":    {`UPDATE surya.agent_runs SET launched_by = 'x'`, "permission denied"},
+		"change the agent":       {`UPDATE surya.hitl_approvals SET agent = ''`, "permission denied"},
 		"restart a run's clock":  {`UPDATE surya.agent_runs SET started_at = now()`, "permission denied"},
 		"take a name":            {`UPDATE surya.release_names SET repository_id = 2`, "permission denied"},
 		"free a name":            {`DELETE FROM surya.release_names`, "permission denied"},

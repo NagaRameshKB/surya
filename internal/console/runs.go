@@ -31,6 +31,7 @@ type Run struct {
 	Agent         string     `json:"agent"`
 	Kind          string     `json:"kind"` // workflow (orchestrator) or client (OSS-03)
 	RequestedBy   string     `json:"requested_by"`
+	LaunchedBy    string     `json:"launched_by,omitempty"` // the person behind a client run, if one was named
 	State         string     `json:"state"`
 	Step          string     `json:"step"`
 	Plan          []string   `json:"plan"`
@@ -64,13 +65,13 @@ type Trace struct {
 	OccurredAt time.Time `json:"occurred_at"`
 }
 
-const runCols = `id, agent, kind, requested_by, state, step, plan, proposed, sentinel_score::float8, detail,
+const runCols = `id, agent, kind, requested_by, coalesce(launched_by, ''), state, step, plan, proposed, sentinel_score::float8, detail,
 	started_at, updated_at, finished_at FROM surya.agent_runs`
 
 func scanRun(row pgx.Row) (Run, error) {
 	var r Run
 	var plan, proposed string
-	err := row.Scan(&r.ID, &r.Agent, &r.Kind, &r.RequestedBy, &r.State, &r.Step, &plan, &proposed, &r.SentinelScore,
+	err := row.Scan(&r.ID, &r.Agent, &r.Kind, &r.RequestedBy, &r.LaunchedBy, &r.State, &r.Step, &plan, &proposed, &r.SentinelScore,
 		&r.Detail, &r.StartedAt, &r.UpdatedAt, &r.FinishedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, ErrNotFound

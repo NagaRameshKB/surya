@@ -4,6 +4,7 @@ export type Run = {
   id: string;
   agent: string;
   requested_by: string;
+  launched_by?: string; // the person behind a client run, if one was named
   state: string;
   step: string;
   plan: string[];
@@ -53,6 +54,8 @@ export type Approval = {
   tool: string;
   args_sha256: string;
   requested_by: string;
+  agent?: string;
+  launched_by?: string;
   run_id?: string;
   status: string;
   decided_by?: string;

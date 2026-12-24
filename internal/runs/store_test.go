@@ -55,7 +55,7 @@ func (e *env) count(t *testing.T, q string, args ...any) int {
 func TestRegisterCheckFinish(t *testing.T) {
 	e := newEnv(t)
 	bot := e.as("dev", "agent:weather", "agent_client")
-	r, err := e.st.Register(bot, "weather-assistant", "")
+	r, err := e.st.Register(bot, "weather-assistant", "", runs.Launch{})
 	if err != nil || len(r.ID) != 36 || r.State != runs.StateWorking || r.Agent != "weather-assistant" {
 		t.Fatalf("register %+v %v", r, err)
 	}
@@ -106,17 +106,17 @@ func TestRegisterCheckFinish(t *testing.T) {
 
 func TestRegisterRefusals(t *testing.T) {
 	e := newEnv(t)
-	if _, err := e.st.Register(context.Background(), "a", ""); !errors.Is(err, runs.ErrForbidden) {
+	if _, err := e.st.Register(context.Background(), "a", "", runs.Launch{}); !errors.Is(err, runs.ErrForbidden) {
 		t.Fatalf("no principal: %v", err)
 	}
-	if _, err := e.st.Register(e.as("dev", "v", "viewer"), "a", ""); !errors.Is(err, runs.ErrForbidden) {
+	if _, err := e.st.Register(e.as("dev", "v", "viewer"), "a", "", runs.Launch{}); !errors.Is(err, runs.ErrForbidden) {
 		t.Fatalf("viewer: %v", err)
 	}
-	if _, err := e.st.Register(e.as("dev", "r", "agent_runtime"), "a", ""); !errors.Is(err, runs.ErrForbidden) {
+	if _, err := e.st.Register(e.as("dev", "r", "agent_runtime"), "a", "", runs.Launch{}); !errors.Is(err, runs.ErrForbidden) {
 		t.Fatalf("agent_runtime registers client runs: %v", err)
 	}
 	for _, agent := range []string{"", "a b", strings.Repeat("a", 129), "x\n"} {
-		if _, err := e.st.Register(e.as("dev", "d", "developer"), agent, ""); !errors.Is(err, runs.ErrBadRequest) {
+		if _, err := e.st.Register(e.as("dev", "d", "developer"), agent, "", runs.Launch{}); !errors.Is(err, runs.ErrBadRequest) {
 			t.Errorf("agent %q: %v", agent, err)
 		}
 	}
@@ -137,7 +137,7 @@ func TestRegisterRefusals(t *testing.T) {
 func TestCheckCachesOnlyPositiveAnswersBriefly(t *testing.T) {
 	e := newEnv(t)
 	bot := e.as("dev", "agent:w", "agent_client")
-	r, err := e.st.Register(bot, "w", "")
+	r, err := e.st.Register(bot, "w", "", runs.Launch{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestCheckCachesOnlyPositiveAnswersBriefly(t *testing.T) {
 func TestDatabaseOutageFailsClosed(t *testing.T) {
 	e := newEnv(t)
 	bot := e.as("dev", "agent:w", "agent_client")
-	r, err := e.st.Register(bot, "w", "")
+	r, err := e.st.Register(bot, "w", "", runs.Launch{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestDatabaseOutageFailsClosed(t *testing.T) {
 	if err := e.st.Check(bot, r.ID); !errors.Is(err, runs.ErrUnavailable) {
 		t.Fatalf("check during outage: %v", err)
 	}
-	if _, err := e.st.Register(bot, "w", ""); !errors.Is(err, runs.ErrUnavailable) {
+	if _, err := e.st.Register(bot, "w", "", runs.Launch{}); !errors.Is(err, runs.ErrUnavailable) {
 		t.Fatalf("register during outage: %v", err)
 	}
 	if err := e.st.Finish(bot, r.ID, false); !errors.Is(err, runs.ErrUnavailable) {
@@ -236,19 +236,19 @@ func TestRegisterTakesTheNameFromTheLogin(t *testing.T) {
 	e.st.Authz = az
 	bot := e.as("dev", "svc", "agent_client")
 	for _, name := range []string{"", "refunds"} {
-		if r, err := e.st.Register(bot, name, ""); err != nil || r.Agent != "refunds" {
+		if r, err := e.st.Register(bot, name, "", runs.Launch{Mode: runs.LaunchService}); err != nil || r.Agent != "refunds" {
 			t.Fatalf("%q: %+v %v", name, r, err)
 		}
 	}
-	if _, err := e.st.Register(bot, "payroll", ""); !errors.Is(err, runs.ErrForbidden) {
+	if _, err := e.st.Register(bot, "payroll", "", runs.Launch{Mode: runs.LaunchService}); !errors.Is(err, runs.ErrForbidden) {
 		t.Fatalf("another agent's name: %v", err)
 	}
 	bound = authz.Agent{Registration: "required"}
-	if _, err := e.st.Register(bot, "refunds", ""); !errors.Is(err, runs.ErrForbidden) {
+	if _, err := e.st.Register(bot, "refunds", "", runs.Launch{Mode: runs.LaunchService}); !errors.Is(err, runs.ErrForbidden) {
 		t.Fatalf("unregistered login: %v", err)
 	}
 	bound = authz.Agent{Registration: "report"}
-	if _, err := e.st.Register(bot, "", ""); !errors.Is(err, runs.ErrBadRequest) {
+	if _, err := e.st.Register(bot, "", "", runs.Launch{Mode: runs.LaunchService}); !errors.Is(err, runs.ErrBadRequest) {
 		t.Fatalf("no name at all: %v", err)
 	}
 }

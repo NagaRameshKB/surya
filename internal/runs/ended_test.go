@@ -17,7 +17,7 @@ func TestEndAllEndsOnlyThatAgentsOpenRuns(t *testing.T) {
 	if err := e.st.Finish(ctx, first, false); err != nil {
 		t.Fatal(err)
 	}
-	other, err := e.st.Register(e.as("dev", "svc2", "agent_client"), "v", "")
+	other, err := e.st.Register(e.as("dev", "svc2", "agent_client"), "v", "", runs.Launch{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,10 +53,10 @@ func TestStoppedAgentRegistersNoRun(t *testing.T) {
 	e := newEnv(t)
 	e.st.Halt = stopped("w")
 	bot := e.as("dev", "svc", "agent_client")
-	if _, err := e.st.Register(bot, "w", ""); !errors.Is(err, runs.ErrHalted) {
+	if _, err := e.st.Register(bot, "w", "", runs.Launch{}); !errors.Is(err, runs.ErrHalted) {
 		t.Fatalf("stopped agent: %v", err)
 	}
-	if _, err := e.st.Register(bot, "v", ""); err != nil {
+	if _, err := e.st.Register(bot, "v", "", runs.Launch{}); err != nil {
 		t.Fatalf("another agent: %v", err)
 	}
 }

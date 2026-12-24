@@ -50,7 +50,7 @@ func TestRegisterAsksKillSwitchAndGovernor(t *testing.T) {
 		"no governor": {open{}, nil, runs.ErrUnavailable, 503},
 	} {
 		e.st.Halt, e.st.Governor = c.halt, c.gov
-		if _, err := e.st.Register(bot, "w", ""); !errors.Is(err, c.want) {
+		if _, err := e.st.Register(bot, "w", "", runs.Launch{Mode: runs.LaunchService}); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v", name, err)
 		}
 		mux := http.NewServeMux()
@@ -82,14 +82,14 @@ func TestRegisterChecksTheReviewedVersion(t *testing.T) {
 	e.st.Authz = az
 	bot := e.as("dev", "svc", "agent_client")
 	for _, v := range []string{"", "sha256:other"} {
-		if _, err := e.st.Register(bot, "", v); !errors.Is(err, runs.ErrForbidden) {
+		if _, err := e.st.Register(bot, "", v, runs.Launch{Mode: runs.LaunchService}); !errors.Is(err, runs.ErrForbidden) {
 			t.Errorf("version %q: %v", v, err)
 		}
 	}
-	if _, err := e.st.Register(bot, "", strings.Repeat("v", 257)); !errors.Is(err, runs.ErrBadRequest) {
+	if _, err := e.st.Register(bot, "", strings.Repeat("v", 257), runs.Launch{Mode: runs.LaunchService}); !errors.Is(err, runs.ErrBadRequest) {
 		t.Errorf("oversized version: %v", err)
 	}
-	r, err := e.st.Register(bot, "", "sha256:abc")
+	r, err := e.st.Register(bot, "", "sha256:abc", runs.Launch{Mode: runs.LaunchService})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,8 +97,11 @@ func TestRegisterChecksTheReviewedVersion(t *testing.T) {
 		AND payload::jsonb->>'run_id' = $1 AND payload::jsonb->>'version' = 'sha256:abc'`, r.ID); n != 1 {
 		t.Fatalf("version not in the audit record")
 	}
+	if _, err := e.st.Register(bot, "", "sha256:abc", runs.Launch{}); !errors.Is(err, runs.ErrBadRequest) {
+		t.Fatalf("nobody said who launched it: %v", err)
+	}
 	a.Registration = "report"
-	if _, err := e.st.Register(bot, "", "sha256:other"); err != nil {
+	if _, err := e.st.Register(bot, "", "sha256:other", runs.Launch{Mode: runs.LaunchService}); err != nil {
 		t.Fatalf("report environment: %v", err)
 	}
 }

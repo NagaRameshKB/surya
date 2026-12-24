@@ -2,6 +2,7 @@ package agents
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -42,4 +43,28 @@ func (r *Registry) BoundLogins(ctx context.Context) ([]string, error) {
 		return rows.Err()
 	})
 	return out, err
+}
+
+// ErrUnverified reports a stored record whose signature does not verify.
+var ErrUnverified = errors.New("agents: the agent's record does not verify")
+
+// Operators returns the operators in the record of agent name, retired ones included, and none
+// for an agent without a record. tx must come from tenancy.WithTx.
+func (r *Registry) Operators(ctx context.Context, tx pgx.Tx, name string) ([]string, error) {
+	p, err := tenancy.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a, err := r.scan(p, tx.QueryRow(ctx, selectAgent+` WHERE name = $1`, name))
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil, nil
+	case err != nil:
+		return nil, err
+	case !a.Verified:
+		return nil, ErrUnverified
+	case a.Owner == nil:
+		return nil, nil
+	}
+	return a.Owner.Operators, nil
 }

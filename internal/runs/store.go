@@ -85,6 +85,8 @@ type Store struct {
 	// Halt and Governor admit new runs; a store without them only checks existing ones.
 	Halt     Halter
 	Governor Governor
+	// Verify checks a launcher's access token like any login (*authn.Verifier).
+	Verify func(ctx context.Context, raw string) (tenancy.Principal, error)
 
 	mu   sync.Mutex
 	seen map[string]time.Time // scope|subject|run -> trusted until
@@ -99,9 +101,9 @@ func (s *Store) now() time.Time {
 
 // Register starts a client run for the caller. A registered agent's name comes from its login:
 // agent may then be empty, and the policy refuses any other name, and any version but the
-// reviewed one where registration is required. The audit record is appended in the same
+// reviewed one where registration is required; there it must also say who launched it. The audit record is appended in the same
 // transaction, before the row exists (invariant 7).
-func (s *Store) Register(ctx context.Context, agent, version string) (Run, error) {
+func (s *Store) Register(ctx context.Context, agent, version string, l Launch) (Run, error) {
 	p, err := tenancy.From(ctx)
 	if err != nil {
 		return Run{}, errors.Join(ErrForbidden, err)
@@ -130,6 +132,10 @@ func (s *Store) Register(ctx context.Context, agent, version string) (Run, error
 	if agent == "" {
 		return Run{}, fmt.Errorf("%w: agent is required", ErrBadRequest)
 	}
+	launchedBy, err := s.launcher(ctx, p, l, d.Agent.Enforced())
+	if err != nil {
+		return Run{}, err
+	}
 	if err := s.Halt.Halted(tenancy.WithAgent(ctx, agent)); err != nil {
 		return Run{}, errors.Join(ErrHalted, err)
 	}
@@ -143,12 +149,14 @@ func (s *Store) Register(ctx context.Context, agent, version string) (Run, error
 		}
 		if _, err := audit.Append(ctx, tx, audit.Event{Type: "run.register", Payload: map[string]any{
 			"run_id": r.ID, "agent": agent, "kind": KindClient, "version": version,
+			"launch": l.Mode, "launched_by": launchedBy,
 		}}); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO surya.agent_runs (tenant_id, environment_id, id, agent,
-			requested_by, state, kind, started_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)`,
-			p.TenantID, p.EnvironmentID, r.ID, agent, p.Subject, r.State, KindClient, r.StartedAt)
+			requested_by, state, kind, started_at, updated_at, launched_by)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8, NULLIF($9, ''))`,
+			p.TenantID, p.EnvironmentID, r.ID, agent, p.Subject, r.State, KindClient, r.StartedAt, launchedBy)
 		return err
 	})
 	if err != nil {

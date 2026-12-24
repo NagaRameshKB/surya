@@ -17,15 +17,17 @@ import (
 // Resource is the target of an action; every field is set by the server from stored state,
 // never copied from the request body.
 type Resource struct {
-	TenantID                 string `json:"tenant_id"`
-	EnvironmentID            string `json:"environment_id"`
-	EnvKind                  string `json:"env_kind"`
-	RequiresHITL             bool   `json:"requires_hitl,omitempty"`
-	Destructive              bool   `json:"destructive,omitempty"`
-	RequiresApprovalForWrite bool   `json:"requires_approval_for_write,omitempty"`
-	RequestedBy              string `json:"requested_by,omitempty"`
-	HITLApproved             bool   `json:"hitl_approved,omitempty"` // a consumed human approval backs this write
-	Agent                    string `json:"agent,omitempty"`         // the agent name the caller claims (from the request)
+	TenantID                 string   `json:"tenant_id"`
+	EnvironmentID            string   `json:"environment_id"`
+	EnvKind                  string   `json:"env_kind"`
+	RequiresHITL             bool     `json:"requires_hitl,omitempty"`
+	Destructive              bool     `json:"destructive,omitempty"`
+	RequiresApprovalForWrite bool     `json:"requires_approval_for_write,omitempty"`
+	RequestedBy              string   `json:"requested_by,omitempty"`
+	LaunchedBy               string   `json:"launched_by,omitempty"`   // the person who launched the run (hitl.decide)
+	Operators                []string `json:"operators,omitempty"`     // of the agent's record (hitl.decide)
+	HITLApproved             bool     `json:"hitl_approved,omitempty"` // a consumed human approval backs this write
+	Agent                    string   `json:"agent,omitempty"`         // the agent name the caller claims (from the request)
 	// What a registered agent's call is about; the policy holds it against the agent's record.
 	Tool      string   `json:"tool,omitempty"`      // full registry name
 	Listing   bool     `json:"listing,omitempty"`   // tools/list: the gateway filters the answer by the record

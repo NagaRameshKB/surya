@@ -71,7 +71,7 @@ func TestAgentCannotRaceItsToolCallLimit(t *testing.T) {
 	at.bind("refunds", "svc-refunds")
 	at.db.RequireRegistration(t, at.tenants["acme"][1])
 	bot := at.tok("acme", "svc-refunds", "agent_client")
-	r := at.send("POST", "/v1/runs", bot, "application/json", `{"version":"v1"}`, nil)
+	r := at.send("POST", "/v1/runs", bot, "application/json", `{"version":"v1","launch":"service"}`, nil)
 	if r.status != 201 {
 		t.Fatalf("%d %s", r.status, r.body)
 	}

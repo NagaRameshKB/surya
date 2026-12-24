@@ -139,7 +139,7 @@ func TestUnregisteredAgentsRefusedByAgentGateway(t *testing.T) {
 			t.Errorf("run of an unreviewed version %s: %d", body, r.status)
 		}
 	}
-	r := at.send("POST", "/v1/runs", bot, "application/json", `{"version":"v1"}`, nil)
+	r := at.send("POST", "/v1/runs", bot, "application/json", `{"version":"v1","launch":"service"}`, nil)
 	if r.status != 201 || !strings.Contains(r.body, `"agent":"refunds"`) {
 		t.Fatalf("own run: %d %s", r.status, r.body)
 	}
