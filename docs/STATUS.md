@@ -27,8 +27,8 @@ within each section. Last updated: 2026-12-23.
   suite is `test/compat` + `.github/workflows/compat.yml` (runbook `docs/runbooks/compatibility.md`):
   all hosted models, Ollama and ten MCP servers pass on main since 2026-12-23. The first runs found
   that models priced at 0 (the shipped Ollama configs) got HTTP 503; fixed (PR #108). vLLM
-  (PR #114) runs without a GPU or AWS and passes on a GitHub runner; adding it broke how the Ollama
-  job finds its model, fixed next. Next: a run on main where every row passes, then close #41.
+  (PR #114) runs without a GPU or AWS on a GitHub runner, with float32 on CPUs without AVX-512.
+  Next: a run on main where every row passes, then close #41.
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
   by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37

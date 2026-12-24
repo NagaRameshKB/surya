@@ -99,8 +99,11 @@ done
 # [[ =~ ]] sees the whole output, so a second model name on its own line does not match.
 [[ "$(scripts/compat-ollama.sh --print)" =~ ^ollama/ollama:[^[:space:]]+@sha256:[0-9a-f]{64}\ [a-z0-9.]+:[a-z0-9.]+$ ]] &&
   ok "Ollama runs from the pinned compose image" || ko "Ollama image or model not found"
-[[ "$(scripts/compat-vllm.sh --print)" =~ ^vllm/vllm-openai-cpu:[^[:space:]]+@sha256:[0-9a-f]{64}\ [a-z0-9.-]+\ ai/qwen3@sha256:[0-9a-f]{64}$ ]] &&
+[[ "$(scripts/compat-vllm.sh --print)" =~ ^vllm/vllm-openai-cpu:[^[:space:]]+@sha256:[0-9a-f]{64}\ [a-z0-9.-]+\ ai/qwen3@sha256:[0-9a-f]{64}\ (bfloat16|float32)$ ]] &&
   ok "vLLM and its model are pinned by digest" || ko "vLLM image or model not pinned"
+printf 'flags\t: sse avx2 avx512f avx512dq\n' > "$tmp/new"; printf 'flags\t: sse avx2 fma\n' > "$tmp/old"
+[[ "$(COMPAT_CPUINFO="$tmp/new" scripts/compat-vllm.sh --print)" == *" bfloat16" && "$(COMPAT_CPUINFO="$tmp/old" scripts/compat-vllm.sh --print)" == *" float32" ]] &&
+  ok "vLLM uses float32 on a CPU without AVX-512" || ko "vLLM data type does not follow the CPU"
 # Docker Hub answers with other bytes than the pinned ones: nothing may start.
 mkdir -p "$tmp/hub"
 cat > "$tmp/hub/curl" <<'C'
