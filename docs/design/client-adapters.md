@@ -72,7 +72,7 @@ deployments, A2A from the client side, governing tools that run inside the clien
 
 | Option | How | For | Against |
 |---|---|---|---|
-| **A. Terminal typed error with scope (recommended)** | `surya-gw`: `503 {"error":{"type":"halted","scope":"run"\|"platform"}}` (also as the SSE error event mid-stream). `surya-agentgw`: `-32014 {"scope":"run"\|"platform"}`. The SDK raises `RunHalted(scope)`; the run is finished as `HALTED` (G1). | Matches P2; scope lets an app say "the platform is paused, try a new run later" without retrying this run. | After a platform halt is lifted the app must start a new run; the old run does not resume. |
+| **A. Terminal typed error with scope (recommended)** | `surya-gw`: `503 {"error":{"type":"halted","scope":"run"\|"agent"\|"platform"}}` (also as the SSE error event mid-stream). `surya-agentgw`: `-32014 {"scope":"run"\|"agent"\|"platform"}`. The SDK raises `RunHalted(scope)`; the run is finished as `HALTED` (G1). | Matches P2; scope lets an app say "the platform is paused, try a new run later" without retrying this run. | After a platform halt is lifted the app must start a new run; the old run does not resume. |
 | B. Halt as a resumable interrupt | Map a halt to `interrupt()`. | One mechanism for both. | Violates P2: resuming would retry a halted run; a run halt is never lifted. |
 
 **Decided (Ram, 2026-12-18): A for both.** The rest of this document assumes it.

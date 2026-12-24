@@ -33,7 +33,7 @@ import (
 const (
 	procs     = 20  // separate OS processes, each its own NATS connection and KV watchers
 	perProc   = 100 // private bound contexts per process; with the trial runs, 3,000 bound in all
-	trials    = 50  // run halts; each trial run is also bound in every process
+	trials    = 50  // run halts; each trial run is also bound in every process, and so many agents
 	telemetry = 5000
 	sla       = 100 * time.Millisecond
 )
@@ -66,6 +66,7 @@ func child(raw string) {
 		Plane       plane.Config `json:"plane"`
 		Tenant, Env string
 		Runs        []string
+		Agents      []string
 	}
 	if err := json.Unmarshal([]byte(raw), &in); err != nil {
 		panic(err)
@@ -80,17 +81,23 @@ func child(raw string) {
 			panic("never running")
 		}
 	}
-	out := make(chan string, perProc+len(in.Runs))
+	out := make(chan string, perProc+len(in.Runs)+len(in.Agents))
+	bind := func(name, key string) {
+		ctx, _ := p.State.Bind(context.Background(), key)
+		go func() {
+			<-ctx.Done()
+			out <- fmt.Sprintf("%s %d", name, time.Now().UnixNano())
+		}()
+	}
 	for i := range perProc + len(in.Runs) {
 		run := newUUID()
 		if i < len(in.Runs) {
 			run = in.Runs[i]
 		}
-		ctx, _ := p.State.Bind(context.Background(), killswitch.RunKey(in.Tenant, in.Env, run))
-		go func() {
-			<-ctx.Done()
-			out <- fmt.Sprintf("%s %d", run, time.Now().UnixNano())
-		}()
+		bind(run, killswitch.RunKey(in.Tenant, in.Env, run))
+	}
+	for _, a := range in.Agents {
+		bind(a, killswitch.AgentKey(in.Tenant, in.Env, a))
 	}
 	fmt.Println("ready")
 	go func() { _, _ = io.Copy(io.Discard, os.Stdin); os.Exit(0) }()
@@ -106,11 +113,11 @@ type sample struct {
 
 func TestKillSwitchLatency(t *testing.T) {
 	rig := kstest.Start(t, nil)
-	runs := make([]string, trials)
+	runs, agents := make([]string, trials), make([]string, trials)
 	for i := range runs {
-		runs[i] = newUUID()
+		runs[i], agents[i] = newUUID(), fmt.Sprintf("agent-%d", i)
 	}
-	raw, _ := json.Marshal(map[string]any{"plane": rig.Cfg, "Tenant": tenant, "Env": env, "Runs": runs})
+	raw, _ := json.Marshal(map[string]any{"plane": rig.Cfg, "Tenant": tenant, "Env": env, "Runs": runs, "Agents": agents})
 	samples := make(chan sample, procs*perProc*2)
 	var ready sync.WaitGroup
 	for range procs {
@@ -155,12 +162,21 @@ func TestKillSwitchLatency(t *testing.T) {
 		}
 		runLat = append(runLat, collect(t, samples, procs, t0, run)...)
 	}
+	var agentLat []time.Duration
+	for _, a := range agents {
+		t0 := time.Now()
+		if _, err := rig.Ctl.HaltAgent(ctx, a, "latency trial"); err != nil {
+			t.Fatal(err)
+		}
+		agentLat = append(agentLat, collect(t, samples, procs, t0, a)...)
+	}
 	t0 := time.Now()
 	if _, err := rig.Ctl.HaltGlobal(ctx, "latency trial"); err != nil {
 		t.Fatal(err)
 	}
 	globalLat := collect(t, samples, procs*perProc, t0, "")
 	report(t, "run halt", runLat)
+	report(t, "agent stop", agentLat)
 	report(t, "global halt", globalLat)
 }
 

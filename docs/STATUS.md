@@ -15,8 +15,11 @@ within each section. Last updated: 2026-12-23.
   checked. 2c merged (PR #112): each agent's own month and run budget, `max_run_minutes` and
   `max_tool_calls` end a run, `PUT /v1/agents/{name}/budget` lowers a month (migration 0019).
   2d merged (PR #113): `requires` in `domainpack.v1` for tools of other packs, refused after a change, affected agents
-  shown to the owner. 2e in review: console list of logins without a registered agent, with a draft
-  record (migration 0020). Next: phase 3. Phases 1 to 5 should merge by about 22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
+  shown to the owner. 2e merged (PR #115): console
+  list of logins without a registered agent, with a draft record (migration 0020). Phase 3a in review:
+  off switch per agent (`POST /v1/halts/agents/{name}`, bucket `surya_halt_agents`), resumed only by
+  a second person. Next: 3b, launcher and operators excluded from approving. Phases 1 to 5 should merge by about
+  22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22
   (`docs/design/compatibility-suite.md`): OpenAI, Gemini and Anthropic capped at $20 a month each,
@@ -29,6 +32,9 @@ within each section. Last updated: 2026-12-23.
   that models priced at 0 (the shipped Ollama configs) got HTTP 503; fixed (PR #108). vLLM
   (PR #114) runs without a GPU or AWS on a GitHub runner, with float32 on CPUs without AVX-512.
   Next: a run on main where every row passes, then close #41.
+- **MCP servers from the console:** design approved 2026-12-24 (`docs/design/mcp-server-requests.md`:
+  request, second-person approval, no restart; tools stay in Git). Part A (allowed URLs checked on every
+  call) in v0.2, in progress; parts B to D in v0.3, after agent registration phase 4.
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
   by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37

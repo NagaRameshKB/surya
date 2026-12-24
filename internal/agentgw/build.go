@@ -124,7 +124,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	if te := cfg.TokenExchange; te != nil { // outbound A2A to a2a/<peer> tools (M5)
 		b.MCP.Delegation = &mcpgw.Delegator{TokenEndpoint: te.Endpoint, SubjectTokenFile: te.SubjectTokenFile, Client: up}
 	}
-	if b.Halts, err = startHalts(ctx, cfg, d, az, rec, broker, key); err != nil {
+	if b.Halts, err = startHalts(ctx, cfg, d, az, rec, broker, b.Runs, key); err != nil {
 		return nil, err
 	}
 	mux := http.NewServeMux()

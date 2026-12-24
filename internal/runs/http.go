@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/NagaRameshKB/surya/internal/httpx"
+	"github.com/NagaRameshKB/surya/internal/killswitch"
 )
 
 // Routes registers the client-run API on mux behind authn:
@@ -58,7 +59,10 @@ func writeErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrForbidden):
 		httpx.WriteJSON(w, http.StatusForbidden, errBody("not permitted"))
 	case errors.Is(err, ErrHalted):
-		httpx.WriteJSON(w, http.StatusServiceUnavailable, errBody("halted by the kill switch"))
+		// The same type and scope as surya-gw's halt error, so that clients handle both alike (G5).
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": map[string]string{
+			"type": "halted", "scope": killswitch.Scope(err), "message": "halted by the kill switch",
+		}})
 	case errors.Is(err, ErrThrottled):
 		httpx.WriteJSON(w, http.StatusTooManyRequests, errBody("throttled by the platform governor"))
 	default:

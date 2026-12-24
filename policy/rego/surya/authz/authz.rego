@@ -19,7 +19,7 @@ permissions := {
 	},
 	"operator": {
 		"agent.read", "run.read", "audit.read", "run.start", "run.register", "run.halt",
-		"tool.call.read", "tool.call.write", "llm.invoke", "hitl.read",
+		"tool.call.read", "tool.call.write", "llm.invoke", "hitl.read", "agent.resume",
 	},
 	# hitl.read: the approvals inbox (pending gated calls and their arguments).
 	"hitl_reviewer": {"run.read", "hitl.read", "hitl.decide"},
@@ -36,7 +36,7 @@ permissions := {
 		"tool.call.read", "tool.call.write", "hitl.read", "hitl.decide", "environment.manage",
 		"secret.lease", "audit.verify", "llm.invoke", "release.read", "release.evaluate",
 		"release.promote", "release.rollback", "release.approve", "github.bind",
-		"environment.loosen", "agent.bind_login", "agent.confirm_login",
+		"environment.loosen", "agent.bind_login", "agent.confirm_login", "agent.resume",
 	},
 	# Workload identity of agent runs (M3 orchestrator). Every write it makes is paused for a
 	# human approval by the MCP gateway (invariant 5).
@@ -56,7 +56,7 @@ global_killswitch := {"killswitch.halt_global", "killswitch.lift_global"}
 mutating := {
 	"agent.deploy", "tool.call.write", "environment.manage", "secret.lease", "hitl.decide",
 	"release.promote", "release.approve", "release.rollback", "github.bind",
-	"agent.bind_login", "agent.confirm_login",
+	"agent.bind_login", "agent.confirm_login", "agent.resume",
 }
 
 # Tenant-level configuration (M5): not bound to the principal's environment. The target
@@ -145,6 +145,11 @@ deny contains "reviewer cannot approve their own request" if {
 deny contains "global kill-switch actions require MFA (acr)" if {
 	input.action in global_killswitch
 	not input.principal.acr in strong_acr
+}
+
+deny contains "a stopped agent must be resumed by a second person" if {
+	input.action == "agent.resume"
+	input.resource.requested_by == input.principal.subject
 }
 
 deny contains "a global lift must be confirmed by a second operator" if {

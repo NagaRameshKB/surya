@@ -130,7 +130,7 @@ func (s *Store) Register(ctx context.Context, agent, version string) (Run, error
 	if agent == "" {
 		return Run{}, fmt.Errorf("%w: agent is required", ErrBadRequest)
 	}
-	if err := s.Halt.Halted(ctx); err != nil {
+	if err := s.Halt.Halted(tenancy.WithAgent(ctx, agent)); err != nil {
 		return Run{}, errors.Join(ErrHalted, err)
 	}
 	if err := s.Governor.Check(ctx, suryav1.TelemetryKind_TELEMETRY_KIND_RUN_START, agent, "", "", nil); err != nil {

@@ -153,6 +153,18 @@ test_global_halt_platform_operator_with_mfa_only if {
 	not authz.decision.allow with input as req(["tenant_admin"], "prod", "mfa", "killswitch.halt_global")
 }
 
+test_stopped_agent_is_resumed_by_someone_else if {
+	r := with_res(req(["operator"], "dev", "pwd", "agent.resume"), "requested_by", "someone-else")
+	authz.decision.allow with input as r
+	reason := "a stopped agent must be resumed by a second person"
+	reason in authz.deny with input as with_res(r, "requested_by", r.principal.subject)
+	not authz.decision.allow with input as req(["operator"], "prod", "pwd", "agent.resume")
+	authz.decision.allow with input as req(["tenant_admin"], "prod", "mfa", "agent.resume")
+	every role in ["agent_client", "agent_runtime", "developer", "viewer", "platform_operator"] {
+		not authz.decision.allow with input as req([role], "dev", "mfa", "agent.resume")
+	}
+}
+
 test_global_lift_needs_a_second_operator if {
 	r := req(["platform_operator"], "prod", "mfa", "killswitch.lift_global")
 	self := with_res(r, "requested_by", r.principal.subject)
