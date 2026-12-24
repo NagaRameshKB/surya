@@ -131,7 +131,7 @@ func (m *Monitor) step(ctx context.Context, a authz.Agent, stage string, change 
 		return m.failed(a, err)
 	}
 	as, checks := baseline.Assess(ctx, m.Baselines, m.Sentinel, a.Name, m.flow(a, f), prev)
-	act, score := Allow, as.GetScore()
+	act, score, settled := Allow, as.GetScore(), m.settled(ctx, a, f, prev)
 	switch as.GetAction() {
 	case suryav1.SentinelAction_SENTINEL_ACTION_FLAG:
 		act = Flag
@@ -141,6 +141,9 @@ func (m *Monitor) step(ctx context.Context, a authz.Agent, stage string, change 
 	var signals []string
 	for _, g := range as.GetSignals() {
 		signals = append(signals, fmt.Sprintf("%s=%.2f", g.GetDetector(), g.GetScore()))
+		if g.GetDetector() == "judge" {
+			settled = max(settled, g.GetScore())
+		}
 	}
 	run := tenancy.RunFrom(ctx)
 	if act != Allow {
@@ -150,7 +153,7 @@ func (m *Monitor) step(ctx context.Context, a authz.Agent, stage string, change 
 			return m.failed(a, err)
 		}
 	}
-	if err := m.record(ctx, run, stage, score); err != nil {
+	if err := m.record(ctx, run, stage, score, settled); err != nil {
 		return m.failed(a, err)
 	}
 	if err := m.trace(ctx, a, telemetry.Decision{
@@ -183,10 +186,18 @@ func (m *Monitor) failed(a authz.Agent, err error) (Action, error) {
 	return Quarantine, errors.Join(ErrUnavailable, err)
 }
 
-// record keeps the score, which never falls, and shows it in the console.
-func (m *Monitor) record(ctx context.Context, run, stage string, score float64) error {
+// settled scores the run without the calls that still wait: what stays with it from here on.
+func (m *Monitor) settled(ctx context.Context, a authz.Agent, f stored, prev float64) float64 {
+	s := m.Sentinel
+	s.Judge = nil // its answer covers the whole run and stays as it is
+	as, _ := baseline.Assess(ctx, m.Baselines, s, a.Name, m.flow(a, f).Settled(), prev)
+	return as.GetScore()
+}
+
+// record keeps the settled score, which never falls, and shows the highest one in the console.
+func (m *Monitor) record(ctx context.Context, run, stage string, score, settled float64) error {
 	return tenancy.WithTx(ctx, m.DB, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `UPDATE surya.agent_run_flows SET score = GREATEST(score, $2) WHERE run_id = $1`, run, score); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE surya.agent_run_flows SET score = GREATEST(score, $2) WHERE run_id = $1`, run, settled); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, `UPDATE surya.agent_runs SET step = $2, sentinel_score = GREATEST(sentinel_score, $3), updated_at = clock_timestamp()

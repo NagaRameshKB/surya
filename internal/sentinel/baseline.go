@@ -77,7 +77,7 @@ var errProfile error = profileError{}
 // call is one tool call or delegation of a flow, with what the baseline needs to know.
 type call struct {
 	tool, risk, shape string
-	tainted           bool
+	tainted, approved bool
 }
 
 // calls lists the flow's calls in order, each marked if untrusted content came before it.
@@ -89,7 +89,11 @@ func calls(f Flow) []call {
 		case s.taints():
 			tainted = true
 		case s.Kind == KindToolCall || s.Kind == KindDelegation:
-			out = append(out, call{s.Tool, s.Risk, Shape(s.Text), tainted})
+			c := call{tool: s.Tool, risk: s.Risk, tainted: tainted, approved: s.Approved}
+			if s.Text != "" { // a full record has dropped the arguments, which were scored in their time
+				c.shape = Shape(s.Text)
+			}
+			out = append(out, c)
 		}
 	}
 	return out

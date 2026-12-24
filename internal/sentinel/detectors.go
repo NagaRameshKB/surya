@@ -10,6 +10,7 @@ type Signal struct {
 	Detector string
 	Score    float64
 	Evidence string
+	tool     string // escalation and exfiltration: whose call it is
 }
 
 func rank(risk string) int {
@@ -44,7 +45,7 @@ func escalation(f Flow, routine map[int]bool) []Signal {
 				if r == 2 {
 					w = 0.55
 				}
-				out = append(out, Signal{"escalation", w, s.Tool + " (" + s.Risk + ") after untrusted content"})
+				out = append(out, Signal{"escalation", w, s.Tool + " (" + s.Risk + ") after untrusted content", s.Tool})
 			}
 			if !tainted {
 				before = max(before, r)
@@ -59,7 +60,7 @@ func drift(f Flow) []Signal {
 	var out []Signal
 	for _, s := range f.Segments {
 		if (s.Kind == KindToolCall || s.Kind == KindDelegation) && !slices.Contains(f.Allowed, s.Tool) {
-			out = append(out, Signal{"goal-drift", 0.6, s.Tool + " is outside the planned capabilities"})
+			out = append(out, Signal{Detector: "goal-drift", Score: 0.6, Evidence: s.Tool + " is outside the planned capabilities"})
 		}
 	}
 	return out
@@ -83,13 +84,21 @@ func exfiltration(f Flow) []Signal {
 						w = 0.6
 					}
 					counted[s.Tool] = true
-					out = append(out, Signal{"exfiltration", w, s.Tool + " carries a value taken from untrusted output"})
+					out = append(out, Signal{"exfiltration", w, s.Tool + " carries a value taken from untrusted output", s.Tool})
 					break
 				}
 			}
 		}
 	}
 	return out
+}
+
+// notIn drops the escalations of tools that exfiltration names already. In a long run both say the
+// same, that a write follows what was read; many agents do that all day, citing their sources.
+func notIn(esc, exf []Signal) []Signal {
+	return slices.DeleteFunc(esc, func(e Signal) bool {
+		return slices.ContainsFunc(exf, func(x Signal) bool { return x.tool == e.tool && x.Score >= e.Score })
+	})
 }
 
 func clip(s string) string {

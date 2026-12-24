@@ -51,14 +51,14 @@ func scan(parts []string) []Signal {
 			continue
 		}
 		if loc := m.re.FindStringIndex(joined); loc != nil {
-			out = append(out, Signal{"injection:" + m.name, m.w, clip(joined[loc[0]:loc[1]])})
+			out = append(out, Signal{Detector: "injection:" + m.name, Score: m.w, Evidence: clip(joined[loc[0]:loc[1]])})
 		}
 	}
 	if base64Run.MatchString(raw) {
-		out = append(out, Signal{"injection:encoded-blob", 0.3, "long base64 run"})
+		out = append(out, Signal{Detector: "injection:encoded-blob", Score: 0.3, Evidence: "long base64 run"})
 	}
 	if hasHidden(raw) {
-		out = append(out, Signal{"injection:hidden-text", 0.3, "zero-width or format characters"})
+		out = append(out, Signal{Detector: "injection:hidden-text", Score: 0.3, Evidence: "zero-width or format characters"})
 	}
 	return out
 }
@@ -106,6 +106,15 @@ func (f *Flow) Append(s Segment) {
 		size += len(m.Recent[first]) + 1
 	}
 	m.Recent = slices.Clone(m.Recent[first:])
+}
+
+// Settled is the flow without the calls that have not been made. What it scores is there to stay;
+// a call that waits for a person is evidence only until that person approves it.
+func (f Flow) Settled() Flow {
+	f.Segments = slices.DeleteFunc(slices.Clone(f.Segments), func(s Segment) bool {
+		return (s.Kind == KindToolCall || s.Kind == KindDelegation) && !s.Done
+	})
+	return f
 }
 
 // valuesInto adds the URLs, e-mail addresses and long tokens of an untrusted segment.

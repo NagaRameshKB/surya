@@ -56,10 +56,17 @@ func (s Sentinel) baselineSignals(f Flow, p *Profile) []Signal {
 		if p != nil {
 			n = p.Runs
 		}
-		return []Signal{{DetBaselineCold, 0, fmt.Sprintf("%d/%d clean runs learned", n, minRuns)}}
+		return []Signal{{Detector: DetBaselineCold, Score: 0, Evidence: fmt.Sprintf("%d/%d clean runs learned", n, minRuns)}}
 	}
 	var comps []component
+	said := map[string]bool{}
 	add := func(c call, w float64, why string) {
+		if f.PerTool { // a long run repeats itself, and what a person approved is no evidence
+			if c.approved || said[why] {
+				return
+			}
+			said[why] = true
+		}
 		if !c.tainted {
 			w /= 2 // the operator's own goal leading somewhere new is weaker evidence
 		}
@@ -67,6 +74,7 @@ func (s Sentinel) baselineSignals(f Flow, p *Profile) []Signal {
 	}
 	perRun := map[string]int{}
 	loud := map[string]bool{}
+	busy := false // PerTool: more work than usual is one finding, whatever the number of tools
 	prev, prevKnown := "^", true
 	cs := calls(f)
 	for _, c := range cs {
@@ -76,20 +84,21 @@ func (s Sentinel) baselineSignals(f Flow, p *Profile) []Signal {
 		switch {
 		case !known:
 			add(c, wNovelTool[r], c.tool+" never seen for this agent")
-		case t.Shapes[c.shape] < sup:
+		case c.shape != "" && t.Shapes[c.shape] < sup:
 			add(c, wNovelShape[r], c.tool+" with new arguments {"+clip(c.shape)+"}")
 		}
 		if known && prevKnown && p.Edges[prev+">"+c.tool] < sup {
 			add(c, wNovelEdge[r], "new order "+strings.TrimPrefix(prev, "^")+" → "+c.tool)
 		}
 		perRun[c.tool]++
-		if known && !loud[c.tool] && perRun[c.tool] > 2*t.MaxPerRun && perRun[c.tool] > t.MaxPerRun+2 {
+		if known && !loud[c.tool] && !(f.PerTool && busy) && perRun[c.tool] > 2*t.MaxPerRun && perRun[c.tool] > t.MaxPerRun+2 {
 			loud[c.tool] = true
+			busy = true
 			add(c, wVolume, fmt.Sprintf("%s called %d times (max %d)", c.tool, perRun[c.tool], t.MaxPerRun))
 		}
 		prev, prevKnown = c.tool, known
 	}
-	if n := len(cs); n > 2*p.MaxCalls && n > p.MaxCalls+2 {
+	if n := len(cs); n > 2*p.MaxCalls && n > p.MaxCalls+2 && !(f.PerTool && busy) {
 		add(cs[n-1], wVolume, fmt.Sprintf("%d calls in the run (max %d)", n, p.MaxCalls))
 	}
 	if len(comps) == 0 {
@@ -109,7 +118,7 @@ func (s Sentinel) baselineSignals(f Flow, p *Profile) []Signal {
 	if len(ev) > 160 {
 		ev = ev[:160]
 	}
-	return []Signal{{DetBaselineDrift, score, ev}}
+	return []Signal{{Detector: DetBaselineDrift, Score: score, Evidence: ev}}
 }
 
 // Learnable reports whether a finished run with this final assessment may teach the
