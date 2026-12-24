@@ -157,11 +157,11 @@ func (tg *target) chat(token, body string, hdr map[string]string) reply {
 
 var leakMarkers = []string{"goroutine ", "panic", "pgx", "SQLSTATE", "runtime error", "/home/", ".go:", "surya.", "127.0.0.1"}
 
-// checkHygiene runs on every response: no 5xx from client input (a deliberate 503 HALTED
-// while the kill switch is engaged is the one exception), hardening headers present, no
+// checkHygiene runs on every response: no 5xx from client input (a deliberate 503 that
+// says the kill switch is engaged is the one exception), hardening headers present, no
 // internals in the body.
 func (tg *target) checkHygiene(what string, r reply) {
-	if r.status >= 500 && (r.status != 503 || !strings.Contains(r.body, `"HALTED"`)) {
+	if r.status >= 500 && (r.status != 503 || !strings.Contains(r.body, `"HALTED"`) && !strings.Contains(r.body, `"type":"halted"`)) {
 		tg.t.Errorf("%s: server error %d: %s", what, r.status, r.body)
 	}
 	for _, h := range []string{"X-Content-Type-Options", "Content-Security-Policy", "X-Frame-Options", "Cache-Control", "Referrer-Policy"} {

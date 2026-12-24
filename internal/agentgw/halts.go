@@ -17,6 +17,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/governor"
 	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
+	"github.com/NagaRameshKB/surya/internal/runs"
 	"github.com/NagaRameshKB/surya/internal/sandbox"
 	"github.com/NagaRameshKB/surya/internal/secrets"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
@@ -26,7 +27,7 @@ import (
 // startHalts runs the kill-switch controller (heartbeats, API), the enforcer that applies
 // halts, and turns governor suspensions into run halts. All stop when ctx ends.
 func startHalts(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer, rec audit.Recorder,
-	broker *secrets.Broker, spoolKey []byte,
+	broker *secrets.Broker, reg *runs.Store, spoolKey []byte,
 ) (*killswitch.Controller, error) {
 	ks := cfg.Killswitch
 	key, err := signing.Parser{AllowDevelopment: cfg.Development}.PrivateKey(d.Getenv(ks.SigningKeyEnv))
@@ -42,12 +43,13 @@ func startHalts(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer, r
 	ctl, err := killswitch.NewController(ctx, d.Plane.NC, killswitch.Config{
 		ID: "agentgw", KeyID: ks.SigningKeyID, Key: key, Authz: az, Audit: rec, Log: d.Log,
 		Replicas: ks.Replicas, Bootstrap: ks.Bootstrap, Trusted: d.Plane.Keys, SpoolKey: spoolKey,
+		EndRuns: reg.EndAll,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("agentgw: kill switch: %w", err)
 	}
 	go ctl.Heartbeat(ctx, 200*time.Millisecond)
-	fx := killswitch.Effects{RevokeTask: broker.RevokeTask}
+	fx := killswitch.Effects{RevokeTask: broker.RevokeTask, AgentRuns: reg.Open}
 	if d.Runs != nil {
 		fx.CancelRun, fx.OpenRuns = d.Runs.Cancel, d.Runs.Open // global halt fans out (M5)
 	}

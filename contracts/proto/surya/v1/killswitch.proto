@@ -9,28 +9,30 @@ enum HaltScope {
   HALT_SCOPE_UNSPECIFIED = 0;
   HALT_SCOPE_RUN = 1; // one agent run (terminal, never lifted)
   HALT_SCOPE_GLOBAL = 2; // every tenant, environment and run
+  HALT_SCOPE_AGENT = 3; // one agent in one environment, until a second person resumes it
 }
 
 // HaltAction is the state a value asserts.
 enum HaltAction {
   HALT_ACTION_UNSPECIFIED = 0;
   HALT_ACTION_HALT = 1;
-  HALT_ACTION_RESUMED = 2; // global scope only; written after dual-control confirmation
+  HALT_ACTION_RESUMED = 2; // global and agent scope; written after a second person confirmed
 }
 
 // HaltPayload is the signed body of a kill-switch value.
 message HaltPayload {
   HaltScope scope = 1;
   HaltAction action = 2;
-  string tenant_id = 3; // run scope only
-  string environment_id = 4; // run scope only
+  string tenant_id = 3; // run and agent scope
+  string environment_id = 4; // run and agent scope
   string run_id = 5; // run scope only
   string reason = 6;
   string issued_by = 7; // operator subject, or "governor:<detector>" / "sentinel"
   int64 issued_at_unix_ms = 8;
   uint64 seq = 9; // strictly increasing per key; older values are replays
-  repeated string confirmed_by = 10; // RESUMED: the two distinct operators
-  string env_kind = 11; // run scope only
+  repeated string confirmed_by = 10; // RESUMED: the two distinct people
+  string env_kind = 11; // run and agent scope
+  string agent = 12; // agent scope only
 }
 
 // SignedHalt is the value stored in the NATS KV buckets.

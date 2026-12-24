@@ -9,6 +9,7 @@ import (
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/governor"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
 type fakeHalt struct{ halted bool }
@@ -18,6 +19,13 @@ func (f *fakeHalt) Halted(context.Context) error {
 		return errors.New("halted")
 	}
 	return nil
+}
+
+// agentHalt is a kill switch that stopped one agent.
+type agentHalt string
+
+func (a agentHalt) Halted(ctx context.Context) error {
+	return (&fakeHalt{halted: tenancy.AgentFrom(ctx) == string(a)}).Halted(ctx)
 }
 
 // realGov runs the real governor without a bus.
@@ -51,6 +59,10 @@ func TestSendRefusedWhileHalted(t *testing.T) {
 	code, body := f.do(f.as("dev", "peer-1", "operator"), "POST", "/message:send", msg, "1.0")
 	if code != http.StatusServiceUnavailable || !strings.Contains(errReason(body), "HALTED") || len(f.runs.started) != 0 {
 		t.Fatalf("halted send = %d %v", code, body)
+	}
+	f.srv.Halt = agentHalt(f.srv.Agent) // only this agent is stopped
+	if code, body := f.do(f.as("dev", "peer-1", "operator"), "POST", "/message:send", msg, "1.0"); code != http.StatusServiceUnavailable || len(f.runs.started) != 0 {
+		t.Fatalf("send to a stopped agent = %d %v", code, body)
 	}
 	f.srv.Halt = nil // not configured: fail closed
 	if code, _ := f.do(f.as("dev", "peer-1", "operator"), "POST", "/message:send", msg, "1.0"); code != http.StatusServiceUnavailable {

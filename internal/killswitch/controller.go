@@ -54,14 +54,17 @@ type Config struct {
 	// SpoolKey (the 32-byte KEK) seals the durable halt-audit spool. Without it audit events
 	// the ledger refused wait in memory only and are lost if the process restarts first.
 	SpoolKey []byte
+	// EndRuns ends every open run of an agent and calls halt for each, so that resuming the agent
+	// never revives one. Nil: no run registry.
+	EndRuns func(ctx context.Context, agent string, halt func(runID string) error) error
 }
 
 // Controller issues signed halts and heartbeats. It is the only writer of the halt buckets.
 type Controller struct {
-	cfg                 Config
-	nc                  *nats.Conn
-	runs, global, lifts jetstream.KeyValue
-	spool               *spool
+	cfg                         Config
+	nc                          *nats.Conn
+	runs, agents, global, lifts jetstream.KeyValue
+	spool                       *spool
 }
 
 // Receipt reports whether the audit record of a halt is still pending (decision D1).
@@ -111,6 +114,9 @@ func NewController(ctx context.Context, nc *nats.Conn, cfg Config) (*Controller,
 		}
 	}
 	if c.runs, err = mk(BucketRuns, 7*24*time.Hour, 1); err != nil {
+		return nil, err
+	}
+	if c.agents, err = mk(BucketAgents, 0, 1); err != nil { // a stop holds until it is resumed
 		return nil, err
 	}
 	if c.global, err = mk(BucketGlobal, 0, 16); err != nil {

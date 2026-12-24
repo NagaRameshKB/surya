@@ -8,7 +8,6 @@ import (
 	"regexp"
 
 	"github.com/nats-io/nats.go/jetstream"
-	"google.golang.org/protobuf/proto"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/audit"
@@ -47,61 +46,8 @@ func (c *Controller) HaltGlobal(ctx context.Context, reason string) (Receipt, er
 	})
 }
 
-// writeGlobal writes the next global value with a compare-and-set on the revision, so two
-// controllers can never interleave sequence numbers.
 func (c *Controller) writeGlobal(ctx context.Context, pl *suryav1.HaltPayload) error {
-	for range 5 {
-		var rev, seq uint64
-		e, err := c.global.Get(ctx, KeyGlobal)
-		switch {
-		case err == nil:
-			rev = e.Revision()
-			var sh suryav1.SignedHalt
-			var cur suryav1.HaltPayload
-			if proto.Unmarshal(e.Value(), &sh) == nil && proto.Unmarshal(sh.GetPayload(), &cur) == nil {
-				seq = cur.GetSeq()
-			}
-		case !errors.Is(err, jetstream.ErrKeyNotFound):
-			return errors.Join(ErrUnavailable, err)
-		}
-		last, err := c.lastStreamSeq(ctx)
-		if err != nil {
-			return errors.Join(ErrUnavailable, err)
-		}
-		// seq must be >= the revision this value lands at, or watchers treat it as a replay
-		// (State.ApplyGlobal). The landing revision is the stream's next sequence.
-		pl.Seq = max(seq, rev, last) + 1
-		pl.IssuedAtUnixMs = c.cfg.Now().UnixMilli()
-		val, err := c.sign(SignKind, pl)
-		if err != nil {
-			return err
-		}
-		if rev == 0 {
-			_, err = c.global.Create(ctx, KeyGlobal, val)
-		} else {
-			_, err = c.global.Update(ctx, KeyGlobal, val, rev)
-		}
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, jetstream.ErrKeyExists) {
-			return errors.Join(ErrUnavailable, err)
-		}
-	}
-	return fmt.Errorf("%w: global state is changing concurrently", ErrUnavailable)
-}
-
-// lastStreamSeq is the last sequence of the global bucket's stream: deletes, purges and other
-// keys advance it, so the key's own revision alone can lag behind it.
-func (c *Controller) lastStreamSeq(ctx context.Context) (uint64, error) {
-	st, err := c.global.Status(ctx)
-	if err != nil {
-		return 0, err
-	}
-	if s, ok := st.(interface{ StreamInfo() *jetstream.StreamInfo }); ok && s.StreamInfo() != nil {
-		return s.StreamInfo().State.LastSeq, nil
-	}
-	return 0, nil
+	return c.write(ctx, c.global, KeyGlobal, pl, nil)
 }
 
 // RequestLift opens a lift request; a second operator must confirm it within 10 minutes.

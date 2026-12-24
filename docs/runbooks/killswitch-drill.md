@@ -4,7 +4,7 @@ Run the drill quarterly and after every key rotation or upgrade. It uses the pro
 so it is also the emergency procedure.
 
 Roles: a **platform operator** with MFA (`acr` MFA) can halt globally; lifting needs **two
-different** platform operators. Any `operator` can halt a single run.
+different** platform operators. Any `operator` can halt a single run or stop one agent.
 
 ## Halt one run
 
@@ -16,6 +16,21 @@ curl -sS -X POST https://agentgw/v1/halts/runs/<run-uuid> -H "Authorization: Bea
 The run's secret leases are revoked at once, its sandbox is reaped, and the workflow
 stops at its next guard (every model and tool call checks the halt state first). Run ids are
 UUIDs; anything else is a 400.
+
+## Stop one agent
+
+Console: Agents → **Stop**. API (`operator`, `tenant_admin` or `platform_operator`, no MFA):
+```sh
+curl -sS -X POST https://agentgw/v1/halts/agents/<name> -H "Authorization: Bearer $T1" -d '{"reason":"drill"}'         # 202
+curl -sS https://agentgw/v1/halts/agents -H "Authorization: Bearer $T1"                                                # who is stopped, and by whom
+curl -sS -X POST https://agentgw/v1/halts/agents/<name>/resume -H "Authorization: Bearer $T2" -d '{"reason":"fixed"}'  # 200
+```
+Both gateways cancel the agent's calls in progress and refuse new calls and runs, in the caller's
+environment only. Its open runs are cancelled and their leases revoked. Stopping works while
+PostgreSQL is down. **Resuming** needs an `operator` or `tenant_admin` other than the person who
+stopped it, with MFA in `prod`, and a working PostgreSQL. The runs it had never continue: the agent
+starts new ones. If the console says that nobody signed the stop, the halt value was changed or
+deleted in NATS: treat it as an incident, stop the agent again, then have a second person resume it.
 
 ## Global halt
 
@@ -43,7 +58,7 @@ for again.
 ## What to record
 
 - Time of halt, time every replica reported halted (gateway logs), time of lift.
-- Audit records: `killswitch.halt`, `killswitch.lift.request`, `killswitch.lift.confirm`
+- Audit records: `killswitch.halt`, `killswitch.agent.resume`, `killswitch.lift.request`, `killswitch.lift.confirm`
   (`surya audit export --tenant <uuid>` as the auditor).
 - Any call that succeeded between halt and lift is a failed drill: open an incident.
 

@@ -92,12 +92,17 @@ func (sw *Switch) watchOnce(ctx context.Context) error {
 		return err
 	}
 	defer func() { _ = runs.Stop() }()
+	agents, err := watch(BucketAgents)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = agents.Stop() }()
 	global, err := watch(BucketGlobal)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = global.Stop() }()
-	runsReady, globalReady := false, false
+	runsReady, agentsReady, globalReady := false, false, false
 	for {
 		select {
 		case <-ctx.Done():
@@ -111,6 +116,15 @@ func (sw *Switch) watchOnce(ctx context.Context) error {
 			} else {
 				sw.ApplyRun(e.Key(), e.Value(), e.Operation() != jetstream.KeyValuePut)
 			}
+		case e, ok := <-agents.Updates():
+			if !ok {
+				return errWatchClosed
+			}
+			if e == nil {
+				agentsReady = true
+			} else {
+				sw.ApplyAgent(e.Key(), e.Value(), e.Revision(), e.Operation() != jetstream.KeyValuePut)
+			}
 		case e, ok := <-global.Updates():
 			if !ok {
 				return errWatchClosed
@@ -121,7 +135,7 @@ func (sw *Switch) watchOnce(ctx context.Context) error {
 				sw.ApplyGlobal(e.Value(), e.Revision(), e.Operation() != jetstream.KeyValuePut)
 			}
 		}
-		if runsReady && globalReady {
+		if runsReady && agentsReady && globalReady {
 			sw.SetWatching(true)
 		}
 	}
@@ -139,10 +153,30 @@ func runKeyFrom(ctx context.Context) string {
 	return RunKey(p.TenantID, p.EnvironmentID, run)
 }
 
-// Halted implements llmgw.Halter: nil only when neither the platform nor ctx's run is halted.
-func (s *State) Halted(ctx context.Context) error { return s.Check(runKeyFrom(ctx)) }
+func agentKeyFrom(ctx context.Context) string {
+	p, err := tenancy.From(ctx)
+	if err != nil {
+		return ""
+	}
+	return AgentKey(p.TenantID, p.EnvironmentID, tenancy.AgentFrom(ctx))
+}
 
-// BindRun is Bind for ctx's own run (or only the global scope when ctx has no run).
+// Halted implements llmgw.Halter: nil only when neither the platform nor ctx's run
+// or agent is halted.
+func (s *State) Halted(ctx context.Context) error {
+	if err := s.Check(runKeyFrom(ctx)); err != nil {
+		return err
+	}
+	return s.Check(agentKeyFrom(ctx))
+}
+
+// BindRun is Bind for ctx's own run and agent (only the global scope when ctx has neither).
 func (s *State) BindRun(ctx context.Context) (context.Context, context.CancelFunc) {
-	return s.Bind(ctx, runKeyFrom(ctx))
+	key := agentKeyFrom(ctx)
+	ctx, stop := s.Bind(ctx, runKeyFrom(ctx))
+	if key == "" {
+		return ctx, stop
+	}
+	ctx, stopAgent := s.Bind(ctx, key)
+	return ctx, func() { stopAgent(); stop() }
 }
