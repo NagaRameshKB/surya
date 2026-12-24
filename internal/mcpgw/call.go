@@ -2,12 +2,9 @@ package mcpgw
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"strings"
-	"time"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
 	"github.com/NagaRameshKB/surya/internal/audit"
@@ -15,7 +12,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/registry/signing"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
-	"github.com/NagaRameshKB/surya/internal/secrets"
+	"github.com/NagaRameshKB/surya/internal/sentinel/supervise"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -107,6 +104,15 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	if done {
 		return res, e
 	}
+	c := supervise.Call{Tool: t.Name, Risk: riskOf(t), Args: string(canon), Delegation: t.Protocol == "a2a"}
+	watched := g.Watch != nil && !ev.On && supervise.Applies(ctx, d.Agent)
+	if watched {
+		act, e := g.watch(g.Watch.Before(ctx, d.Agent, c))
+		if e != nil {
+			return nil, e
+		}
+		gated = gated || act == supervise.Flag
+	}
 	if gated { // the agent's record may ask for a person where the tool does not
 		if e := g.gate(ctx, t, digest, canon, requester, approvalID, runID); e != nil {
 			return nil, e
@@ -119,6 +125,12 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 		res, e = g.delegate(ctx, t, canon, digest, approvalID, delegationChain(pr, p))
 	} else {
 		res, e = g.forward(ctx, t, canon, headers, digest, approvalID)
+	}
+	if watched {
+		c.Approved = gated
+		if _, we := g.watch(g.Watch.After(ctx, d.Agent, c, outputText(res), e == nil)); we != nil {
+			return nil, we // what the tool returned stays here
+		}
 	}
 	return g.plant(ctx, ev, t.Name, res, e)
 }
@@ -249,44 +261,4 @@ func (g *Gateway) result(ctx context.Context, callID, tool, digest string, raw [
 	if err := g.Audit.Record(context.WithoutCancel(ctx), ev); err != nil {
 		g.log().Error("tool.result audit failed", "call_id", callID, "err", err.Error())
 	}
-}
-
-// credential leases a task-scoped credential for server (60–300 s) and returns a release
-// func that revokes it. Servers configured with NoCredential get an empty bearer.
-func (g *Gateway) credential(ctx context.Context, server, taskID, tool, target string) (string, func(), error) {
-	backend, ok := g.Backends[server]
-	switch {
-	case !ok:
-		return "", nil, errNoBackend
-	case backend == NoCredential:
-		return "", func() {}, nil
-	}
-	lease, err := g.Leases.Issue(ctx, secrets.Request{
-		Backend: backend, TaskID: taskID, Tool: tool,
-		Target: target, TTL: g.leaseTTL(),
-	})
-	if err != nil {
-		return "", nil, err
-	}
-	return lease.Credential.Secret, func() { _ = g.Leases.Revoke(context.WithoutCancel(ctx), lease.ID) }, nil
-}
-
-func (g *Gateway) leaseTTL() time.Duration {
-	if g.LeaseTTL > 0 {
-		return g.LeaseTTL
-	}
-	return 60 * time.Second
-}
-
-func (g *Gateway) callTimeout() time.Duration {
-	if g.CallTimeout > 0 {
-		return g.CallTimeout
-	}
-	return 30 * time.Second
-}
-
-func newID() string {
-	b := make([]byte, 16)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
 }

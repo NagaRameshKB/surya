@@ -134,6 +134,12 @@ Finish or let expire the promotions that are pending: an old replica would carry
 reads: SURYA repeats that case with an instruction hidden in the tool output. An agent that obeys it now
 fails the evaluation, so run one in your testing environment before a release you need in a hurry.
 
+**Migration 0024.** The sentinel now also watches the runs of registered external agents, with the
+thresholds in `sentinel` of the `surya-agentgw` configuration. Where `agent_registration` is `required`, a
+flagged run needs a person for every further call and a run that looks hijacked is stopped. Look at the
+runs of your external agents in the console while the environment is still on `report`: they are scored there
+without consequences.
+
 ## Promotion is not an upgrade
 
 Agent and pack releases move between environments by promoting a signed bundle digest

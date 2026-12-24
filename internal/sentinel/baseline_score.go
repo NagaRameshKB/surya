@@ -149,7 +149,7 @@ func (s Sentinel) routineWrites(f Flow, p *Profile) map[int]bool {
 		switch {
 		case seg.taints():
 			tainted = true
-			untrustedValues(seg.Text, seen)
+			seg.valuesInto(seen)
 		case seg.Kind == KindToolCall || seg.Kind == KindDelegation:
 			t := p.Tools[seg.Tool]
 			if tainted && seg.Kind == KindToolCall && seg.Risk == "write" && t != nil && t.Runs >= sup &&

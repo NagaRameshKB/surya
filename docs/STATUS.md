@@ -23,7 +23,10 @@ within each section. Last updated: 2026-12-24.
   review of production releases, rejection (role `security_reviewer`, migration 0022). 4b merged (PR #123): yearly renewal,
   `prod` refuses new runs of agents without a review in force. 4c in review: external agents are evaluated with
   one ticket per case, graded from what the gateways saw (migration 0023). 4d in review: `inject` in
-  evaluation cases, and two planted instructions for every agent that can write. Next: phase 5. Phases 1 to 5 should merge by about
+  evaluation cases, and two planted instructions for every agent that can write. 5a built: the
+  sentinel scores every tool call of external agents' runs and stops a hijacked one
+  (`internal/sentinel/supervise`, migration 0024). Next: 5b, long runs in the detection evaluation and model
+  answers in the score. Phases 1 to 5 should merge by about
   22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22
@@ -38,7 +41,7 @@ within each section. Last updated: 2026-12-24.
   (PR #114) runs without a GPU or AWS on a GitHub runner, with float32 on CPUs without AVX-512.
   Each MCP server is tested behind its own gateway, because an environment's allowed URLs are cached for
   10 s; `TestSelfCheckDiscovery` covers that on every PR.
-  Next: a run on main where every row passes, then close #41.
+  Every row passed on main on 2026-12-24; #41 closed.
 - **MCP servers from the console:** design approved 2026-12-24 (`docs/design/mcp-server-requests.md`:
   request, second-person approval, no restart; tools stay in Git). Part A (allowed URLs checked on every
   call) in v0.2, in review; parts B to D in v0.3, after agent registration phase 4.

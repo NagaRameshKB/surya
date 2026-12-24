@@ -69,7 +69,7 @@ internal/envmgr      org-defined environments (Rule 26 profile, budget, MCP allo
 internal/release     GitHub webhook + Actions OIDC ingest, signed bundles, promotion, review/ (what needs security), rollback;
                      bundle/ (canonical bundle), github/ (HMAC + OIDC checks), eval/ (EvalRun gate)
 internal/sandbox     reaper + kube.go (cluster deletion of sandbox pods / network policies)
-internal/sentinel    full-flow intent detectors; baseline/ (per-agent behaviour store), deteval/ (detection eval)
+internal/sentinel    full-flow intent detectors; baseline/ (per-agent behaviour store), deteval/ (detection eval), supervise/ (external agents' runs)
 internal/devmode     dev-marked certs/secrets, -development preflight, dev CA (quick start only)
 internal/tlspolicy   post_quantum_tls: TLS 1.3 on every link, hybrid ML-KEM; probe for `surya tls check`
 deploy/github/       example keyless release workflow (Actions pinned by SHA)

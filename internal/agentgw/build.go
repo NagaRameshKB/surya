@@ -30,8 +30,6 @@ import (
 	"github.com/NagaRameshKB/surya/internal/release/eval"
 	"github.com/NagaRameshKB/surya/internal/runs"
 	"github.com/NagaRameshKB/surya/internal/secrets"
-	"github.com/NagaRameshKB/surya/internal/sentinel"
-	"github.com/NagaRameshKB/surya/internal/sentinel/baseline"
 	"github.com/NagaRameshKB/surya/internal/telemetry"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
@@ -116,8 +114,13 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 	bindSecrets(cfg, broker, profiles, secretsClient)
 	go broker.RunReaper(ctx, reaperInterval(cfg), func(err error) { d.Log.Error("secret lease reaper", "err", err.Error()) })
 	b.Runs = &runs.Store{DB: d.DB, Authz: az, Halt: d.Plane.State, Governor: d.Plane.Bus, Verify: d.Verify}
+	watch, err := buildWatch(cfg, d, rec, b, key)
+	if err != nil {
+		return nil, err
+	}
+	b.Runs.Watch = watch
 	b.MCP = &mcpgw.Gateway{
-		Registry: reg, Authz: az, Approvals: b.HITL, Runs: b.Runs,
+		Watch: watch, Registry: reg, Authz: az, Approvals: b.HITL, Runs: b.Runs,
 		Leases: broker, Audit: rec, Upstream: mcpgw.NewUpstream(up), Backends: backends, Protocols: protocols,
 		URLs: urls, Endpoints: profiles,
 		CallTimeout: time.Duration(cfg.CallTimeoutSeconds) * time.Second, Log: d.Log,
@@ -170,14 +173,8 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 				LLM: d.LLM, Tools: mcpgw.LocalClient{GW: b.MCP}, Audit: rec, DB: d.DB,
 				Prompts: d.Prompts, Risk: reg, Halts: b.Halts, Traces: b.Traces,
 			}
-			if s := cfg.Sentinel; s != nil {
-				a.Sentinel = sentinel.Sentinel{FlagAt: s.FlagAt, QuarantineAt: s.QuarantineAt}
-				a.Judge = s.Judge
-				if bl := s.Baseline; bl != nil && bl.Enabled {
-					a.Sentinel.MinRuns, a.Sentinel.MinSupport = bl.MinRuns, bl.MinSupport
-					a.Baselines = baseline.Store{DB: d.DB}
-				}
-			}
+			a.Sentinel, a.Baselines = sentinelOf(cfg, d.DB)
+			a.Judge = cfg.Sentinel != nil && cfg.Sentinel.Judge
 			d.Worker(a)
 		}
 	}

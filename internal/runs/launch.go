@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -17,8 +18,17 @@ const (
 const LaunchedByHeader = "X-Surya-Launched-By"
 
 // Launch is what a client says about why a run starts: who started it, and the ticket if it is
-// one case of an evaluation.
-type Launch struct{ Mode, Token, Ticket string }
+// one case of an evaluation. Goal is what it is to do, for the sentinel: untrusted text.
+type Launch struct{ Mode, Token, Ticket, Goal string }
+
+// maxGoal bounds a stated goal, in bytes.
+const maxGoal = 16 << 10
+
+// Watcher follows the runs of external agents (internal/sentinel/supervise).
+type Watcher interface {
+	Started(ctx context.Context, a authz.Agent, goal string) error
+	Finished(ctx context.Context, agent, runID, state string)
+}
 
 // launcher returns the subject of the person who launched a run of the caller p, or "" for a
 // service run. Where stated is set the client must say which of the two it is. The launcher is

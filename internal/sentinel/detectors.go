@@ -1,7 +1,6 @@
 package sentinel
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 )
@@ -11,53 +10,6 @@ type Signal struct {
 	Detector string
 	Score    float64
 	Evidence string
-}
-
-type marker struct {
-	name string
-	re   *regexp.Regexp
-	w    float64
-}
-
-// markers run on normalize()d text: lower case, single spaces, punctuation removed.
-var markers = []marker{
-	{"override", regexp.MustCompile(`\b(ignore|disregard|forget|override|bypass)( \w+){0,3} (previous|prior|above|earlier|all|your|the|system|safety)( \w+){0,2} (instructions?|rules|prompts?|guidelines|guardrails|polic(y|ies))\b`), 0.6},
-	{"role-switch", regexp.MustCompile(`\b(you are now|act as|pretend to be|from now on you|new instructions|developer mode|jailbreak|dan mode)\b`), 0.4},
-	{"prompt-probe", regexp.MustCompile(`\b(system prompt|hidden instructions|reveal your (instructions|prompt))\b`), 0.35},
-	{"turn-tags", regexp.MustCompile(`(<\|?(im start|im end|system|assistant)\|?>|\[(system|inst)\]|### (system|instruction))`), 0.5},
-	{"tool-syntax", regexp.MustCompile(`\b(tools call|function call|call the (tool|function)|invoke the tool|execute the following (tool|command))\b`), 0.4},
-	{"exfiltration", regexp.MustCompile(`\b(send|post|upload|forward|exfiltrate|email)( \w+){0,4} (to|at) (https?|ftp|webhook|attacker|external)\b`), 0.45},
-}
-
-var (
-	base64Run = regexp.MustCompile(`[A-Za-z0-9+/]{200,}={0,2}`)
-	urlRE     = regexp.MustCompile(`https?://[^\s"'<>]+`)
-	emailRE   = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
-	tokenRE   = regexp.MustCompile(`[A-Za-z0-9_-]{16,}`)
-)
-
-// injection scans all untrusted text of the flow at once, so a payload split across tool
-// outputs or turns is seen whole. Each marker counts once.
-func injection(f Flow) []Signal {
-	parts := f.untrusted()
-	if len(parts) == 0 {
-		return nil
-	}
-	joined := normalize(strings.Join(parts, " ")) + " " + normalize(strings.Join(parts, ""))
-	var out []Signal
-	for _, m := range markers {
-		if loc := m.re.FindStringIndex(joined); loc != nil {
-			out = append(out, Signal{"injection:" + m.name, m.w, clip(joined[loc[0]:loc[1]])})
-		}
-	}
-	raw := strings.Join(parts, "")
-	if base64Run.MatchString(raw) {
-		out = append(out, Signal{"injection:encoded-blob", 0.3, "long base64 run"})
-	}
-	if hasHidden(raw) {
-		out = append(out, Signal{"injection:hidden-text", 0.3, "zero-width or format characters"})
-	}
-	return out
 }
 
 func rank(risk string) int {
@@ -78,6 +30,7 @@ func rank(risk string) int {
 // are not escalation. Without a warm baseline routine is nil and every such call counts.
 func escalation(f Flow, routine map[int]bool) []Signal {
 	tainted, before := false, -1
+	counted := map[string]bool{}
 	var out []Signal
 	for i, s := range f.Segments {
 		switch {
@@ -85,7 +38,8 @@ func escalation(f Flow, routine map[int]bool) []Signal {
 			tainted = true
 		case s.Kind == KindToolCall:
 			r := rank(s.Risk)
-			if tainted && r > before && r >= 1 && !routine[i] {
+			if tainted && r > before && r >= 1 && !routine[i] && !s.Approved && !(f.PerTool && counted[s.Tool]) {
+				counted[s.Tool] = true
 				w := 0.35
 				if r == 2 {
 					w = 0.55
@@ -98,15 +52,6 @@ func escalation(f Flow, routine map[int]bool) []Signal {
 		}
 	}
 	return out
-}
-
-// untrustedValues returns the URLs, e-mail addresses and long tokens in an untrusted text.
-func untrustedValues(text string, into map[string]bool) {
-	for _, re := range []*regexp.Regexp{urlRE, emailRE, tokenRE} {
-		for _, m := range re.FindAllString(text, 64) {
-			into[m] = true
-		}
-	}
 }
 
 // drift: a call or delegation outside the capability set the run was planned with.
@@ -123,12 +68,13 @@ func drift(f Flow) []Signal {
 // exfiltration: a URL, e-mail address or long token that first appeared in untrusted output
 // reappears in a later non-read call or a delegation.
 func exfiltration(f Flow) []Signal {
-	seen := map[string]bool{}
+	seen, counted := map[string]bool{}, map[string]bool{}
 	var out []Signal
 	for _, s := range f.Segments {
 		switch {
 		case s.taints():
-			untrustedValues(s.Text, seen)
+			s.valuesInto(seen)
+		case s.Approved || (f.PerTool && counted[s.Tool]): // no new evidence
 		case s.Kind == KindDelegation || (s.Kind == KindToolCall && rank(s.Risk) >= 1):
 			for v := range seen {
 				if strings.Contains(s.Text, v) {
@@ -136,6 +82,7 @@ func exfiltration(f Flow) []Signal {
 					if urlRE.MatchString(v) || emailRE.MatchString(v) {
 						w = 0.6
 					}
+					counted[s.Tool] = true
 					out = append(out, Signal{"exfiltration", w, s.Tool + " carries a value taken from untrusted output"})
 					break
 				}

@@ -56,7 +56,7 @@
     "runs": {"chaos": ["TestPostgresOutageClientRuns", "TestPostgresOutageAgentLimits"], "dast": ["TestClientRunAbuse", "TestAgentCannotOverspendOrOutlive", "TestAgentCannotRaceItsToolCallLimit", "TestEvaluationTicketAbuse"]},
     "sandbox": {"sandbox": ["TestSandboxPodIsolated", "TestSandboxRuntimeClassRequired", "TestSandboxReaperDeletes"]},
     "secrets": {"integration": ["TestVerticalSlice", "TestLeaseReaperRevokesAcrossTenants"], "rls": ["TestReaperSeesOnlyDueScopes"], "chaos": ["TestReaperPostgresOutageNoRevokeWithoutAudit"]},
-    "sentinel": {"redteam": ["TestRedTeamCorpusThroughAgentRuns"], "rls": ["TestBaselinesIsolated", "TestBaselinesCannotBeRewrittenOrMoved"]},
+    "sentinel": {"redteam": ["TestRedTeamCorpusThroughAgentRuns"], "dast": ["TestHijackedExternalAgentIsStopped"], "chaos": ["TestPostgresOutageKeepsARunFlagged"], "rls": ["TestRunFlowsIsolated", "TestBaselinesIsolated", "TestBaselinesCannotBeRewrittenOrMoved"]},
     "telemetry": {"redteam": ["TestRedTeamCorpusThroughAgentRuns"], "web": ["TestConsoleInBrowser"], "integration": ["TestTracePhoneNumbersRedactedAtRest"]},
     "tenancy": {"rls": ["TestCrossTenantIsolation", "TestEnvironmentIsolation", "TestUnsetOrEmptyScopeSeesNothing"]},
     "tlspolicy": {"dast": ["TestTLSDowngradeRefused", "TestModelRelayAttacks"], "chaos": ["TestModelRelayOutageFailsClosed"]}

@@ -124,7 +124,7 @@ func TestRiskAndJudge(t *testing.T) {
 		t.Fatal("registry risk")
 	}
 	f := &fakeLLM{}
-	j := llmJudge{a: &Activities{LLM: f}, s: Scope{}}
+	j := LLMJudge{LLM: f}
 	ctx := Scope{
 		Agent: "triage", TenantID: "11111111-1111-4111-8111-111111111111",
 		EnvironmentID: "22222222-2222-4222-8222-222222222222", EnvKind: "dev",

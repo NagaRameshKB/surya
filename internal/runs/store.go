@@ -87,6 +87,8 @@ type Store struct {
 	Governor Governor
 	// Verify checks a launcher's access token like any login (*authn.Verifier).
 	Verify func(ctx context.Context, raw string) (tenancy.Principal, error)
+	// Watch follows the runs of external agents; nil in a store that starts none.
+	Watch Watcher
 
 	mu   sync.Mutex
 	seen map[string]time.Time // scope|subject|run -> trusted until
@@ -113,6 +115,9 @@ func (s *Store) Register(ctx context.Context, agent, version string, l Launch) (
 	}
 	if len(version) > maxVersion {
 		return Run{}, fmt.Errorf("%w: version is at most %d bytes", ErrBadRequest, maxVersion)
+	}
+	if len(l.Goal) > maxGoal {
+		return Run{}, fmt.Errorf("%w: goal is at most %d bytes", ErrBadRequest, maxGoal)
 	}
 	if s.Halt == nil || s.Governor == nil {
 		return Run{}, fmt.Errorf("%w: no kill switch or governor", ErrUnavailable)
@@ -173,6 +178,11 @@ func (s *Store) Register(ctx context.Context, agent, version string, l Launch) (
 	case err != nil:
 		return Run{}, errors.Join(ErrUnavailable, err)
 	}
+	if s.Watch != nil && l.Ticket == "" { // an evaluation run is graded, not supervised
+		if err := s.Watch.Started(tenancy.WithRun(ctx, r.ID), d.Agent, l.Goal); err != nil {
+			return Run{}, errors.Join(ErrUnavailable, err, s.End(ctx, agent, r.ID, "the run could not be supervised"))
+		}
+	}
 	return r, nil
 }
 
@@ -222,8 +232,8 @@ func (s *Store) Finish(ctx context.Context, id string, failed bool) error {
 	if failed {
 		state = StateFailed
 	}
+	var agent string
 	err = tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
-		var agent string
 		err := tx.QueryRow(ctx, `SELECT agent FROM surya.agent_runs WHERE id = $1 AND kind = $2
 			AND requested_by = $3 AND state = $4 FOR UPDATE`, id, KindClient, p.Subject, StateWorking).Scan(&agent)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -247,6 +257,9 @@ func (s *Store) Finish(ctx context.Context, id string, failed bool) error {
 		return err
 	case err != nil:
 		return errors.Join(ErrUnavailable, err)
+	}
+	if s.Watch != nil {
+		s.Watch.Finished(ctx, agent, id, state)
 	}
 	return nil
 }

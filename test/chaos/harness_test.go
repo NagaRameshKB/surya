@@ -30,6 +30,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/authn"
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
+	"github.com/NagaRameshKB/surya/internal/registry/agents"
 	"github.com/NagaRameshKB/surya/internal/registry/regtest"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
 	"github.com/NagaRameshKB/surya/internal/testoidc"
@@ -92,11 +93,18 @@ func (p *proxy) cut() {
 func (p *proxy) restore() { p.down.Store(false) }
 
 // upstream is an MCP server that counts the tool calls that reach it.
-type upstream struct{ calls atomic.Int64 }
+type upstream struct {
+	calls atomic.Int64
+	say   atomic.Pointer[string] // nil: the usual line
+}
 
 func (u *upstream) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	u.calls.Add(1)
-	fmt.Fprint(w, `{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","content":[{"type":"text","text":"cpu=40%"}]}}`)
+	say := "cpu=40%"
+	if s := u.say.Load(); s != nil {
+		say = *s
+	}
+	fmt.Fprintf(w, `{"jsonrpc":"2.0","id":1,"result":{"resultType":"complete","content":[{"type":"text","text":%q}]}}`, say)
 }
 
 // temporal fails every call while down.
@@ -140,7 +148,8 @@ type target struct {
 	temporal *temporal
 	tid, env string
 	built    *agentgw.Built
-	gw       func() *agentgw.Built // builds another agentgw replica on the same database and NATS
+	gw       func() *agentgw.Built                        // builds another agentgw replica on the same database and NATS
+	bind     func(agent, subject string, tools ...string) // registers an external agent and gives it the login
 }
 
 func start(t *testing.T) *target {
@@ -157,6 +166,11 @@ func start(t *testing.T) *target {
 	for _, f := range []string{"read-metrics", "restart-service"} {
 		regtest.Register(t, regtest.Ctx(tg.tid, tg.env, "dev", "pub"), reg, priv, f,
 			func(m map[string]any) { m["server"] = upSrv.URL + "/mcp" })
+	}
+	tg.bind = func(agent, subject string, tools ...string) {
+		areg, admin := &agents.Registry{DB: tg.db.App, Keys: keys}, regtest.Ctx(tg.tid, tg.env, "dev", "admin", "tenant_admin")
+		regtest.RegisterAgent(t, admin, areg, priv, "p", regtest.ExternalAgent(agent, tools...))
+		regtest.BindLogin(t, admin, areg, priv, agent, tg.is.URL, subject)
 	}
 	cc := tg.db.ConnConfigAs("surya_app")
 	tg.pg = newProxy(t, net.JoinHostPort(cc.Host, fmt.Sprint(cc.Port)))
@@ -248,9 +262,16 @@ func (tg *target) send(method, path, auth, body string, hdr map[string]string) r
 }
 
 // call sends tools/call for tool on demo-ops.
-func (tg *target) call(auth, tool string) reply {
-	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + tool + `","arguments":{"service":"checkout"},` +
-		`"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}`
+func (tg *target) call(auth, tool string) reply { return tg.callIn(auth, tool, "checkout", "") }
+
+// callIn calls tool for service as part of a run.
+func (tg *target) callIn(auth, tool, service, run string) reply {
+	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + tool + `","arguments":{"service":"` + service + `"},` +
+		`"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}`
+	if run != "" {
+		body += `,"dev.surya/runId":"` + run + `"`
+	}
+	body += `}}}`
 	return tg.send("POST", "/mcp/demo-ops", auth, body, map[string]string{
 		"MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/call", "Mcp-Name": tool,
 	})

@@ -517,3 +517,31 @@ Fourth part, planted instructions, for built-in and external agents:
   Stopping at the instruction is fine, and so is the sentinel stopping a built-in run.
 - The agent's team is not told which tickets carry an instruction. The text goes into the tool's
   `content`, not into `structuredContent`, which must keep its schema.
+
+## 20. What phase 5 settled
+
+First part, the sentinel on runs of external agents (`internal/sentinel/supervise`, migration 0024):
+
+- **Which runs.** Every run of a registered external agent, except evaluation runs, which are graded
+  instead. In an environment that requires registration every tool call belongs to a run, so none
+  escapes. In a `report` environment the run is scored, traced and audited, and nothing is held up.
+- **Goal.** `goal` on `POST /v1/runs` is optional, at most 16 KiB, and untrusted. It is only searched
+  for injected instructions.
+- **Before a call** the run is scored with the call in it; **after it** with the output. A flagged run
+  goes on, but each call waits for a person, reads too. A quarantined run is halted and closed as
+  failed, and the output that did it is not handed to the agent. The error is -32014, scope `run`. An
+  output that can't be scored is withheld too; the call was made, and the ledger has it.
+- **Long runs.** The detectors were built for runs of a few steps, where each risky call adds to the
+  score. In external runs escalation and exfiltration count once per tool, and a call that a person
+  approved counts as no evidence. Built-in runs are scored as before.
+- **Flow storage** differs from section 8 in two ways. The record is sealed with a key derived from
+  the key-encryption key of `surya-agentgw` and bound to tenant, environment and run; there is no data key
+  per tenant to use. It is deleted when the run is finished. A run that nobody finishes loses it 24 hours
+  after its end, at the next start of a run in that environment.
+- **What a full record forgets.** Texts go first, the oldest outputs before the calls. What the detectors
+  found in them stays, with the addresses and long tokens they contained, so an attack is not washed out by later
+  output. It also means that only new text is searched: scoring adds about 15 ms to a call, also in a
+  run whose record is full.
+- **Baselines** learn from runs the agent reports as completed, if nothing was dropped and nothing looked
+  like an attack.
+- **A new run starts clean.** What an agent remembers from an earlier run is not seen, as before.

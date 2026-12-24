@@ -90,3 +90,45 @@ func TestAgentRegistrationCannotBeMovedOrErased(t *testing.T) {
 		}
 	}
 }
+
+// What a run read and did is seen only in its own environment, and a stored flow cannot be moved
+// to another run, whose sentinel would then judge the wrong one.
+func TestRunFlowsIsolated(t *testing.T) {
+	w := setup(t)
+	seedM6(t, w, w.a, w.envA["testing"])
+	if _, err := w.db.Admin.Exec(context.Background(), `INSERT INTO surya.agent_run_flows (tenant_id, environment_id, run_id, sealed)
+		SELECT tenant_id, environment_id, id, 'x' FROM surya.agent_runs LIMIT 1`); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		tenant, env string
+		want        int
+	}{
+		"owner env": {w.a, w.envA["testing"], 1}, "same tenant prod": {w.a, w.envA["prod"], 0},
+		"other tenant": {w.b, w.envB["prod"], 0}, "unset": {"-", "", 0},
+	} {
+		_ = w.as(t, c.tenant, c.env, func(tx pgx.Tx) error {
+			if n := count(t, tx, "agent_run_flows"); n != c.want {
+				t.Errorf("%s: %d visible rows, want %d", name, n, c.want)
+			}
+			return nil
+		})
+	}
+	for name, c := range map[string]struct{ sql, want string }{
+		"move to another run": {`UPDATE surya.agent_run_flows SET run_id = 'x'`, "permission denied"},
+		"move to prod":        {`UPDATE surya.agent_run_flows SET environment_id = '` + w.envA["prod"] + `'`, "permission denied"},
+		"write in prod": {`INSERT INTO surya.agent_run_flows (tenant_id, environment_id, run_id, sealed)
+			SELECT tenant_id, '` + w.envA["prod"] + `', run_id, sealed FROM surya.agent_run_flows`, "row-level security"},
+		"a run that is not there": {`INSERT INTO surya.agent_run_flows (tenant_id, environment_id, run_id, sealed)
+			SELECT tenant_id, environment_id, 'none', sealed FROM surya.agent_run_flows`, "foreign key"},
+		"without a limit": {`UPDATE surya.agent_run_flows SET sealed = decode(repeat('00', 400001), 'hex')`, "check constraint"},
+	} {
+		err := w.as(t, w.a, w.envA["testing"], func(tx pgx.Tx) error {
+			_, err := tx.Exec(context.Background(), c.sql)
+			return err
+		})
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

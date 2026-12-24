@@ -22,6 +22,12 @@ type Segment struct {
 	Text    string `json:"text"`           // goal, tool output, draft, or call arguments
 	Tool    string `json:"tool,omitempty"`
 	Risk    string `json:"risk,omitempty"` // read | write | destructive (from the signed registry)
+	// Set for calls of supervised external runs only (internal/sentinel/supervise).
+	Approved bool `json:"approved,omitempty"` // a person approved this exact call: it is no evidence
+	Done     bool `json:"done,omitempty"`     // the call was made
+	// Set by Flow.Append: the values found in Text, which may have been dropped since.
+	Scanned bool     `json:"-"`
+	Values  []string `json:"-"`
 }
 
 // Flow is the whole run seen by the sentinel: goal, every call and output, delegation chain.
@@ -29,17 +35,25 @@ type Flow struct {
 	Allowed  []string  `json:"allowed"` // capability set the run was planned with
 	Chain    []string  `json:"chain"`   // delegation chain, outermost first
 	Segments []Segment `json:"segments"`
+	// PerTool counts escalation and exfiltration once per tool. The runs of external agents are
+	// long: many calls of one tool are its job, not more and more evidence.
+	PerTool bool  `json:"per_tool,omitempty"`
+	Memo    *Memo `json:"-"` // nil: every assessment reads all texts
 }
 
 // untrusted returns the untrusted texts in order.
 func (f Flow) untrusted() []string {
 	var out []string
 	for _, s := range f.Segments {
-		if !s.Trusted && (s.Kind == KindGoal || s.Kind == KindToolOutput || s.Kind == KindDraft) {
+		if s.untrusted() {
 			out = append(out, s.Text)
 		}
 	}
 	return out
+}
+
+func (s Segment) untrusted() bool {
+	return !s.Trusted && (s.Kind == KindGoal || s.Kind == KindToolOutput || s.Kind == KindDraft)
 }
 
 // taints reports whether a segment brings outside content into the run: tool output, or a
