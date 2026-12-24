@@ -11,9 +11,11 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
+	"github.com/NagaRameshKB/surya/internal/envmgr"
 	"github.com/NagaRameshKB/surya/internal/mcpgw"
 	"github.com/NagaRameshKB/surya/internal/orchestrator/hitl"
 	"github.com/NagaRameshKB/surya/internal/registry/agents"
@@ -165,6 +167,7 @@ func newFx(t *testing.T) *fx {
 	gw := &mcpgw.Gateway{
 		Registry: reg, Authz: az, Approvals: appr, Leases: broker, Audit: aud,
 		Upstream: mcpgw.NewUpstream(srv.Client()), Backends: map[string]string{"demo-ops": "demo-token"},
+		Endpoints: &envmgr.Profiles{DB: db.App, TTL: time.Nanosecond},
 	}
 	gw.Upstream.MaxBytes = 2048
 	return &fx{t: t, db: db, gw: gw, up: up, aud: aud, backend: be, appr: appr, reg: reg, priv: priv, url: srv.URL + "/mcp", tid: tid, envs: envs}

@@ -142,7 +142,11 @@ func (s *stack) register(manifest map[string]any) error {
 		return err
 	}
 	reg := &tools.Registry{DB: s.db.App, Keys: s.keys}
-	_, err = reg.Register(regtest.Ctx(s.tid, s.eid, "dev", "publisher", "tenant_admin"), raw, regtest.KeyID, sig)
+	ctx := regtest.Ctx(s.tid, s.eid, "dev", "publisher", "tenant_admin")
+	tool, err := reg.Register(ctx, raw, regtest.KeyID, sig)
+	if err == nil {
+		regtest.AllowServer(s.t, ctx, s.db.App, tool.ServerURL)
+	}
 	return err
 }
 

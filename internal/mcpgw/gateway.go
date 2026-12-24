@@ -65,7 +65,11 @@ type Gateway struct {
 	// NoCredential. A server without an entry is refused (fail closed).
 	Backends map[string]string
 	// Protocols names the servers that speak an older MCP revision (VersionLegacy).
-	Protocols   map[string]string
+	Protocols map[string]string
+	// URLs holds the servers whose URL the operator fixed: their tools may name no other.
+	URLs map[string]string
+	// Endpoints is the environment's URL allowlist, checked on every call; nil refuses all.
+	Endpoints   Endpoints
 	CallTimeout time.Duration
 	LeaseTTL    time.Duration
 	Log         *slog.Logger
@@ -195,14 +199,27 @@ func (g *Gateway) list(ctx context.Context, server string) (any, *rpcError) {
 	if !d.Allow {
 		return nil, rpcErr(codeForbidden, "not permitted", nil)
 	}
-	g.reconcile(ctx, server)
 	ts, err := g.Registry.List(ctx, server)
 	if err != nil {
 		g.log().Error("registry list failed", "server", server, "err", err.Error())
 		return nil, rpcErr(codeUnavailable, "registry unavailable", nil)
 	}
-	out := make([]map[string]any, 0, len(ts))
+	allowed := make([]tools.Tool, 0, len(ts))
 	for _, t := range ts {
+		e := g.reachable(ctx, t)
+		if e != nil && e.Code != codeForbidden {
+			return nil, e
+		}
+		if e == nil {
+			allowed = append(allowed, t)
+		}
+	}
+	quarantined := g.reconcile(ctx, server, allowed)
+	out := make([]map[string]any, 0, len(allowed))
+	for _, t := range allowed {
+		if quarantined[t.Name] {
+			continue
+		}
 		if d.Agent.Enforced() && (!slices.Contains(d.Agent.Tools, t.Name) || !asReviewed(d.Agent, t)) {
 			continue // an agent sees only what it was reviewed for
 		}

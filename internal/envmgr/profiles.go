@@ -22,8 +22,9 @@ type Settings struct {
 	Kind          string // dev, testing, custom or prod (immutable)
 	Profile       string
 	SecretBackend string
-	PerRunBudget  int64  // micro-USD; 0 = no per-run cap
-	Registration  string // report | required (agent registration)
+	PerRunBudget  int64    // micro-USD; 0 = no per-run cap
+	Registration  string   // report | required (agent registration)
+	Endpoints     []string // mcp_endpoints: the tool servers the environment may reach
 }
 
 // Profiles reads environment settings in the caller's tenancy scope (environments are
@@ -67,6 +68,17 @@ func (p *Profiles) Registration(ctx context.Context, tenantID, envID string) (st
 	return s.Registration, err
 }
 
+// AllowsServer reports whether the caller's environment allows the tool server URL. A removed
+// URL stops being allowed within ProfileTTL.
+func (p *Profiles) AllowsServer(ctx context.Context, server string) (bool, error) {
+	pr, err := tenancy.From(ctx)
+	if err != nil {
+		return false, err
+	}
+	s, err := p.Settings(ctx, pr.TenantID, pr.EnvironmentID)
+	return err == nil && allows(s.Endpoints, server), err
+}
+
 // Settings returns environment envID's settings; tenantID must be the caller's tenant.
 func (p *Profiles) Settings(ctx context.Context, tenantID, envID string) (Settings, error) {
 	pr, err := tenancy.From(ctx)
@@ -86,9 +98,9 @@ func (p *Profiles) Settings(ctx context.Context, tenantID, envID string) (Settin
 	var s Settings
 	err = tenancy.WithTx(ctx, p.DB, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT name, kind, policy_profile, secret_backend, per_run_budget_micro_usd,
-			agent_registration
+			agent_registration, endpoints
 			FROM surya.environments WHERE id::text = $1`, envID).Scan(&s.Name, &s.Kind, &s.Profile,
-			&s.SecretBackend, &s.PerRunBudget, &s.Registration)
+			&s.SecretBackend, &s.PerRunBudget, &s.Registration, &s.Endpoints)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Settings{}, ErrNotFound

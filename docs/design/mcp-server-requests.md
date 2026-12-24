@@ -202,6 +202,11 @@ behaviour for anyone who removed a URL and still relies on its tools, so the rel
 Parts B to D need phase 4 of agent registration (`security_reviewer`), and D reuses phase 6. F7 stays
 with OSS-13, which already requires approval for a changed description or schema.
 
+**What part A settled.** A removed URL stops working within 10 seconds, because the list is read with the
+environment's other settings, which each replica caches that long; servers from the table (part B) are
+not cached. The check covers A2A peers too, and a removed server's tools are no longer listed. An
+environment with an empty list reaches no tool server.
+
 ## 9. Decisions for approval
 
 - **D1. Tools.** Recommended: Git review and a release, with drafts from the console. Alternative: also
