@@ -1,11 +1,11 @@
 # SURYA compatibility matrix
 
-Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/51373917119)). "Not run" is not a pass.
+Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/51554003091)). "Not run" is not a pass.
 The suite marks every model as trusted for tool results so that it can test it. That is not a security rating.
 
 ## Model providers
 
-Last run: 2026-12-23
+Last run: 2026-12-24
 
 | Name | Version | Completion | Streaming | Tool calls | Failover | Caching | Human approval |
 |---|---|---|---|---|---|---|---|
@@ -20,7 +20,7 @@ Notes:
 
 ## Local model servers
 
-Last run: 2026-12-23
+Last run: 2026-12-24
 
 | Name | Version | Run |
 |---|---|---|
@@ -32,7 +32,7 @@ Notes:
 
 ## Local model servers (vLLM)
 
-Last run: 2026-12-23
+Last run: 2026-12-24
 
 | Name | Version | Completion | Streaming | Tool calls | Failover | Caching | Human approval |
 |---|---|---|---|---|---|---|---|
@@ -40,7 +40,7 @@ Last run: 2026-12-23
 
 ## MCP servers
 
-Last run: 2026-12-23
+Last run: 2026-12-24
 
 | Name | Version | Discovery | Read call | Approved write | Bad arguments | Audit trail |
 |---|---|---|---|---|---|---|

@@ -1,9 +1,9 @@
 {
-  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51373917119",
+  "run": "https://github.com/NagaRameshKB/surya/actions/runs/51554003091",
   "suites": [
     {
       "suite": "llm",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "checks": [
         "Completion",
         "Streaming",
@@ -137,7 +137,7 @@
     },
     {
       "suite": "llm-local",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "checks": [
         "Run"
       ],
@@ -156,7 +156,7 @@
     },
     {
       "suite": "llm-vllm",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "checks": [
         "Completion",
         "Streaming",
@@ -200,7 +200,7 @@
     },
     {
       "suite": "mcp",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "checks": [
         "Discovery",
         "Read call",
