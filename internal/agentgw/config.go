@@ -56,6 +56,7 @@ type Config struct {
 	MCPServers     []struct {
 		Name       string `json:"name"`
 		Credential string `json:"credential"`
+		URL        string `json:"url"`      // "" = any URL the environment allows
 		Protocol   string `json:"protocol"` // "" = mcpgw.Version, or mcpgw.VersionLegacy
 	} `json:"mcp_servers"`
 	SecretBackends []struct {

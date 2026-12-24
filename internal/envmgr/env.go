@@ -130,8 +130,10 @@ func (e Env) check() error {
 
 // Allows reports whether the tool server URL is inside one of the endpoints: equal to an
 // entry, or below it at a path boundary. An empty allowlist allows nothing.
-func (e Env) Allows(server string) bool {
-	for _, ep := range e.Endpoints {
+func (e Env) Allows(server string) bool { return allows(e.Endpoints, server) }
+
+func allows(endpoints []string, server string) bool {
+	for _, ep := range endpoints {
 		base := strings.TrimSuffix(ep, "/")
 		if server == ep || server == base || strings.HasPrefix(server, base+"/") {
 			return true

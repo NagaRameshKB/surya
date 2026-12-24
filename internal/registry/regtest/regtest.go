@@ -59,7 +59,8 @@ func PackTool(t testing.TB, file string, edit func(map[string]any)) []byte {
 	return js
 }
 
-// Register signs and registers the named pack tool (with an optional edit) in ctx's scope.
+// Register signs and registers the named pack tool (with an optional edit) in ctx's scope, and
+// allows its server there: a release refuses a tool whose server is not in mcp_endpoints.
 func Register(t testing.TB, ctx context.Context, r *tools.Registry, priv ed25519.PrivateKey,
 	file string, edit func(map[string]any),
 ) tools.Tool {
@@ -73,7 +74,34 @@ func Register(t testing.TB, ctx context.Context, r *tools.Registry, priv ed25519
 	if err != nil {
 		t.Fatalf("register %s: %v", file, err)
 	}
+	AllowServer(t, ctx, r.DB, tool.ServerURL)
 	return tool
+}
+
+// AllowServer adds url to the mcp_endpoints of ctx's environment.
+func AllowServer(t testing.TB, ctx context.Context, db tenancy.Beginner, url string) {
+	t.Helper()
+	setServers(t, ctx, db, `array_append(array_remove(endpoints, $2), $2)`, url)
+}
+
+// RemoveServer takes url out of the mcp_endpoints of ctx's environment.
+func RemoveServer(t testing.TB, ctx context.Context, db tenancy.Beginner, url string) {
+	t.Helper()
+	setServers(t, ctx, db, `array_remove(endpoints, $2)`, url)
+}
+
+func setServers(t testing.TB, ctx context.Context, db tenancy.Beginner, expr, url string) {
+	t.Helper()
+	p, err := tenancy.From(ctx)
+	if err == nil {
+		err = tenancy.WithTx(ctx, db, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE surya.environments SET endpoints = `+expr+` WHERE id::text = $1`, p.EnvironmentID, url)
+			return err
+		})
+	}
+	if err != nil {
+		t.Fatalf("mcp_endpoints: %v", err)
+	}
 }
 
 // Ctx returns a context for a principal in (tenant, env).
