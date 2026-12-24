@@ -42,6 +42,10 @@ func buildWatch(cfg Config, d Deps, rec audit.Recorder, b *Built, key []byte) (*
 			_, err := b.Halts.SuspendRun(ctx, runID, "sentinel", reason)
 			return err
 		},
+		Stop: func(ctx context.Context, agent, reason string) error {
+			_, err := b.Halts.StopAgent(ctx, agent, "sentinel", reason)
+			return err
+		},
 	}, nil
 }
 

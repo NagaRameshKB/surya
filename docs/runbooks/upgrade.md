@@ -136,7 +136,9 @@ fails the evaluation, so run one in your testing environment before a release yo
 
 **Migration 0024.** The sentinel now also watches the runs of registered external agents, with the
 thresholds in `sentinel` of the `surya-agentgw` configuration. Where `agent_registration` is `required`, a
-flagged run needs a person for every further call and a run that looks hijacked is stopped. Look at the
+flagged run needs a person for every further call and a run that looks hijacked is stopped. An
+agent with three such runs in an hour is stopped, and only the role `security_reviewer` resumes it. Upgrade
+`surya-gw` too: it reports what model answers look like. Look at the
 runs of your external agents in the console while the environment is still on `report`: they are scored there
 without consequences.
 

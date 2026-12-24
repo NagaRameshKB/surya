@@ -80,6 +80,11 @@ export function userLabel(c: Claims): string {
   return c.email || c.sub || "?";
 }
 
+// whoResumes says who may let a stopped agent work again.
+export function whoResumes(stop: { automatic?: boolean }): string {
+  return stop.automatic ? "Stopped automatically: a security reviewer must resume it." : "Someone else must resume it.";
+}
+
 // subjectLabel makes a recorded subject readable. Dex encodes its user and connector ids into
 // the subject (base64url protobuf: field 1 user id, field 2 connector id); this shows the user
 // id, with the connector unless it is Dex's own password store. Any other subject is returned

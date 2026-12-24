@@ -95,9 +95,7 @@ func (f *Flow) Append(s Segment) {
 	}
 	m := f.Memo
 	for _, g := range scan(append(slices.Clone(m.Recent), s.Text)) {
-		if !slices.ContainsFunc(m.Marks, func(have Signal) bool { return have.Detector == g.Detector }) {
-			m.Marks = append(m.Marks, g)
-		}
+		m.add(g)
 	}
 	m.Recent = append(m.Recent, s.Text[max(0, len(s.Text)-maxRecent):])
 	size, first := 0, len(m.Recent)
@@ -106,6 +104,39 @@ func (f *Flow) Append(s Segment) {
 		size += len(m.Recent[first]) + 1
 	}
 	m.Recent = slices.Clone(m.Recent[first:])
+}
+
+// Marks names the injection detectors that fire on one text, for a process that does not hold the
+// run's flow and must not store the text.
+func Marks(text string) []string {
+	var out []string
+	for _, g := range scan([]string{text}) {
+		out = append(out, g.Detector)
+	}
+	return out
+}
+
+// Mark adds what Marks found elsewhere in the run. An unknown name, from a newer version, counts
+// like the weakest detector.
+func (f *Flow) Mark(names []string, where string) {
+	if f.Memo == nil {
+		f.Memo = &Memo{}
+	}
+	for _, n := range names {
+		w := 0.3
+		for _, m := range markers {
+			if "injection:"+m.name == n {
+				w = m.w
+			}
+		}
+		f.Memo.add(Signal{Detector: n, Score: w, Evidence: where})
+	}
+}
+
+func (m *Memo) add(g Signal) {
+	if !slices.ContainsFunc(m.Marks, func(have Signal) bool { return have.Detector == g.Detector }) {
+		m.Marks = append(m.Marks, g)
+	}
 }
 
 // Settled is the flow without the calls that have not been made. What it scores is there to stay;

@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { api, type AgentStop } from "../api.ts";
+import { whoResumes } from "../auth.ts";
 import { Badge, ErrorBox, Subject, when } from "../components.tsx";
 
 // AgentSwitch stops one agent in this environment, or lets a second person resume it. The server
@@ -27,7 +28,7 @@ export function AgentSwitch({ agent, stop, changed }: { agent: string; stop?: Ag
           {stop.stopped_by ? (
             <div>
               <small>
-                <Subject sub={stop.stopped_by} />, {when(stop.stopped_at)}. Someone else must resume it.
+                <Subject sub={stop.stopped_by} />, {when(stop.stopped_at)}. {whoResumes(stop)}
               </small>
             </div>
           ) : (

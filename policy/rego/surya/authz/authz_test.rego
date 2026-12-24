@@ -165,6 +165,14 @@ test_stopped_agent_is_resumed_by_someone_else if {
 	}
 }
 
+test_automatic_stop_is_resumed_by_security if {
+	authz.decision.allow with input as req(["security_reviewer"], "prod", "mfa", "agent.resume_automatic")
+	not authz.decision.allow with input as req(["security_reviewer"], "prod", "pwd", "agent.resume_automatic")
+	every role in ["operator", "tenant_admin", "agent_client", "platform_operator"] {
+		not authz.decision.allow with input as req([role], "dev", "mfa", "agent.resume_automatic")
+	}
+}
+
 test_global_lift_needs_a_second_operator if {
 	r := req(["platform_operator"], "prod", "mfa", "killswitch.lift_global")
 	self := with_res(r, "requested_by", r.principal.subject)

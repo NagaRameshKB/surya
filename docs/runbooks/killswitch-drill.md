@@ -29,7 +29,9 @@ Both gateways cancel the agent's calls in progress and refuse new calls and runs
 environment only. Its open runs are cancelled and their leases revoked. Stopping works while
 PostgreSQL is down. **Resuming** needs an `operator` or `tenant_admin` other than the person who
 stopped it, with MFA in `prod`, and a working PostgreSQL. The runs it had never continue: the agent
-starts new ones. If the console says that nobody signed the stop, the halt value was changed or
+starts new ones. **Automatic stop:** after three runs of an external agent were stopped as hijacked within an
+hour, the sentinel stops the agent (`stopped_by: sentinel`). Only a `security_reviewer` resumes it, with MFA in
+`prod`. Another hijacked run in the same hour stops it again. If the console says that nobody signed the stop, the halt value was changed or
 deleted in NATS: treat it as an incident, stop the agent again, then have a second person resume it.
 
 ## Global halt

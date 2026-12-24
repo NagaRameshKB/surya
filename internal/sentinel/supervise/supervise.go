@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -24,6 +25,9 @@ import (
 
 // Action is what the gateway must do with a run.
 type Action string
+
+// closeTimeout bounds closing a quarantined run.
+const closeTimeout = 5 * time.Second
 
 // Actions. A flagged run goes on, but every call needs a person. A quarantined run is over.
 const (
@@ -71,7 +75,9 @@ type Monitor struct {
 	// Suspend halts a run everywhere; End closes its record. Both are for a quarantined run.
 	Suspend func(ctx context.Context, runID, reason string) error
 	End     func(ctx context.Context, agent, runID, reason string) error
-	Log     *slog.Logger
+	// Stop stops the agent itself after stopAfter quarantined runs within stopWindow.
+	Stop func(ctx context.Context, agent, reason string) error
+	Log  *slog.Logger
 }
 
 // Applies reports whether the run in ctx is supervised: one of a registered external agent.
@@ -168,8 +174,11 @@ func (m *Monitor) step(ctx context.Context, a authz.Agent, stage string, change 
 		return Allow, nil
 	}
 	if act == Quarantine {
-		reason := "quarantined by sentinel at " + stage
-		err := errors.Join(m.Suspend(ctx, run, reason), m.End(ctx, a.Name, run, reason))
+		reason := quarantined + " at " + stage
+		// The halt cancels every call of the run, this one too; what follows must still happen.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTimeout)
+		defer cancel()
+		err := errors.Join(m.Suspend(ctx, run, reason), m.End(ctx, a.Name, run, reason), m.stopAgent(ctx, a.Name))
 		if err != nil {
 			m.Log.Error("quarantine not fully applied", "run", run, "err", err.Error())
 		}

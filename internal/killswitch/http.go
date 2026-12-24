@@ -13,7 +13,7 @@ import (
 //	POST /v1/halts/runs/{id}                   {"reason"} halt one run (run.halt)
 //	GET  /v1/halts/agents                      stopped agents of the caller's environment (agent.read)
 //	POST /v1/halts/agents/{name}               {"reason"} stop one agent (run.halt)
-//	POST /v1/halts/agents/{name}/resume        {"reason"} a second person resumes it (agent.resume)
+//	POST /v1/halts/agents/{name}/resume        {"reason"} a second person resumes it (agent.resume; after an automatic stop agent.resume_automatic)
 //	POST /v1/halts/global                      {"reason"} halt the platform (MFA)
 //	POST /v1/halts/global/lifts                {"reason"} first operator asks to lift
 //	POST /v1/halts/global/lifts/{id}/confirm   second, different operator confirms

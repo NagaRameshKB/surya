@@ -23,10 +23,10 @@ within each section. Last updated: 2026-12-24.
   review of production releases, rejection (role `security_reviewer`, migration 0022). 4b merged (PR #123): yearly renewal,
   `prod` refuses new runs of agents without a review in force. 4c in review: external agents are evaluated with
   one ticket per case, graded from what the gateways saw (migration 0023). 4d in review: `inject` in
-  evaluation cases, and two planted instructions for every agent that can write. 5a built: the
+  evaluation cases, and two planted instructions for every agent that can write. built: the
   sentinel scores every tool call of external agents' runs and stops a hijacked one
-  (`internal/sentinel/supervise`, migration 0024). Next: 5b, long runs in the detection evaluation and model
-  answers in the score. Phases 1 to 5 should merge by about
+  (`internal/sentinel/supervise`, migration 0024). Long runs have their own detection corpus (9 of 10 attacks
+  caught, 1 of 13 legitimate runs held up); model answers count; three hijacked runs in an hour stop the agent. Next: phase 6. Phases 1 to 5 should merge by about
   22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22

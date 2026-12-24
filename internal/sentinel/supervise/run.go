@@ -3,6 +3,7 @@ package supervise
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 
@@ -85,4 +86,25 @@ func (m *Monitor) purge(ctx context.Context) error {
 			WHERE r.id = f.run_id AND (r.finished_at < now() - interval '24 hours' OR r.started_at < now() - interval '8 days')`)
 		return err
 	})
+}
+
+// An agent whose runs are hijacked again and again has a problem that ending runs does not solve.
+const (
+	stopAfter  = 3
+	stopWindow = "1 hour"
+)
+
+// quarantined starts the detail of a run that the sentinel ended.
+const quarantined = "quarantined by sentinel"
+
+func (m *Monitor) stopAgent(ctx context.Context, agent string) error {
+	n := 0
+	err := tenancy.WithTx(ctx, m.DB, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*) FROM surya.agent_runs WHERE agent = $1 AND kind = 'client'
+			AND starts_with(detail, $2) AND finished_at > now() - $3::interval`, agent, quarantined, stopWindow).Scan(&n)
+	})
+	if err != nil || n < stopAfter {
+		return err
+	}
+	return m.Stop(ctx, agent, fmt.Sprintf("%d runs looked hijacked within %s", n, stopWindow))
 }

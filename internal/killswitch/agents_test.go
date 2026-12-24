@@ -251,3 +251,31 @@ func TestEnforcerEndsTheAgentsRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A stop by the sentinel is resumed by a security reviewer and nobody else.
+func TestAutomaticStopNeedsSecurity(t *testing.T) {
+	r := newRig(t, true)
+	waitFor(t, "running", 3*time.Second, running(r))
+	if _, err := r.ctl.StopAgent(agentCtx("refunds"), "refunds", "sentinel", "3 runs looked hijacked"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the stop", time.Second, func() bool { return r.sw.Halted(agentCtx("refunds")) != nil })
+	if hs := r.sw.AgentHalts(tenantA, envA); len(hs) != 1 || !hs[0].Automatic || hs[0].StoppedBy != "sentinel" {
+		t.Fatalf("listed %+v", hs)
+	}
+	for _, role := range []string{"operator", "tenant_admin", "agent_client"} {
+		if err := r.ctl.ResumeAgent(op("bob", "dev", "mfa", role), "refunds", "x"); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("resumed by a %s: %v", role, err)
+		}
+	}
+	if err := r.ctl.ResumeAgent(op("sec", "dev", "mfa", "security_reviewer"), "refunds", "looked into it"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the agent to run", time.Second, func() bool { return r.sw.Halted(agentCtx("refunds")) == nil })
+	if _, err := r.ctl.HaltAgent(op("ann", "dev", "", "operator"), "refunds", "x"); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.ctl.ResumeAgent(op("sec", "dev", "mfa", "security_reviewer"), "refunds", "x"); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("a person's stop, resumed by a security reviewer: %v", err)
+	}
+}

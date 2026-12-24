@@ -105,13 +105,17 @@ func (m *Monitor) update(ctx context.Context, change func(*stored)) (f stored, s
 			return err
 		}
 		var sealed []byte
-		if err := tx.QueryRow(ctx, `SELECT sealed, score::float8 FROM surya.agent_run_flows WHERE run_id = $1 FOR UPDATE`, run).
-			Scan(&sealed, &score); err != nil {
+		var marks []string
+		if err := tx.QueryRow(ctx, `SELECT sealed, score::float8, marks FROM surya.agent_run_flows WHERE run_id = $1 FOR UPDATE`, run).
+			Scan(&sealed, &score, &marks); err != nil {
 			return err
 		}
 		if f, err = m.Sealer.open(p, run, sealed); err != nil {
 			return err
 		}
+		fl := sentinel.Flow{Memo: f.Memo}
+		fl.Mark(marks, "in a model's answer")
+		f.Memo = fl.Memo
 		change(&f)
 		if sealed, err = m.Sealer.seal(p, run, f.trim()); err != nil {
 			return err

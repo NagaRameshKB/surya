@@ -96,7 +96,7 @@ export type Agent = {
 };
 
 // AgentStop is an agent's off switch in force; stopped_by is empty if the stop does not verify.
-export type AgentStop = { agent: string; reason: string; stopped_by: string; stopped_at: string };
+export type AgentStop = { agent: string; reason: string; stopped_by: string; stopped_at: string; automatic?: boolean };
 
 // Unregistered is who would be refused (or is) once the environment requires registration.
 export type Unregistered = {

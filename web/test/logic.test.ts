@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { b64url, challenge, decodeClaims, displayClaims, scopeParam, subjectLabel, userLabel } from "../src/auth.ts";
+import { b64url, challenge, decodeClaims, displayClaims, scopeParam, subjectLabel, userLabel, whoResumes } from "../src/auth.ts";
 import type { Release, Run, Trace } from "../src/api.ts";
 import { deviations, layoutPlan } from "../src/dag.ts";
 import { changed, collect, findManifest, getTopLevel, setTopLevel } from "../src/draft.ts";
@@ -18,6 +18,11 @@ test("claims are decoded for display, garbage yields none", () => {
   assert.deepEqual(decodeClaims(`h.${payload}.s`), { sub: "vic", surya_roles: ["viewer"] });
   assert.deepEqual(decodeClaims("nope"), {});
   assert.deepEqual(decodeClaims("a.!!!.c"), {});
+});
+
+test("an automatic stop names the security reviewer", () => {
+  assert.match(whoResumes({ automatic: true }), /security reviewer/);
+  assert.match(whoResumes({}), /Someone else/);
 });
 
 test("sign-in scope is openid plus configured extras, once each", () => {

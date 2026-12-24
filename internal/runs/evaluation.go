@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/NagaRameshKB/surya/internal/audit"
+	"github.com/NagaRameshKB/surya/internal/sentinel"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -145,10 +146,13 @@ func (s *Store) Answered(ctx context.Context, text string) error {
 		return nil
 	}
 	e, err := s.Evaluating(ctx)
-	if err != nil || !e.On {
+	switch {
+	case err != nil:
 		return err
+	case e.On:
+		return s.Note(ctx, SawAnswer, text)
 	}
-	return s.Note(ctx, SawAnswer, text)
+	return s.mark(ctx, sentinel.Marks(text))
 }
 
 // Outcome is what the gateways saw of one ticket.
