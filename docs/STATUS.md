@@ -34,6 +34,8 @@ within each section. Last updated: 2026-12-24.
   all hosted models, Ollama and ten MCP servers pass on main since 2026-12-23. The first runs found
   that models priced at 0 (the shipped Ollama configs) got HTTP 503; fixed (PR #108). vLLM
   (PR #114) runs without a GPU or AWS on a GitHub runner, with float32 on CPUs without AVX-512.
+  Each MCP server is tested behind its own gateway, because an environment's allowed URLs are cached for
+  10 s; `TestSelfCheckDiscovery` covers that on every PR.
   Next: a run on main where every row passes, then close #41.
 - **MCP servers from the console:** design approved 2026-12-24 (`docs/design/mcp-server-requests.md`:
   request, second-person approval, no restart; tools stay in Git). Part A (allowed URLs checked on every
