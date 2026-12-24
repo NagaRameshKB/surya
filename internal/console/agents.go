@@ -3,6 +3,7 @@ package console
 import (
 	"cmp"
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"time"
@@ -41,12 +42,30 @@ type Agent struct {
 	BundleDigest string                   `json:"bundle_digest,omitempty"`
 	PromptSHA256 string                   `json:"prompt_sha256,omitempty"`
 	DeployedAt   time.Time                `json:"deployed_at"`
+	Review       *AgentReview             `json:"review,omitempty"` // registered agents in prod only
+}
+
+// Security review states of an agent in prod.
+const (
+	reviewOK      = "ok"
+	reviewDue     = "due"     // ends within 30 days
+	reviewExpired = "expired" // new runs are refused where registration is required
+	reviewNone    = "none"    // likewise
+)
+
+// AgentReview is how the security review of an agent stands.
+type AgentReview struct {
+	State      string     `json:"state"`
+	Reviewer   string     `json:"reviewer,omitempty"`
+	ReviewedAt *time.Time `json:"reviewed_at,omitempty"`
+	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
 }
 
 // Agents lists the environment's agents by name: every registration record, and every agent
 // deployed without one.
 func (s *Service) Agents(ctx context.Context) ([]Agent, error) {
-	if _, err := s.authorize(ctx, "agent.read"); err != nil {
+	p, err := s.authorize(ctx, "agent.read")
+	if err != nil {
 		return nil, err
 	}
 	records, err := s.Registry.List(ctx)
@@ -77,10 +96,40 @@ func (s *Service) Agents(ctx context.Context) ([]Agent, error) {
 				out = append(out, d)
 			}
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil || p.EnvKind != "prod" {
+			return err
+		}
+		return s.addReviews(ctx, tx, out)
 	})
 	slices.SortFunc(out, func(a, b Agent) int { return cmp.Compare(a.Agent, b.Agent) })
 	return out, err
+}
+
+// addReviews fills in the security review of every registered agent.
+func (s *Service) addReviews(ctx context.Context, tx pgx.Tx, list []Agent) error {
+	now := time.Now()
+	for i, a := range list {
+		if a.Status != agentRegistered {
+			continue
+		}
+		r, err := s.Registry.ReviewTx(ctx, tx, a.Agent, a.BundleDigest)
+		if errors.Is(err, agents.ErrNotFound) {
+			list[i].Review = &AgentReview{State: reviewNone}
+			continue
+		} else if err != nil {
+			return err
+		}
+		end := r.Expires()
+		v := AgentReview{State: reviewOK, Reviewer: r.Reviewer, ReviewedAt: &r.ReviewedAt, ExpiresAt: &end}
+		switch {
+		case !r.Valid(now):
+			v.State = reviewExpired
+		case r.Due(now):
+			v.State = reviewDue
+		}
+		list[i].Review = &v
+	}
+	return nil
 }
 
 func view(r agents.Agent) Agent {

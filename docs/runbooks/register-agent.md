@@ -69,6 +69,12 @@ The reviewer cannot be the person who asked for the promotion, one of its releas
 operator of one of its agents. Lower budgets and limits, a removed tool, and a new version of an agent
 that only reads need no review. The promotion waits up to 7 days.
 
+**Every year.** A review counts for 12 months. The agent list in the console marks it from 30 days
+before the end. After that, or for an agent that nobody reviewed, a `prod` environment that requires
+registration refuses new runs; runs under way go on. A security reviewer renews it from the agent list
+("Review it"), or with `GET` and then `POST /v1/agents/{name}/review {"digest": "sha256:..."}`, where the
+digest is the one that `GET` showed. New runs start within 10 seconds of it.
+
 ## 4. Connect an external agent's login
 
 An agent that SURYA runs needs nothing here. An external agent signs in to your identity provider

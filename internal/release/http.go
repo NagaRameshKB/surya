@@ -27,6 +27,8 @@ var digestRE = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 //	GET  /v1/releases/promotions/{id}/review        what changes for each agent (release.review)
 //	POST /v1/releases/promotions/{id}/review        the security review's approval (agent.review)
 //	POST /v1/releases/promotions/{id}/reject {"reason"}
+//	GET  /v1/agents/{name}/review                   what runs in production, for a renewal
+//	POST /v1/agents/{name}/review {"digest"}        renew the review of what runs (agent.review)
 func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
 	mux.HandleFunc("POST /v1/github/webhooks/{tenant}/{binding}", func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, github.MaxWebhookBytes))
@@ -104,6 +106,13 @@ func (s *Service) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handl
 		}
 		pr, err := s.Reject(r.Context(), r.PathValue("id"), body.Reason)
 		reply(w, http.StatusOK, pr, err)
+	})))
+	mux.Handle("GET /v1/agents/{name}/review", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, err := s.AgentReview(r.Context(), r.PathValue("name"))
+		reply(w, http.StatusOK, page, err)
+	})))
+	mux.Handle("POST /v1/agents/{name}/review", authn(digestHandler(func(r *http.Request, d string) (any, error) {
+		return s.RenewReview(r.Context(), r.PathValue("name"), d)
 	})))
 	mux.Handle("POST /v1/releases/rollback", authn(digestHandler(func(r *http.Request, d string) (any, error) {
 		return s.Rollback(r.Context(), d)

@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { api, type AgentReview, type Promotion, type ReviewPage } from "../api.ts";
+import { api, type AgentReview, type LiveReview, type Promotion, type ReviewPage } from "../api.ts";
 import { Badge, ErrorBox, Subject, useLoad, when } from "../components.tsx";
 
 const why: Record<string, string> = {
@@ -57,6 +57,34 @@ export function SecurityReview({ promotion, done }: { promotion: Promotion; done
           Reject
         </button>
       </span>
+    </div>
+  );
+}
+
+// RenewReview is the yearly review of an agent as it runs now, without a release.
+export function RenewReview({ agent, done }: { agent: string; done: () => void }) {
+  const path = "/v1/agents/" + encodeURIComponent(agent) + "/review";
+  const page = useLoad(() => api<LiveReview>(path), [agent]);
+  const [err, setErr] = useState<unknown>(undefined);
+  const renew = async () => {
+    try {
+      await api(path, { method: "POST", body: { digest: page.data!.digest } });
+      done();
+    } catch (e) {
+      setErr(e);
+    }
+  };
+  return (
+    <div data-testid={"renew-" + agent}>
+      <ErrorBox error={page.error ?? err} />
+      {page.data ? (
+        <>
+          <Agent a={page.data} />
+          <button className="primary" onClick={renew}>
+            Renew the security review
+          </button>
+        </>
+      ) : null}
     </div>
   );
 }

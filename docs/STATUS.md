@@ -20,7 +20,8 @@ within each section. Last updated: 2026-12-23.
   off switch per agent (`POST /v1/halts/agents/{name}`, bucket `surya_halt_agents`), resumed only by
   a second person. 3b in review: `launch` on `POST /v1/runs`, launcher and
   operators cannot decide the agent's approvals (migration 0021). Phase 4a built: security
-  review of production releases, rejection (role `security_reviewer`, migration 0022). Next: 4b yearly renewal, 4c external evaluations. Phases 1 to 5 should merge by about
+  review of production releases, rejection (role `security_reviewer`, migration 0022). 4b built: yearly renewal,
+  `prod` refuses new runs of agents without a review in force. Next: 4c external evaluations. Phases 1 to 5 should merge by about
   22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22

@@ -3,10 +3,17 @@ package console_test
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/NagaRameshKB/surya/internal/registry/agents"
 	"github.com/NagaRameshKB/surya/internal/registry/regtest"
+	"github.com/NagaRameshKB/surya/internal/registry/signing"
+	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
 const complete = `"purpose":"Reads refund requests.","owner":{"team":"pay","contact":"pay@example.com","operators":["u-1"]},
@@ -84,5 +91,45 @@ func TestStudioRefusesUnregisteredAgent(t *testing.T) {
 	c, out := do(t, e.as(e.tid, e.envs["dev"], "dev1", "developer"), e.svc, "POST", "/v1/studio/validate", body)
 	if c != 422 || !strings.Contains(fmt.Sprint(out["errors"]), "missing purpose, owner, budget, limits") {
 		t.Fatalf("%d %v", c, out)
+	}
+}
+
+// In prod the list says how each agent's security review stands; an edited one is none.
+func TestAgentListShowsReviews(t *testing.T) {
+	e := newEnv(t)
+	prod := tenancy.WithPrincipal(context.Background(), tenancy.Principal{
+		Issuer: "https://idp", Subject: "vic", TenantID: e.tid, EnvironmentID: e.envs["prod"], EnvKind: "prod", Roles: []string{"viewer"},
+	})
+	now := time.Now()
+	for name, at := range map[string]time.Time{
+		"fresh": now, "due": now.AddDate(-1, 0, 10), "expired": now.AddDate(-1, 0, -1), "edited": now, "never": {},
+	} {
+		doc := `{"apiVersion":"surya.dev/v1","kind":"Agent","name":"` + name + `",` + prompt + complete + `"tools":[]}`
+		regtest.RegisterAgent(t, prod, e.svc.Registry, e.key, "payments", doc)
+		if at.IsZero() {
+			continue
+		}
+		if err := tenancy.WithTx(prod, e.db.App, func(tx pgx.Tx) error {
+			_, err := e.svc.Registry.RecordReviewTx(prod, tx, agents.Review{
+				Agent: name, BundleDigest: "sha256:" + strings.Repeat("b", 64), Outcome: agents.ReviewApproved, Reviewer: "sec", ReviewedAt: at,
+			}, regtest.KeyID, signing.Ed25519Private(e.key))
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.db.Admin.Exec(context.Background(), `UPDATE surya.agent_reviews SET reviewer = 'x' WHERE agent = 'edited'`); err != nil {
+		t.Fatal(err)
+	}
+	list, err := e.svc.Agents(prod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, a := range list {
+		got[a.Agent] = a.Review.State
+	}
+	if want := map[string]string{"fresh": "ok", "due": "due", "expired": "expired", "edited": "none", "never": "none"}; !maps.Equal(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
 	}
 }

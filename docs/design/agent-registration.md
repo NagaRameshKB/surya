@@ -473,4 +473,14 @@ First part, the review of a production release:
   promotion is pending. The digest may be requested again and then starts from nothing.
 - **Reading the review page** needs `release.review`, because it shows prompts: security reviewers,
   release approvers, release managers and tenant admins.
-- **Rollback** stays one action of a release manager. It returns to a bundle that already ran there.
+- **Rollback** stays one action of a release manager. It returns to a bundle that already ran there,
+  with the review that bundle had; if that has expired, new runs wait for a renewal.
+
+Second part, the yearly review:
+
+- **No review in force, no new runs**, in a `prod` environment that requires registration. That covers an
+  expired review and an agent that never had one. Runs under way and `report` environments go on.
+- **Renewal without a release.** `POST /v1/agents/{name}/review` records a new review of the bundle the
+  agent runs from. The caller names the digest they looked at, so a release in between is noticed. The
+  same people are excluded, except that there is no requester.
+- **The warning** is the agent list: `due` from 30 days before the end. SURYA sends no mail.

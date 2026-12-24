@@ -20,9 +20,6 @@ import (
 // a security reviewer when it has an agent that nobody reviewed, or that changed in a way that
 // takes a review. What was reviewed is the bundle each agent now runs from.
 
-// reviewYears is how long a review lasts (decision D3).
-const reviewYears = 1
-
 // AgentReview is what a security reviewer sees of one agent of a promotion.
 type AgentReview struct {
 	Agent   string           `json:"agent"`
@@ -53,7 +50,7 @@ func (s *Service) reviews(ctx context.Context, tx pgx.Tx, env envmgr.Env, pack *
 	if env.Kind != "prod" {
 		return nil, nil
 	}
-	reg := &agentreg.Registry{DB: s.DB, Keys: s.Trusted}
+	reg := s.registry()
 	records, err := reg.ListTx(ctx, tx)
 	if err != nil {
 		return nil, err
@@ -70,10 +67,8 @@ func (s *Service) reviews(ctx context.Context, tx pgx.Tx, env envmgr.Env, pack *
 	}
 	out := []AgentReview{}
 	for _, name := range sortedKeys(pack.Agents) {
-		spec := pack.Agents[name]
-		r := AgentReview{Agent: name, Needed: true, Why: "first", Changes: []review.Change{}, Record: pack.AgentDocs[name], Prompt: pack.Prompts[name]}
-		r.operators = operators(spec)
-		if r.Tools, err = s.reviewTools(ctx, tx, spec, own); err != nil {
+		r, err := s.describe(ctx, tx, pack, name, own)
+		if err != nil {
 			return nil, err
 		}
 		if now, ok := live[name]; ok {
@@ -86,6 +81,16 @@ func (s *Service) reviews(ctx context.Context, tx pgx.Tx, env envmgr.Env, pack *
 		out = append(out, r)
 	}
 	return out, nil
+}
+
+// describe is agent name of pack before anything is known of an earlier review.
+func (s *Service) describe(ctx context.Context, tx pgx.Tx, pack *openPack, name string, own map[string]tools.Tool) (AgentReview, error) {
+	spec := pack.Agents[name]
+	list, err := s.reviewTools(ctx, tx, spec, own)
+	return AgentReview{
+		Agent: name, Needed: true, Why: "first", Changes: []review.Change{}, Record: pack.AgentDocs[name],
+		Prompt: pack.Prompts[name], Tools: list, operators: operators(spec),
+	}, err
 }
 
 // compare fills r from the release now, which runs in the environment.
@@ -112,7 +117,7 @@ func (s *Service) compare(ctx context.Context, tx pgx.Tx, reg *agentreg.Registry
 	}
 	r.Last = &last
 	switch {
-	case !s.now().Before(last.ReviewedAt.AddDate(reviewYears, 0, 0)):
+	case !last.Valid(s.now()):
 		r.Why = "expired"
 	case review.Needed(r.Changes):
 		r.Why = "changed"
@@ -184,7 +189,7 @@ func needed(rs []AgentReview) []string {
 // recordReviews stores the review behind each agent that pr released: this one, or the one the
 // agent already had.
 func (s *Service) recordReviews(ctx context.Context, tx pgx.Tx, pr *Promotion, rs []AgentReview) error {
-	reg := &agentreg.Registry{DB: s.DB, Keys: s.Trusted}
+	reg := s.registry()
 	for _, r := range rs {
 		rec := agentreg.Review{
 			Agent: r.Agent, BundleDigest: pr.Digest, Outcome: agentreg.ReviewApproved, Reviewer: pr.ReviewedBy, ReviewedAt: s.now(),
@@ -192,7 +197,7 @@ func (s *Service) recordReviews(ctx context.Context, tx pgx.Tx, pr *Promotion, r
 		if !r.Needed {
 			rec.Outcome, rec.Reviewer, rec.ReviewedAt = agentreg.ReviewCarried, r.Last.Reviewer, r.Last.ReviewedAt
 		}
-		if err := reg.RecordReviewTx(ctx, tx, rec, s.KeyID, s.Key); err != nil {
+		if _, err := reg.RecordReviewTx(ctx, tx, rec, s.KeyID, s.Key); err != nil {
 			return err
 		}
 	}

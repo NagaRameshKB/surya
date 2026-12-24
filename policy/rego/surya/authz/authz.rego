@@ -132,6 +132,12 @@ deny contains "repository bindings require MFA (acr)" if {
 	not input.principal.acr in strong_acr
 }
 
+deny contains "the agent's security review is missing or over a year old" if {
+	enforced
+	input.action == "run.register"
+	input.agent.unreviewed
+}
+
 deny contains second_person[input.action] if input.resource.requested_by == input.principal.subject
 
 deny contains sprintf("action %q not granted by roles", [input.action]) if not input.action in granted

@@ -92,6 +92,7 @@ export type Agent = {
   pack?: string;
   commit_sha?: string;
   deployed_at: string;
+  review?: { state: "ok" | "due" | "expired" | "none"; reviewer?: string; reviewed_at?: string; expires_at?: string };
 };
 
 // AgentStop is an agent's off switch in force; stopped_by is empty if the stop does not verify.
@@ -156,6 +157,8 @@ export type AgentReview = {
   tools: { name: string; description: string; access_mode: string; destructive: boolean; requires_hitl: boolean; hosts: string[]; shared: boolean }[];
   last_review?: { reviewer: string; reviewed_at: string };
 };
+
+export type LiveReview = AgentReview & { digest: string };
 
 export type ReviewPage = {
   promotion: Promotion;

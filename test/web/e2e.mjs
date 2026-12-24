@@ -167,6 +167,33 @@ try {
   await page.getByTestId("promotions").getByText("Too many calls.").waitFor();
   step("Security review of a production release: approve and reject");
 
+  // The yearly renewal, on the agent list: the agent as this gateway knows it, in a prod it is not.
+  const review2 = { state: "expired", reviewer: "sec", reviewed_at: "2025-11-01T10:00:00Z", expires_at: "2026-11-01T10:00:00Z" };
+  await page.route(base + "/v1/registry/agents", async (route) => {
+    const got = await (await route.fetch()).json();
+    got.agents.forEach((a) => (a.review = review2));
+    return route.fulfill({ json: got });
+  });
+  await page.route(base + "/v1/agents/refund-assistant/review", (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON().digest === digest, "the renewal names what was looked at");
+      review2.state = "ok";
+      return route.fulfill({ json: {} });
+    }
+    return route.fulfill({
+      json: { agent: "refund-assistant", digest, needed: true, why: "expired", prompt: "", changes: [], tools: [], record: { runtime: "external", purpose: "Proposes refunds." } },
+    });
+  });
+  await page.getByRole("link", { name: "Agents" }).click();
+  const listed = page.getByTestId("agents");
+  await listed.getByText("review expired").waitFor();
+  await listed.getByRole("button", { name: "Review it" }).click();
+  await listed.getByText("The last review is more than a year old.").waitFor();
+  await shot("review-renewal");
+  await listed.getByRole("button", { name: "Renew the security review" }).click();
+  await listed.getByText("security review", { exact: true }).waitFor();
+  step("Agents: renew an expired security review");
+
   const stored = await page.evaluate(() => ({ local: localStorage.length, session: Object.keys(sessionStorage), cookie: document.cookie }));
   expect(stored.local === 0 && stored.session.length === 0 && stored.cookie === "", "no token persisted: " + JSON.stringify(stored));
   step("token held in memory only");

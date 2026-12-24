@@ -23,7 +23,10 @@ func TestReviews(t *testing.T) {
 	day := time.Date(2026, 12, 1, 10, 0, 0, 123456789, time.FixedZone("x", 3600))
 	ctx := f.who("prod", "sec", "mfa", "security_reviewer")
 	put := func(r agents.Review, keyID string, key signing.PrivateKey) error {
-		return tenancy.WithTx(ctx, f.reg.DB, func(tx pgx.Tx) error { return f.reg.RecordReviewTx(ctx, tx, r, keyID, key) })
+		return tenancy.WithTx(ctx, f.reg.DB, func(tx pgx.Tx) error {
+			_, err := f.reg.RecordReviewTx(ctx, tx, r, keyID, key)
+			return err
+		})
 	}
 	get := func(ctx context.Context, agent, digest string) (r agents.Review, err error) {
 		err = tenancy.WithTx(ctx, f.reg.DB, func(tx pgx.Tx) error {
@@ -63,4 +66,55 @@ func TestReviews(t *testing.T) {
 	if _, err := get(ctx, "a", d1); !errors.Is(err, agents.ErrNotFound) {
 		t.Errorf("an edited review counts: %v", err)
 	}
+}
+
+// In prod the resolver says whether a review of what the agent runs from is in force; elsewhere
+// nobody asks. The end counts from the review, also while the agent is cached.
+func TestResolverReportsMissingReview(t *testing.T) {
+	f := setup(t)
+	s := f.logins(t)
+	for _, env := range []string{"dev", "prod"} {
+		f.must(t, env, record)
+	}
+	r, now := f.resolver("required")
+	agent := func(env string) context.Context { return f.who(env, "svc", "", "agent_client") }
+	if _, err := s.Bind(f.who("dev", "ann", "", "tenant_admin"), "refunds", "", "svc"); err != nil {
+		t.Fatal(err)
+	}
+	l, err := s.Bind(f.who("prod", "ann", "mfa", "tenant_admin"), "refunds", "", "svc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sec := f.who("prod", "sec", "mfa", "security_reviewer")
+	if _, err := s.Confirm(sec, "refunds", l.ID); err != nil {
+		t.Fatal(err)
+	}
+	check := func(name, env string, want bool) {
+		t.Helper()
+		if a, err := r.Lookup(agent(env)); err != nil || a.Name != "refunds" || a.Unreviewed != want {
+			t.Errorf("%s: %+v %v", name, a, err)
+		}
+	}
+	review := func(digest string, at time.Time) {
+		t.Helper()
+		if err := tenancy.WithTx(sec, f.reg.DB, func(tx pgx.Tx) error {
+			_, err := f.reg.RecordReviewTx(sec, tx, agents.Review{
+				Agent: "refunds", BundleDigest: digest, Outcome: agents.ReviewApproved, Reviewer: "sec", ReviewedAt: at,
+			}, s.KeyID, s.Key)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		*now = now.Add(agents.ResolveTTL)
+	}
+	check("dev", "dev", false)
+	check("never reviewed", "prod", true)
+	review("sha256:"+strings.Repeat("9", 64), *now)
+	check("another bundle was reviewed", "prod", true)
+	review(src.BundleDigest, now.AddDate(-1, 0, 0).Add(time.Minute))
+	check("reviewed", "prod", false)
+	*now = now.Add(45 * time.Second)
+	check("read again", "prod", false)
+	*now = now.Add(6 * time.Second)
+	check("ended while cached", "prod", true)
 }

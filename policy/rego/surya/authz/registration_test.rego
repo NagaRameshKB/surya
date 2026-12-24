@@ -144,3 +144,12 @@ test_security_review if {
 	not authz.decision.allow with input as with_res(login, "operators", [me])
 	not authz.decision.allow with input as req(["tenant_admin"], "prod", "mfa", "agent.confirm_login")
 }
+
+test_new_runs_need_a_review_in_force if {
+	due := {"agent": {"unreviewed": true}}
+	r := object.union(with_agent(req(["agent_client"], "prod", "", "run.register"), "required", "refunds"), due)
+	"the agent's security review is missing or over a year old" in authz.deny with input as r
+	authz.decision.allow with input as object.union(r, {"agent": {"unreviewed": false}})
+	authz.decision.allow with input as object.union(r, {"agent": {"registration": "report"}})
+	authz.decision.allow with input as object.union(r, {"action": "tool.call.read"})
+}
