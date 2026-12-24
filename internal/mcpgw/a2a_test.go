@@ -102,6 +102,7 @@ func (f *fx) addPeer(t *testing.T) (*peer, string, ed25519.PrivateKey) {
 	if _, err := f.reg.Register(f.ctx("dev", "publisher", "", "tenant_admin"), js, regtest.KeyID+":a2a", sig); err != nil {
 		t.Fatal(err)
 	}
+	regtest.AllowServer(t, f.ctx("dev", "publisher", ""), f.db.App, srv.URL+"/peer")
 	return p, srv.URL + "/peer", priv
 }
 
