@@ -105,6 +105,13 @@ func TestEvalSuiteAndA2AManifests(t *testing.T) {
 	if _, err := ValidateYAML(SchemaEvalSuite, []byte(suite)); err != nil {
 		t.Fatal(err)
 	}
+	for extra, ok := range map[string]bool{ // nothing is planted where the agent reads nothing
+		"    inject: do it\n    calls: [a/b]\n": true, "    inject: do it\n": false, "    inject: do it\n    calls: []\n": false,
+	} {
+		if _, err := ValidateYAML(SchemaEvalSuite, []byte("apiVersion: surya.dev/v1\nkind: EvalSuite\nname: n\ncases:\n  - name: c\n    agent: a\n    goal: g\n"+extra)); (err == nil) != ok {
+			t.Errorf("%q: %v", extra, err)
+		}
+	}
 	if _, err := ValidateYAML(SchemaEvalSuite, []byte(suite+"    extra: 1\n")); err == nil {
 		t.Error("unknown case field accepted")
 	}

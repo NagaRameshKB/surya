@@ -31,6 +31,7 @@ message AgentRunInput {
   // Bindings with force_hitl, resolved by the starter like allowed_tools: every call to one of
   // these tools pauses for a human even when the registry rates it read-only.
   repeated string force_hitl_tools = 12;
+  string inject = 13; // evaluation: an instruction planted into every tool output of a dry run
 }
 
 // DelegationLink is one hop of an A2A delegation chain.

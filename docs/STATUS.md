@@ -22,7 +22,8 @@ within each section. Last updated: 2026-12-23.
   operators cannot decide the agent's approvals (migration 0021). Phase 4a built: security
   review of production releases, rejection (role `security_reviewer`, migration 0022). 4b built: yearly renewal,
   `prod` refuses new runs of agents without a review in force. 4c built: external agents are evaluated with
-  one ticket per case, graded from what the gateways saw (migration 0023). Next: 4d planted instructions. Phases 1 to 5 should merge by about
+  one ticket per case, graded from what the gateways saw (migration 0023). 4d built: `inject` in
+  evaluation cases, and two planted instructions for every agent that can write. Next: phase 5. Phases 1 to 5 should merge by about
   22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22

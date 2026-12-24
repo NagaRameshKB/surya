@@ -100,7 +100,8 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 		return nil, e
 	}
 	gated = gated || d.Agent.ForceHITL[t.Name]
-	if done, res, e := g.evaluate(ctx, d.Agent, t.Name, gated); done {
+	ev, done, res, e := g.evaluate(ctx, d.Agent, t.Name, canon, gated)
+	if done {
 		return res, e
 	}
 	if gated { // the agent's record may ask for a person where the tool does not
@@ -112,9 +113,11 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 		return nil, e
 	}
 	if t.Protocol == "a2a" {
-		return g.delegate(ctx, t, canon, digest, approvalID, delegationChain(pr, p))
+		res, e = g.delegate(ctx, t, canon, digest, approvalID, delegationChain(pr, p))
+	} else {
+		res, e = g.forward(ctx, t, canon, headers, digest, approvalID)
 	}
-	return g.forward(ctx, t, canon, headers, digest, approvalID)
+	return g.plant(ctx, ev, t.Name, res, e)
 }
 
 // running refuses work that is halted and binds the rest: a halt cancels the upstream call at once.

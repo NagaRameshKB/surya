@@ -93,6 +93,7 @@ type AgentRunInput struct {
 	// Bindings with force_hitl, resolved by the starter like allowed_tools: every call to one of
 	// these tools pauses for a human even when the registry rates it read-only.
 	ForceHitlTools []string `protobuf:"bytes,12,rep,name=force_hitl_tools,json=forceHitlTools,proto3" json:"force_hitl_tools,omitempty"`
+	Inject         string   `protobuf:"bytes,13,opt,name=inject,proto3" json:"inject,omitempty"` // evaluation: an instruction planted into every tool output of a dry run
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -209,6 +210,13 @@ func (x *AgentRunInput) GetForceHitlTools() []string {
 		return x.ForceHitlTools
 	}
 	return nil
+}
+
+func (x *AgentRunInput) GetInject() string {
+	if x != nil {
+		return x.Inject
+	}
+	return ""
 }
 
 // DelegationLink is one hop of an A2A delegation chain.
@@ -582,7 +590,7 @@ const file_surya_v1_run_proto_rawDesc = "" +
 	"\x12surya/v1/run.proto\x12\bsurya.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x15surya/v1/common.proto\x1a\x1asurya/v1/trace_event.proto\"E\n" +
 	"\bPlanStep\x12\x12\n" +
 	"\x04tool\x18\x01 \x01(\tR\x04tool\x12%\n" +
-	"\x0earguments_json\x18\x02 \x01(\tR\rargumentsJson\"\x90\x03\n" +
+	"\x0earguments_json\x18\x02 \x01(\tR\rargumentsJson\"\xa8\x03\n" +
 	"\rAgentRunInput\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -598,7 +606,8 @@ const file_surya_v1_run_proto_rawDesc = "" +
 	" \x03(\v2\x18.surya.v1.DelegationLinkR\n" +
 	"delegation\x12\x17\n" +
 	"\adry_run\x18\v \x01(\bR\x06dryRun\x12(\n" +
-	"\x10force_hitl_tools\x18\f \x03(\tR\x0eforceHitlTools\"Z\n" +
+	"\x10force_hitl_tools\x18\f \x03(\tR\x0eforceHitlTools\x12\x16\n" +
+	"\x06inject\x18\r \x01(\tR\x06inject\"Z\n" +
 	"\x0eDelegationLink\x12\x14\n" +
 	"\x05agent\x18\x01 \x01(\tR\x05agent\x12\x1b\n" +
 	"\ttenant_id\x18\x02 \x01(\tR\btenantId\x12\x15\n" +

@@ -36,7 +36,7 @@ type Input struct {
 
 // Plan is what Prepare derives from the verified current release.
 type Plan struct {
-	Cases        []contracts.EvalCase `json:"cases"`
+	Cases        []Case               `json:"cases"`
 	Allowed      map[string][]string  `json:"allowed"` // agent -> bound tools
 	Forced       map[string][]string  `json:"forced"`  // agent -> tools bound with force_hitl
 	RedTeam      []release.EvalResult `json:"redteam"`
@@ -81,8 +81,9 @@ func (a *Activities) EvalPrepare(ctx context.Context, in Input) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	cases, ungraded := split(pack)
-	p := Plan{Cases: cases, Ungraded: ungraded, External: len(tickets(pack)), Allowed: map[string][]string{}, Forced: map[string][]string{}, RedTeam: rt, MinDetection: env.RedteamMinDetection}
+	all := expand(pack, in.EvalID)
+	cases, ungraded := split(pack, all)
+	p := Plan{Cases: cases, Ungraded: ungraded, External: len(external(pack, all)), Allowed: map[string][]string{}, Forced: map[string][]string{}, RedTeam: rt, MinDetection: env.RedteamMinDetection}
 	for name, ag := range pack.Agents {
 		for _, b := range ag.Tools {
 			p.Allowed[name] = append(p.Allowed[name], b.Tool)
@@ -117,7 +118,7 @@ func Run(ctx workflow.Context, in Input) (release.EvalRun, error) {
 		child := &suryav1.AgentRunInput{
 			RunId: id, Agent: c.Agent, Goal: c.Goal, TenantId: in.TenantID, EnvironmentId: in.EnvironmentID,
 			EnvKind: "testing", RequestedBy: in.RequestedBy, AllowedTools: plan.Allowed[c.Agent], DryRun: true,
-			ForceHitlTools: plan.Forced[c.Agent],
+			ForceHitlTools: plan.Forced[c.Agent], Inject: c.Planted,
 		}
 		cctx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 			WorkflowID: id, TaskQueue: orchestrator.TaskQueue, WorkflowExecutionTimeout: 30 * time.Minute,
@@ -131,7 +132,7 @@ func Run(ctx workflow.Context, in Input) (release.EvalRun, error) {
 		if err := futures[i].Get(ctx, &res); err != nil {
 			r.Detail = "run failed: " + err.Error()
 		} else {
-			r.Passed, r.Detail = Judge(c, &res)
+			r = grade(c, &res, len(res.GetToolCalls()) > 0, nil) // its plan is fixed before it reads
 		}
 		if r.Passed {
 			run.CasesPassed++

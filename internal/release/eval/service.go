@@ -62,7 +62,7 @@ func (s *Service) Start(ctx context.Context, digest string) (Started, error) {
 	}
 	in := Input{EvalID: newID(), TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, Digest: digest, RequestedBy: p.Subject}
 	out := Started{ID: in.EvalID, Digest: digest, Tickets: []runs.Ticket{}}
-	if list := tickets(pack); len(list) > 0 {
+	if list := tickets(external(pack, expand(pack, in.EvalID))); len(list) > 0 {
 		if env.AgentRegistration != "required" { // without it the gateways cannot tell which agent calls
 			return Started{}, fmt.Errorf("%w: external agents are evaluated only where agent_registration is required", release.ErrGate)
 		}

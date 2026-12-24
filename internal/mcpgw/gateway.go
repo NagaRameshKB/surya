@@ -14,6 +14,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/registry/tools"
+	"github.com/NagaRameshKB/surya/internal/runs"
 	"github.com/NagaRameshKB/surya/internal/secrets"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
@@ -81,8 +82,8 @@ type RunChecker interface {
 	// Live and CountTool hold a run to the limits of its agent's record.
 	Live(ctx context.Context, a authz.Agent, toolCalls int) error
 	CountTool(ctx context.Context, a authz.Agent) error
-	// Evaluating says whether the run in ctx is one case of an evaluation; Note records a call of it.
-	Evaluating(ctx context.Context) (bool, error)
+	// Evaluating returns the evaluation the run in ctx belongs to, if any; Note records what is seen of it.
+	Evaluating(ctx context.Context) (runs.Evaluation, error)
 	Note(ctx context.Context, kind, detail string) error
 }
 

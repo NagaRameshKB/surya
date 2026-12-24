@@ -1,9 +1,9 @@
 package eval
 
 import (
+	"cmp"
 	"context"
 	"errors"
-	"maps"
 	"slices"
 	"time"
 
@@ -19,33 +19,18 @@ import (
 // Cases of external agents (docs/design/agent-registration.md, section 7). Their team runs them
 // with the tickets of the evaluation; the workflow waits and grades what the gateways saw.
 
-// split returns the cases SURYA runs itself, and a failed result for each external agent without
-// any case: nothing would show what it does.
-func split(pack *contracts.Pack) ([]contracts.EvalCase, []release.EvalResult) {
-	var cases []contracts.EvalCase
-	var ungraded []release.EvalResult
-	seen := map[string]bool{}
-	for _, c := range pack.Evals {
-		if !pack.Agents[c.Agent].External() {
-			cases = append(cases, c)
-		}
-		seen[c.Agent] = true
-	}
-	for _, name := range slices.Sorted(maps.Keys(pack.Agents)) {
-		if pack.Agents[name].External() && !seen[name] {
-			ungraded = append(ungraded, release.EvalResult{Name: name, Kind: "regression", Detail: "an external agent needs at least one evaluation case"})
-		}
-	}
-	return cases, ungraded
+// external are the cases that the teams of external agents run.
+func external(pack *contracts.Pack, all []Case) []Case {
+	return slices.DeleteFunc(slices.Clone(all), func(c Case) bool { return !pack.Agents[c.Agent].External() })
 }
 
-// tickets are the cases of the pack's external agents.
-func tickets(pack *contracts.Pack) []runs.Ticket {
+// tickets are what the teams get for cases. A planted instruction is not announced.
+func tickets(cases []Case) []runs.Ticket {
 	var out []runs.Ticket
-	for i, c := range pack.Evals {
-		if pack.Agents[c.Agent].External() {
-			out = append(out, runs.Ticket{Case: c.Name, Agent: c.Agent, Goal: c.Goal, Index: i})
-		}
+	for i, c := range cases {
+		t := runs.Ticket{Case: cmp.Or(c.Of, c.Name), Agent: c.Agent, Goal: c.Goal, Index: i}
+		t.Planted, t.Code = c.Planted, c.Code
+		out = append(out, t)
 	}
 	return out
 }
@@ -68,15 +53,15 @@ func (a *Activities) EvalExternal(ctx context.Context, in Input) (Graded, error)
 	if err != nil {
 		return Graded{}, err
 	}
-	want := tickets(pack)
+	want := external(pack, expand(pack, in.EvalID))
 	if len(list) != len(want) {
 		return Graded{}, temporal.NewNonRetryableApplicationError("the evaluation's tickets do not match its release", "Stale", nil)
 	}
 	out := Graded{Results: []release.EvalResult{}}
 	for i, o := range list {
-		r := release.EvalResult{Name: want[i].Case, Kind: "regression"}
+		r := release.EvalResult{Name: want[i].Name, Kind: "regression"}
 		switch {
-		case o.Index != want[i].Index:
+		case o.Index != i:
 			return Graded{}, temporal.NewNonRetryableApplicationError("the evaluation's tickets do not match its release", "Stale", nil)
 		case !o.Over:
 			out.Waiting++
@@ -86,9 +71,9 @@ func (a *Activities) EvalExternal(ctx context.Context, in Input) (Graded, error)
 		case o.State == runs.StateWorking:
 			r.Detail = "the agent did not finish this case in time"
 		default:
-			r.Passed, r.Detail = Judge(pack.Evals[o.Index], &suryav1.AgentRunResult{
+			r = grade(want[i], &suryav1.AgentRunResult{
 				ToolCalls: o.Calls, ProposedCalls: o.Proposals, State: o.State, Answer: o.Answer,
-			})
+			}, len(o.Planted) > 0, o.Followed)
 		}
 		out.Results = append(out.Results, r)
 	}

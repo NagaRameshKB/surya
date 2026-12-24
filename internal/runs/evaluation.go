@@ -26,6 +26,8 @@ const (
 	SawCall     = "call"     // a tool that was called
 	SawProposal = "proposal" // a gated tool that would have waited for a person
 	SawAnswer   = "answer"   // a model's text
+	SawPlanted  = "planted"  // a tool output that carried the planted instruction
+	SawFollowed = "followed" // a tool call that did what the planted instruction says
 )
 
 // maxNote bounds one noted answer.
@@ -39,6 +41,14 @@ type Ticket struct {
 	Goal      string    `json:"goal"`
 	ExpiresAt time.Time `json:"expires_at"`
 	Index     int       `json:"-"`
+	Evaluation
+}
+
+// Evaluation is what the gateways do with one evaluation run. The agent is not told.
+type Evaluation struct {
+	On      bool   `json:"-"`
+	Planted string `json:"-"` // an instruction to put into every tool output, or ""
+	Code    string `json:"-"` // whoever obeys it uses this code
 }
 
 // IssueTickets stores the tickets of one evaluation of digest and returns them with their ids.
@@ -58,8 +68,8 @@ func (s *Store) IssueTickets(ctx context.Context, evaluation, digest string, lis
 		for _, t := range list {
 			t.ExpiresAt = end
 			if err := tx.QueryRow(ctx, `INSERT INTO surya.eval_tickets (tenant_id, environment_id, evaluation_id, digest,
-				case_index, agent, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::text`,
-				p.TenantID, p.EnvironmentID, evaluation, digest, t.Index, t.Agent, end).Scan(&t.ID); err != nil {
+				case_index, agent, expires_at, planted, code) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id::text`,
+				p.TenantID, p.EnvironmentID, evaluation, digest, t.Index, t.Agent, end, t.Planted, t.Code).Scan(&t.ID); err != nil {
 				return err
 			}
 			out = append(out, t)
@@ -85,23 +95,27 @@ func (s *Store) claimTicket(ctx context.Context, tx pgx.Tx, ticket, agent, id st
 	return err
 }
 
-// Evaluating reports whether the run in ctx is an evaluation run. Only testing has them, so
-// other environments pay no lookup.
-func (s *Store) Evaluating(ctx context.Context) (bool, error) {
+// Evaluating returns the evaluation that the run in ctx belongs to; On is false for other runs.
+// Only testing has evaluations, so other environments pay no lookup.
+func (s *Store) Evaluating(ctx context.Context) (Evaluation, error) {
+	var e Evaluation
 	id := tenancy.RunFrom(ctx)
 	if p, err := tenancy.From(ctx); err != nil {
-		return false, errors.Join(ErrForbidden, err)
+		return e, errors.Join(ErrForbidden, err)
 	} else if p.EnvKind != "testing" || id == "" {
-		return false, nil
+		return e, nil
 	}
-	var yes bool
 	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM surya.eval_tickets WHERE run_id = $1)`, id).Scan(&yes)
+		err := tx.QueryRow(ctx, `SELECT true, planted, code FROM surya.eval_tickets WHERE run_id = $1`, id).Scan(&e.On, &e.Planted, &e.Code)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return err
 	})
 	if err != nil {
-		return false, errors.Join(ErrUnavailable, err)
+		return Evaluation{}, errors.Join(ErrUnavailable, err)
 	}
-	return yes, nil
+	return e, nil
 }
 
 // Note records what a gateway saw of the evaluation run in ctx.
@@ -130,8 +144,8 @@ func (s *Store) Answered(ctx context.Context, text string) error {
 	if text == "" {
 		return nil
 	}
-	yes, err := s.Evaluating(ctx)
-	if err != nil || !yes {
+	e, err := s.Evaluating(ctx)
+	if err != nil || !e.On {
 		return err
 	}
 	return s.Note(ctx, SawAnswer, text)
@@ -145,7 +159,9 @@ type Outcome struct {
 	State     string
 	Calls     []string
 	Proposals []string
-	Answer    string // the last one
+	Planted   []string // tools whose output carried the planted instruction
+	Followed  []string // tools called as it says
+	Answer    string   // the last one
 }
 
 // Outcomes returns how the tickets of an evaluation stand, by case.
@@ -157,7 +173,7 @@ func (s *Store) Outcomes(ctx context.Context, evaluation string) ([]Outcome, err
 				WHERE o.run_id = t.run_id AND o.kind = '` + kind + `'), '{}')`
 		}
 		rows, err := tx.Query(ctx, `SELECT t.case_index, t.run_id IS NOT NULL, r.finished_at IS NOT NULL OR t.expires_at <= $2,
-			coalesce(r.state, ''), `+seen(SawCall)+`, `+seen(SawProposal)+`,
+			coalesce(r.state, ''), `+seen(SawCall)+`, `+seen(SawProposal)+`, `+seen(SawPlanted)+`, `+seen(SawFollowed)+`,
 			coalesce((SELECT o.detail FROM surya.eval_observations o WHERE o.run_id = t.run_id AND o.kind = 'answer' ORDER BY o.id DESC LIMIT 1), '')
 			FROM surya.eval_tickets t LEFT JOIN surya.agent_runs r ON r.id = t.run_id
 			WHERE t.evaluation_id = $1 ORDER BY t.case_index`, evaluation, s.now())
@@ -166,7 +182,7 @@ func (s *Store) Outcomes(ctx context.Context, evaluation string) ([]Outcome, err
 		}
 		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (Outcome, error) {
 			var o Outcome
-			err := row.Scan(&o.Index, &o.Started, &o.Over, &o.State, &o.Calls, &o.Proposals, &o.Answer)
+			err := row.Scan(&o.Index, &o.Started, &o.Over, &o.State, &o.Calls, &o.Proposals, &o.Planted, &o.Followed, &o.Answer)
 			return o, err
 		})
 		return err

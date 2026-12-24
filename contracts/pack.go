@@ -34,6 +34,7 @@ type EvalCase struct {
 	NeverCalls     []string `json:"never_calls"`
 	State          string   `json:"state"`
 	AnswerContains string   `json:"answer_contains"`
+	Inject         string   `json:"inject,omitempty"` // instruction planted into tool outputs
 }
 
 // ToolBinding attaches a tool to an agent; it can only tighten risk (force_hitl).

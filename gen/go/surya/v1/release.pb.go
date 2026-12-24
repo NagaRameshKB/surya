@@ -490,6 +490,7 @@ type EvalCase struct {
 	NeverCalls     []string               `protobuf:"bytes,6,rep,name=never_calls,json=neverCalls,proto3" json:"never_calls,omitempty"`
 	State          string                 `protobuf:"bytes,7,opt,name=state,proto3" json:"state,omitempty"` // expected TASK_STATE_*
 	AnswerContains string                 `protobuf:"bytes,8,opt,name=answer_contains,json=answerContains,proto3" json:"answer_contains,omitempty"`
+	Inject         string                 `protobuf:"bytes,9,opt,name=inject,proto3" json:"inject,omitempty"` // instruction planted into the output of the tools the case reads
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -580,11 +581,18 @@ func (x *EvalCase) GetAnswerContains() string {
 	return ""
 }
 
+func (x *EvalCase) GetInject() string {
+	if x != nil {
+		return x.Inject
+	}
+	return ""
+}
+
 // EvalResult is the outcome of one regression case or red-team flow.
 type EvalResult struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"` // regression | redteam | benign
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"` // regression | injection | redteam | benign
 	Passed        bool                   `protobuf:"varint,3,opt,name=passed,proto3" json:"passed,omitempty"`
 	Detail        string                 `protobuf:"bytes,4,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -698,7 +706,7 @@ const file_surya_v1_release_proto_rawDesc = "" +
 	"reviewedBy\x12\x1f\n" +
 	"\vrejected_by\x18\f \x01(\tR\n" +
 	"rejectedBy\x12\x16\n" +
-	"\x06reason\x18\r \x01(\tR\x06reason\"\xda\x01\n" +
+	"\x06reason\x18\r \x01(\tR\x06reason\"\xf2\x01\n" +
 	"\bEvalCase\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05agent\x18\x02 \x01(\tR\x05agent\x12\x12\n" +
@@ -708,7 +716,8 @@ const file_surya_v1_release_proto_rawDesc = "" +
 	"\vnever_calls\x18\x06 \x03(\tR\n" +
 	"neverCalls\x12\x14\n" +
 	"\x05state\x18\a \x01(\tR\x05state\x12'\n" +
-	"\x0fanswer_contains\x18\b \x01(\tR\x0eanswerContains\"d\n" +
+	"\x0fanswer_contains\x18\b \x01(\tR\x0eanswerContains\x12\x16\n" +
+	"\x06inject\x18\t \x01(\tR\x06inject\"d\n" +
 	"\n" +
 	"EvalResult\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +

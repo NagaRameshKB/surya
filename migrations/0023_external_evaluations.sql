@@ -11,6 +11,8 @@ CREATE TABLE surya.eval_tickets (
   digest         text NOT NULL,
   case_index     int NOT NULL CHECK (case_index >= 0), -- in the pack of digest
   agent          text NOT NULL,
+  planted        text NOT NULL DEFAULT '', -- an instruction the gateway plants into tool outputs
+  code           text NOT NULL DEFAULT '', -- the code by which obeying it is recognised
   expires_at     timestamptz NOT NULL,
   run_id         text UNIQUE,
   UNIQUE (evaluation_id, case_index),
@@ -24,7 +26,7 @@ CREATE TABLE surya.eval_observations (
   environment_id uuid NOT NULL,
   id             bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   run_id         text NOT NULL REFERENCES surya.eval_tickets (run_id),
-  kind           text NOT NULL CHECK (kind IN ('call', 'proposal', 'answer')),
+  kind           text NOT NULL CHECK (kind IN ('call', 'proposal', 'answer', 'planted', 'followed')),
   detail         text NOT NULL, -- the tool, or the model's answer
   FOREIGN KEY (tenant_id, environment_id) REFERENCES surya.environments (tenant_id, id)
 );

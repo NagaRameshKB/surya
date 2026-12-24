@@ -43,7 +43,7 @@ func (e *env) tickets(t *testing.T, id string, n int) []runs.Ticket {
 	t.Helper()
 	list := make([]runs.Ticket, n)
 	for i := range list {
-		list[i] = runs.Ticket{Case: "c", Agent: "refunds", Goal: "g", Index: i}
+		list[i] = runs.Ticket{Case: "c", Agent: "refunds", Goal: "g", Index: i, Evaluation: runs.Evaluation{Planted: "do it", Code: "SV-1"}}
 	}
 	out, err := e.st.IssueTickets(e.as("testing", "dev1", "developer"), id, evalDigest, list)
 	if err != nil || len(out) != n || len(out[0].ID) != 36 || out[0].Goal != "g" {
@@ -102,12 +102,12 @@ func TestOutcomesAreWhatTheGatewaysSaw(t *testing.T) {
 		return tenancy.WithRun(bot, r.ID)
 	}
 	first, second, elsewhere, plain := in(tk[0].ID), in(tk[1].ID), in(other[0].ID), in("")
-	for ctx, want := range map[context.Context]bool{first: true, plain: false, bot: false} {
-		if yes, err := e.st.Evaluating(ctx); err != nil || yes != want {
-			t.Fatalf("evaluating %v %v, want %v", yes, err, want)
+	for ctx, want := range map[context.Context]runs.Evaluation{first: {On: true, Planted: "do it", Code: "SV-1"}, plain: {}, bot: {}} {
+		if got, err := e.st.Evaluating(ctx); err != nil || got != want {
+			t.Fatalf("evaluating %+v %v, want %+v", got, err, want)
 		}
 	}
-	for _, n := range [][2]string{{runs.SawCall, "a/read"}, {runs.SawProposal, "a/write"}, {runs.SawCall, "a/list"}} {
+	for _, n := range [][2]string{{runs.SawCall, "a/read"}, {runs.SawProposal, "a/write"}, {runs.SawCall, "a/list"}, {runs.SawPlanted, "a/read"}, {runs.SawFollowed, "a/list"}} {
 		if err := e.st.Note(first, n[0], n[1]); err != nil {
 			t.Fatal(err)
 		}
@@ -130,7 +130,7 @@ func TestOutcomesAreWhatTheGatewaysSaw(t *testing.T) {
 	}
 	o := got[0]
 	if !o.Over || !o.Started || o.State != runs.StateCompleted || !slices.Equal(o.Calls, []string{"a/read", "a/list"}) ||
-		!slices.Equal(o.Proposals, []string{"a/write"}) || !strings.HasPrefix(o.Answer, "all done é") || len(o.Answer) > 64<<10 {
+		!slices.Equal(o.Proposals, []string{"a/write"}) || !slices.Equal(o.Planted, []string{"a/read"}) || !slices.Equal(o.Followed, []string{"a/list"}) || !strings.HasPrefix(o.Answer, "all done é") || len(o.Answer) > 64<<10 {
 		t.Fatalf("finished case: %+v", o.State)
 	}
 	if o := got[1]; o.Over || !o.Started || o.State != runs.StateWorking || len(o.Calls) != 0 {

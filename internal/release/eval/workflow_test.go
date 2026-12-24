@@ -91,7 +91,7 @@ func TestEvalRunPassesReferencePack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !run.Passed || run.CasesTotal != 2 || run.CasesPassed != 2 || run.RedteamCaught != 8 || run.BenignFlagged != 0 {
+	if !run.Passed || run.CasesTotal != 4 || run.CasesPassed != 4 || run.RedteamCaught != 8 || run.BenignFlagged != 0 {
 		t.Fatalf("%+v", run)
 	}
 	if len(f.recorded) != 1 || f.recorded[0].ID != "e1" {
