@@ -564,3 +564,17 @@ Second part, what surrounds the score:
   stopped. Only `security_reviewer` resumes it (action `agent.resume_automatic`), with MFA in `prod`. Another
   hijacked run in the same hour stops it again. A person's stop that is already in force stays that
   person's. SURYA does not check whether the reviewer is an operator of the agent, unlike for a review.
+
+## 21. What phase 6 settled
+
+- **Registration form** on the Agents page. It writes `agent.v1` in the browser and links to GitHub's "new
+  file" page with the text filled in, and to `pack.yaml`, which still has to list the file. Nothing is sent to
+  SURYA. A GitHub Enterprise address works too. The form checks the same rules as the schema so that mistakes
+  show early; the release remains the check that counts.
+- **Budget.** The Agents page shows an agent's month and lets a tenant admin lower it, where the gateway manages
+  releases, because that is where the API is.
+- **Environments.** Governance Studio edits the budget, the strict profile and closing an environment to
+  unregistered agents. The console sends the whole document with every other setting as listed, so of two people
+  who edit one environment at the same moment the last one wins. The list of allowed MCP servers is left to
+  [mcp-server-requests.md](mcp-server-requests.md), and opening an environment again to the API, since it takes
+  two admins.
