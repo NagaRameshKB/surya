@@ -1,7 +1,7 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-23.
+within each section. Last updated: 2026-12-24.
 
 ## In flight
 
@@ -31,7 +31,7 @@ within each section. Last updated: 2026-12-23.
   job finds its model, fixed next. Next: a run on main where every row passes, then close #41.
 - **MCP servers from the console:** design approved 2026-12-24 (`docs/design/mcp-server-requests.md`:
   request, second-person approval, no restart; tools stay in Git). Part A (allowed URLs checked on every
-  call) in v0.2, in progress; parts B to D in v0.3, after agent registration phase 4.
+  call) in v0.2, in review; parts B to D in v0.3, after agent registration phase 4.
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
   by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37
@@ -93,6 +93,7 @@ within each section. Last updated: 2026-12-23.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-24 | Removing a tool server's URL from an environment's `mcp_endpoints` stops calls to its released tools within 10 seconds; before, the list was checked only at release. An operator can also fix a server's URL (`mcp_servers[].url`). Part A of `docs/design/mcp-server-requests.md`. Tests: `TestRemovedServerURLStopsCalls`, `TestServerURLFixedByTheOperator`, `TestUnknownAllowlistRefuses` (unit), `TestRemovedServerURLIsRefused` (DAST) | (this PR) |
 | 2026-12-23 | The `token_exchange` secret backend from agentgw `secret_backends` crashed on its first lease: the config names no client secret and `TokenExchange` called a nil `ClientSecret`. It now acts as a public client (`client_id` in the form, RFC 6749 2.3.1). Found while closing the soak's lease gap: no test had issued a lease through a configured backend. Soak now runs two tenants with a lease on every demo-ops call (`surya-demo mcp -sts-clients`, `surya dev seed --tenants 2 --secret-backend`), probes cross-tenant access to halted runs, and restarts surya-gw and surya-agentgw in turn. Tests: `TestTokenExchangePublicClient`, `TestDemoTokenService`, `TestDevSeed`, `test/soak` unit tests, a 12-minute local soak | (this PR) |
 | 2026-12-23 | Console fixes found in the quick start: the release page says that release management is not set up instead of three "404:" boxes (`releases` in `/console/config.json`); Dex subjects show their user id, with the full subject on hover (display only); an approved write that ran shows as done in the plan, and one the gateway refused as failed. Tests: `web/test/logic.test.ts`, `TestConfigJSONDevelopmentAndScopes`, browser e2e | (this PR) |
 | 2026-12-22 | Starting a run over A2A (`message:send`) while PostgreSQL is down returns 503 `UNAVAILABLE` instead of 403 `PERMISSION_DENIED`, so clients know to retry; found by the soak test (OSS-05). Still fail closed, and a real denial stays 403. Tests: `TestSendPolicyOutageIsUnavailableNotForbidden` (unit), `TestPostgresOutageAgentRunStart` (chaos) | (this PR) |

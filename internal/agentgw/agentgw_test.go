@@ -56,7 +56,12 @@ func TestParse(t *testing.T) {
 	if c, err := Parse([]byte(old)); err != nil || c.MCPServers[0].Protocol != mcpgw.VersionLegacy {
 		t.Fatalf("older MCP server: %v", err)
 	}
+	fixed := strings.Replace(string(example(t)), "credential: none}", `credential: none, url: "https://mcp.demo-ops.internal/mcp"}`, 1)
+	if c, err := Parse([]byte(fixed)); err != nil || c.MCPServers[0].URL != "https://mcp.demo-ops.internal/mcp" {
+		t.Fatalf("fixed server URL: %v", err)
+	}
 	bad := map[string]string{
+		"http mcp url":         strings.Replace(fixed, "https://mcp.demo-ops.internal/mcp\"}", "http://mcp.demo-ops.internal/mcp\"}", 1),
 		"unknown mcp protocol": strings.Replace(old, "2025-11-25\"}", "2024-11-05\"}", 1),
 		"credential backend":   strings.Replace(string(example(t)), "credential: none", "credential: vault", 1),
 		"duplicate server":     strings.Replace(string(example(t)), "  - {name: demo-ops, credential: none}", "  - {name: demo-ops, credential: none}\n  - {name: demo-ops, credential: none}", 1),

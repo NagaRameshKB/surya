@@ -31,6 +31,13 @@ Migrations are additive in the current series, so old pods keep working against 
 schema while the rollout runs. A release that breaks that says so in its notes and needs a
 global halt for the window ([killswitch-drill.md](killswitch-drill.md)).
 
+**To v0.2: allowed tool servers are checked on every call.** Before, `mcp_endpoints` of an environment
+was checked only at release. Now a tool whose server is not on the list is refused and no longer listed.
+Two cases stop working: a URL that was removed while its tools were still in use, and tools registered
+without a release in an environment with an empty list. Compare the list
+(`GET /v1/environments`) with the tools (`GET /v1/registry/tools`) before the upgrade, and add what is
+missing with `PUT /v1/environments/{name}`.
+
 ## After
 
 1. `surya audit verify --tenant <uuid> --expect-head <seq>:<hash>` for each tenant: the chain

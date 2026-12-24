@@ -93,6 +93,9 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	if !asReviewed(d.Agent, t) {
 		return nil, rpcErr(codeForbidden, "the tool changed since the agent was reviewed: its team must release the agent again", nil)
 	}
+	if e := g.reachable(ctx, t); e != nil { // before anyone is asked to approve it
+		return nil, e
+	}
 	if e := g.runLimit(ctx, d.Agent, false); e != nil { // nobody is asked to approve a call of a run that is over
 		return nil, e
 	}

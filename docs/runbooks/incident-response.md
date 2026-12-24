@@ -24,6 +24,7 @@
 | cross-tenant data exposure | audit records with a foreign `tenant_id`, RLS tests (`make test-rls`) | treat as critical: keep the global halt, page the owners of both tenants |
 | leaked key or seed | which key: [key-rotation.md](key-rotation.md) | rotate now; for the halt key keep the platform halted until rotated |
 | audit verify exit 3 | first failing seq in the verify output | the database was altered outside the gateways; restore from backup and compare |
+| a tool server is compromised or misbehaves | audit `tool.call` records with its `server_url` | remove its URL from `mcp_endpoints` in every environment (`PUT /v1/environments/{name}` with the whole document): new calls are refused within 10 seconds; halt the runs that used it, because a call under way finishes |
 | cost spike | Mission Control metrics, `llm_budgets`, per-run cap rejections | lower the environment budget via `PUT /v1/environments/{name}` |
 
 ## Recovery
