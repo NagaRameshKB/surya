@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 image=$(sed -n 's/^ *image: \(ollama\/ollama:[^ ]*@sha256:[0-9a-f]*\).*/\1/p' deploy/compose/compose.yaml)
-model=$(sed -n 's/.*COMPAT_OLLAMA_URL.*//; s/.*UpstreamModel: "\(qwen[^"]*\)".*/\1/p' test/compat/providers_test.go)
+model=$(sed -n '/COMPAT_OLLAMA_URL/,/UpstreamModel/s/.*UpstreamModel: "\([^"]*\)".*/\1/p' test/compat/providers_test.go)
 [[ -n "$image" && -n "$model" ]] || { echo "FAIL no pinned Ollama image or model found"; exit 1; }
 [[ "${1:-}" != --print ]] || { echo "$image $model"; exit 0; }
 docker run -d --name surya-compat-ollama -p 127.0.0.1:11434:11434 "$image" >/dev/null
