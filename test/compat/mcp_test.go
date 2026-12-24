@@ -55,17 +55,6 @@ func TestMCPServers(t *testing.T) {
 	}))
 	t.Cleanup(page.Close)
 	s := newStack(t)
-	var cfg []string
-	for _, m := range catalog {
-		line := "  - {name: " + m.key + ", credential: none"
-		if m.protocol != "" {
-			line += `, protocol: "` + m.protocol + `"`
-		}
-		cfg = append(cfg, line+"}\n")
-	}
-	trust := httptest.NewTLSServer(http.NotFoundHandler()) // every httptest server has this certificate
-	t.Cleanup(trust.Close)
-	gw := s.agentGateway(cfg, trust.Client())
 	rep := newReport("mcp", mcpDiscovery, mcpRead, mcpWrite, mcpBadArgs, mcpAudit)
 	for _, m := range catalog {
 		v, err := m.version(dir)
@@ -76,10 +65,24 @@ func TestMCPServers(t *testing.T) {
 			continue
 		}
 		t.Run(m.key, func(t *testing.T) {
-			m.test(t, s, w, mcpClient{s: s, url: gw, server: m.key}, &serverEnv{dir: dir, work: t.TempDir(), page: page.URL + "/page"})
+			m.test(t, s, w, m.behindGateway(t, s), &serverEnv{dir: dir, work: t.TempDir(), page: page.URL + "/page"})
 		})
 	}
 	rep.write(t)
+}
+
+// behindGateway starts a surya-agentgw for this server alone. The gateway caches the environment's
+// mcp_endpoints (envmgr.ProfileTTL), and a server's URL is only known and allowed once it runs:
+// one gateway for all servers would refuse every server after the first until its cache expired.
+func (m mcpServer) behindGateway(t *testing.T, s *stack) mcpClient {
+	t.Helper()
+	line := "  - {name: " + m.key + ", credential: none"
+	if m.protocol != "" {
+		line += `, protocol: "` + m.protocol + `"`
+	}
+	trust := httptest.NewTLSServer(http.NotFoundHandler()) // every httptest server has this certificate
+	t.Cleanup(trust.Close)
+	return mcpClient{s: s, url: s.agentGateway([]string{line + "}\n"}, trust.Client()), server: m.key}
 }
 
 func (m mcpServer) test(t *testing.T, s *stack, w *row, c mcpClient, e *serverEnv) {

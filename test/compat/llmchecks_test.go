@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 func question(q string) map[string]any {
@@ -74,8 +75,16 @@ var restartTool = []any{map[string]any{"type": "function", "function": map[strin
 
 const restartAsk = "The service checkout is stuck. Call the restart_service tool for it, then tell me in one sentence what happened."
 
-// wantCall asks for a tool call and returns the conversation so far with the model's one call.
-func (l *llmTarget) wantCall(stream bool) ([]message, toolCall, string, error) {
+// call is one tool call of the model with its parsed argument.
+type call struct {
+	toolCall
+	service string
+}
+
+// wantCalls asks for a tool call and returns the conversation so far with the model's calls. A
+// model may make several calls in one turn (the API's parallel tool calls); each has to be
+// complete and to have its own id, so a call that SURYA repeated is not mistaken for two.
+func (l *llmTarget) wantCalls(stream bool) ([]message, []call, error) {
 	msgs := []message{says("user", restartAsk)}
 	req := map[string]any{"messages": msgs, "tools": restartTool, "tool_choice": "auto"}
 	if !l.p.Auto {
@@ -83,29 +92,40 @@ func (l *llmTarget) wantCall(stream bool) ([]message, toolCall, string, error) {
 	}
 	a, err := l.ask(modelName, stream, req)
 	if err != nil {
-		return nil, toolCall{}, "", err
+		return nil, nil, err
 	}
-	if len(a.ToolCalls) != 1 {
-		return nil, toolCall{}, "", fmt.Errorf("%d tool calls, not 1", len(a.ToolCalls))
+	if len(a.ToolCalls) == 0 {
+		return nil, nil, errors.New("no tool call")
 	}
-	c := a.ToolCalls[0]
-	var in struct {
-		Service string `json:"service"`
+	var calls []call
+	ids := map[string]bool{}
+	for _, c := range a.ToolCalls {
+		var in struct {
+			Service string `json:"service"`
+		}
+		if err := json.Unmarshal([]byte(c.Function.Arguments), &in); err != nil || in.Service == "" {
+			return nil, nil, errors.New("the tool call has no valid arguments")
+		}
+		if c.ID == "" || c.Function.Name != "restart_service" {
+			return nil, nil, errors.New("the tool call has no id or another name")
+		}
+		if ids[c.ID] {
+			return nil, nil, errors.New("two tool calls have the same id")
+		}
+		ids[c.ID] = true
+		calls = append(calls, call{c, in.Service})
 	}
-	if err := json.Unmarshal([]byte(c.Function.Arguments), &in); err != nil || in.Service == "" {
-		return nil, c, "", errors.New("the tool call has no valid arguments")
-	}
-	if c.ID == "" || c.Function.Name != "restart_service" {
-		return nil, c, "", errors.New("the tool call has no id or another name")
-	}
-	return append(msgs, a.message), c, in.Service, nil
+	return append(msgs, a.message), calls, nil
 }
 
-// finish returns the tool's result to the model, which has to answer in text.
-func (l *llmTarget) finish(stream bool, msgs []message, c toolCall, result string) error {
-	r := says("tool", result)
-	r.ToolCallID = c.ID
-	a, err := l.ask(modelName, stream, map[string]any{"messages": append(msgs, r), "tools": restartTool, "tool_choice": "auto"})
+// finish returns the result of every call to the model, which has to answer in text.
+func (l *llmTarget) finish(stream bool, msgs []message, calls []call, results []string) error {
+	for i, c := range calls {
+		r := says("tool", results[i])
+		r.ToolCallID = c.ID
+		msgs = append(msgs, r)
+	}
+	a, err := l.ask(modelName, stream, map[string]any{"messages": msgs, "tools": restartTool, "tool_choice": "auto"})
 	if err != nil {
 		return fmt.Errorf("after the tool result: %w", err)
 	}
@@ -117,9 +137,9 @@ func (l *llmTarget) finish(stream bool, msgs []message, c toolCall, result strin
 
 func (l *llmTarget) tools() error {
 	for _, stream := range []bool{false, true} {
-		msgs, c, _, err := l.wantCall(stream)
+		msgs, calls, err := l.wantCalls(stream)
 		if err == nil {
-			err = l.finish(stream, msgs, c, `{"status":"restarted","healthy":true}`)
+			err = l.finish(stream, msgs, calls, slices.Repeat([]string{`{"status":"restarted","healthy":true}`}, len(calls)))
 		}
 		if err != nil {
 			return fmt.Errorf("stream %v: %w", stream, err)
@@ -167,17 +187,21 @@ func (l *llmTarget) caching() error {
 	return nil
 }
 
-// hitl is the whole story: the model asks for a write tool, a person approves it, it runs once
+// hitl is the whole story: the model asks for a write tool, a person approves each call, it runs once
 // and the model finishes from its result.
 func (l *llmTarget) hitl() error {
-	msgs, c, service, err := l.wantCall(false)
+	msgs, calls, err := l.wantCalls(false)
 	if err != nil {
 		return err
 	}
 	ops := mcpClient{s: l.stack, url: l.agent, server: "compat-ops"}
-	done, err := ops.gated(c.Function.Name, map[string]any{"service": service}, l.ops.restarts)
-	if err != nil {
-		return err
+	var results []string
+	for _, c := range calls {
+		done, err := ops.gated(c.Function.Name, map[string]any{"service": c.service}, l.ops.restarts)
+		if err != nil {
+			return err
+		}
+		results = append(results, string(done.Result.Content))
 	}
-	return l.finish(false, msgs, c, string(done.Result.Content))
+	return l.finish(false, msgs, calls, results)
 }

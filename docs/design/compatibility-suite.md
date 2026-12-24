@@ -98,7 +98,7 @@ the real gateways from their shipped constructors, on a throw-away PostgreSQL.
 |---|---|
 | Completion | an answer and non-zero token usage come back, and the budget ledger is charged |
 | Streaming | more than one chunk arrives, usage is reported, the stream ends with `[DONE]` |
-| Tool calls | a forced tool call has valid arguments and the model answers after the result, streamed and not |
+| Tool calls | a forced tool call (a model may make several in one turn) has valid arguments and its own id, and the model answers after the result, streamed and not |
 | Failover | with a dead first model, the provider serves the call |
 | Caching | the same question again is a cache hit with no upstream call |
 | HITL | a write tool that the model asked for pauses, is approved, runs once, and the model finishes |
