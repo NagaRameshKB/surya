@@ -65,6 +65,8 @@ type Agent struct {
 	Name         string `json:"name"`         // "" when the login belongs to no registered agent
 	Tampered     bool   `json:"tampered"`     // a stored row exists but its signature does not verify
 	External     bool   `json:"external"`
+	// Unreviewed: prod, and no security review of what the agent runs from is in force.
+	Unreviewed bool `json:"unreviewed"`
 	// From the reviewed record: registry tools, the function names a model may be offered
 	// (those tools as server__tool, and the declared local ones), and the reviewed version.
 	Tools     []string        `json:"tools"`
@@ -74,6 +76,8 @@ type Agent struct {
 	ForceHITL map[string]bool `json:"-"` // tools that always need a person for this agent
 	// Reviewed is how the tools of other packs were reviewed; the MCP gateway refuses a changed one.
 	Reviewed map[string]contracts.ReviewedTool `json:"-"`
+	// ReviewedUntil is when the agent's security review ends; zero without one. Read in prod only.
+	ReviewedUntil time.Time `json:"-"`
 	// The record's budget and run limits; the gateways apply them (internal/llmgw/budget, internal/runs).
 	MonthMicroUSD int64         `json:"-"`
 	RunMicroUSD   int64         `json:"-"`

@@ -54,7 +54,11 @@ message Promotion {
   string requested_by = 6;
   repeated string approved_by = 7;
   int32 approvals_required = 8;
-  string status = 9; // pending | executed | expired
+  string status = 9; // pending | executed | expired | rejected
+  repeated string review_agents = 10; // take a security review before the promotion is carried out
+  string reviewed_by = 11;
+  string rejected_by = 12;
+  string reason = 13; // of the rejection
 }
 
 // EvalCase is one regression case from a pack's evals/*.yaml (evalsuite.v1).

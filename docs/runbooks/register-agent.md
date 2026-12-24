@@ -4,7 +4,7 @@ Every agent has one record: who owns it, what it is for, which tools it may use 
 spend. The record is a file in the team's Git repository, released like any other change. Design:
 [agent-registration.md](../design/agent-registration.md).
 
-**What works today:** records, several teams per environment, the agent list in the console, a login
+**What works today:** records, several teams per environment, a security review before `prod`, the agent list in the console, a login
 per external agent, and environments that refuse everyone else and hold each agent to its recorded
 tools, budget and run limits.
 
@@ -51,7 +51,29 @@ It names any missing field. The draft check in the console's Governance Studio d
 Merge to the bound branch. The release workflow uploads the bundle, SURYA deploys it to the entry
 environment, and the agent appears under **Agents** in the console. Promotion moves the same record to
 the next environment. An environment that requires an evaluation blocks packs with external agents
-until SURYA can evaluate them (phase 4).
+until SURYA can evaluate them (the next part of phase 4).
+
+**Security review.** A promotion into `prod` waits for a person with the role `security_reviewer`, on
+top of the release approvals, when an agent is new there, changed in a way that adds risk, or was last
+reviewed a year ago. In the console, open **Releases** and choose "Look at it" on the promotion: it
+shows what changes, the tools and hosts, the prompt and the evaluation. Or use the API:
+
+```
+curl "$AGENTGW/v1/releases/promotions/$ID/review" -H "Authorization: Bearer $TOKEN"           # look
+curl -X POST "$AGENTGW/v1/releases/promotions/$ID/review" -H "Authorization: Bearer $TOKEN"   # approve, MFA
+curl -X POST "$AGENTGW/v1/releases/promotions/$ID/reject" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"reason": "The purpose does not cover refunds."}'
+```
+
+The reviewer cannot be the person who asked for the promotion, one of its release approvers, or an
+operator of one of its agents. Lower budgets and limits, a removed tool, and a new version of an agent
+that only reads need no review. The promotion waits up to 7 days.
+
+**Every year.** A review counts for 12 months. The agent list in the console marks it from 30 days
+before the end. After that, or for an agent that nobody reviewed, a `prod` environment that requires
+registration refuses new runs; runs under way go on. A security reviewer renews it from the agent list
+("Review it"), or with `GET` and then `POST /v1/agents/{name}/review {"digest": "sha256:..."}`, where the
+digest is the one that `GET` showed. New runs start within 10 seconds of it.
 
 ## 4. Connect an external agent's login
 
@@ -65,7 +87,8 @@ curl -X POST "$AGENTGW/v1/agents/refund-assistant/logins" -H "Authorization: Bea
 ```
 
 - `issuer` may be added; it defaults to the gateway's identity provider.
-- In `prod` the login stays `pending` until **another** tenant admin confirms it, both with MFA:
+- In `prod` the login stays `pending` until a person with the role `security_reviewer` confirms it, both with MFA. That
+  person is neither the admin who asked nor an operator of the agent:
   `POST /v1/agents/{name}/logins/{id}/confirm`.
 - One login belongs to one agent. An agent may have two logins, so a login can be replaced without
   downtime: add the new one, move the agent over, then `DELETE /v1/agents/{name}/logins/{id}`. A

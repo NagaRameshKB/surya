@@ -70,6 +70,19 @@ func (s *Service) RecordEval(ctx context.Context, run EvalRun) (EvalRun, error) 
 	return run, err
 }
 
+const selectEval = `SELECT id::text, digest, passed, cases_passed, cases_total, redteam_caught,
+	redteam_total, benign_flagged, results, requested_by, finished_at FROM surya.eval_runs`
+
+func scanEval(row pgx.Row) (EvalRun, error) {
+	var r EvalRun
+	var results string
+	if err := row.Scan(&r.ID, &r.Digest, &r.Passed, &r.CasesPassed, &r.CasesTotal, &r.RedteamCaught,
+		&r.RedteamTotal, &r.BenignFlagged, &results, &r.RequestedBy, &r.FinishedAt); err != nil {
+		return EvalRun{}, err
+	}
+	return r, json.Unmarshal([]byte(results), &r.Results)
+}
+
 // Evals lists the caller's environment's eval runs, newest first (at most 100).
 func (s *Service) Evals(ctx context.Context) ([]EvalRun, error) {
 	if _, err := s.authorize(ctx, "release.read", ""); err != nil {
@@ -77,21 +90,15 @@ func (s *Service) Evals(ctx context.Context) ([]EvalRun, error) {
 	}
 	var out []EvalRun
 	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id::text, digest, passed, cases_passed, cases_total, redteam_caught,
-			redteam_total, benign_flagged, results, requested_by, finished_at FROM surya.eval_runs
+		rows, err := tx.Query(ctx, selectEval+`
 			ORDER BY finished_at DESC, id LIMIT 100`)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var r EvalRun
-			var results string
-			if err := rows.Scan(&r.ID, &r.Digest, &r.Passed, &r.CasesPassed, &r.CasesTotal, &r.RedteamCaught,
-				&r.RedteamTotal, &r.BenignFlagged, &results, &r.RequestedBy, &r.FinishedAt); err != nil {
-				return err
-			}
-			if err := json.Unmarshal([]byte(results), &r.Results); err != nil {
+			r, err := scanEval(rows)
+			if err != nil {
 				return err
 			}
 			out = append(out, r)

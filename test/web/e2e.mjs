@@ -106,6 +106,94 @@ try {
   await shot("release-manager");
   step("Release Manager");
 
+  // The same page with a release section, answered from here: what a security reviewer sees.
+  const digest = "sha256:" + "a".repeat(64);
+  const promotion = {
+    id: "p1", environment_id: "e", source_environment_id: "s", digest, requested_by: "rm", status: "pending",
+    approvals: 1, approvals_required: 1, expires_at: "2027-01-01T00:00:00Z", review_agents: ["refund-assistant"],
+  };
+  const answers = {
+    "/console/config.json": async (route) => route.fulfill({ json: { ...(await (await route.fetch()).json()), releases: true } }),
+    "/v1/releases": (route) => route.fulfill({ json: { releases: [] } }),
+    "/v1/github/bindings": (route) => route.fulfill({ json: { bindings: [] } }),
+    "/v1/releases/promotions": (route) => route.fulfill({ json: { promotions: [promotion] } }),
+    "/v1/releases/promotions/p1/review": (route) => {
+      if (route.request().method() === "POST") {
+        promotion.reviewed_by = "bob";
+        return route.fulfill({ json: promotion });
+      }
+      return route.fulfill({
+        json: {
+          promotion,
+          evaluation: { passed: true, cases_passed: 2, cases_total: 2, redteam_caught: 6, redteam_total: 6, finished_at: "2026-12-24T10:00:00Z" },
+          agents: [{
+            agent: "refund-assistant", needed: true, why: "changed", prompt: `<img src=x onerror="window.__xss=1">`,
+            changes: [{ what: "limits.max_tool_calls", before: "100", after: "200", needs_review: true }],
+            record: {
+              runtime: "external", purpose: "Proposes refunds.", local_tools: ["calculate_tax"],
+              owner: { team: "payments", contact: "pay@example.com", operators: ["u-1"] },
+              artifact: { version: "v2", review_url: "https://github.com/acme/refunds/pull/89" },
+            },
+            tools: [{ name: "pay/refund", description: "", access_mode: "write", destructive: true, requires_hitl: true, hosts: ["https://pay.internal"], shared: false }],
+            last_review: { reviewer: "sec", reviewed_at: "2026-11-01T10:00:00Z" },
+          }],
+        },
+      });
+    },
+    "/v1/releases/promotions/p1/reject": (route) => {
+      Object.assign(promotion, { status: "rejected", rejected_by: "bob", reason: route.request().postDataJSON().reason });
+      return route.fulfill({ json: promotion });
+    },
+  };
+  for (const [path, answer] of Object.entries(answers)) await page.route(base + path, answer);
+  await page.goto(base + "/console/releases");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByTestId("who").waitFor();
+  await page.getByRole("link", { name: "Releases" }).click();
+  await page.getByRole("button", { name: "Look at it" }).click();
+  const review = page.getByTestId("security-review");
+  await review.getByText("Proposes refunds. Owner").waitFor();
+  await review.getByText("System prompt").click();
+  const shown = await review.innerText();
+  for (const want of ["changed since the last review", "limits.max_tool_calls", "200", "https://pay.internal", "destructive", "calculate_tax", "Not controlled", "6 of 6 attacks", "<img src=x"]) {
+    expect(shown.includes(want), "review shows " + want + ": " + shown);
+  }
+  expect((await page.evaluate(() => window.__xss)) === undefined, "prompt markup inert");
+  await shot("security-review");
+  await review.getByRole("button", { name: "Approve the security review" }).click();
+  await page.getByText("security review done").waitFor();
+  await page.getByLabel("Reason for the rejection").fill("Too many calls.");
+  await review.getByRole("button", { name: "Reject" }).click();
+  await page.getByTestId("promotions").getByText("Too many calls.").waitFor();
+  step("Security review of a production release: approve and reject");
+
+  // The yearly renewal, on the agent list: the agent as this gateway knows it, in a prod it is not.
+  const review2 = { state: "expired", reviewer: "sec", reviewed_at: "2025-11-01T10:00:00Z", expires_at: "2026-11-01T10:00:00Z" };
+  await page.route(base + "/v1/registry/agents", async (route) => {
+    const got = await (await route.fetch()).json();
+    got.agents.forEach((a) => (a.review = review2));
+    return route.fulfill({ json: got });
+  });
+  await page.route(base + "/v1/agents/refund-assistant/review", (route) => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON().digest === digest, "the renewal names what was looked at");
+      review2.state = "ok";
+      return route.fulfill({ json: {} });
+    }
+    return route.fulfill({
+      json: { agent: "refund-assistant", digest, needed: true, why: "expired", prompt: "", changes: [], tools: [], record: { runtime: "external", purpose: "Proposes refunds." } },
+    });
+  });
+  await page.getByRole("link", { name: "Agents" }).click();
+  const listed = page.getByTestId("agents");
+  await listed.getByText("review expired").waitFor();
+  await listed.getByRole("button", { name: "Review it" }).click();
+  await listed.getByText("The last review is more than a year old.").waitFor();
+  await shot("review-renewal");
+  await listed.getByRole("button", { name: "Renew the security review" }).click();
+  await listed.getByText("security review", { exact: true }).waitFor();
+  step("Agents: renew an expired security review");
+
   const stored = await page.evaluate(() => ({ local: localStorage.length, session: Object.keys(sessionStorage), cookie: document.cookie }));
   expect(stored.local === 0 && stored.session.length === 0 && stored.cookie === "", "no token persisted: " + JSON.stringify(stored));
   step("token held in memory only");

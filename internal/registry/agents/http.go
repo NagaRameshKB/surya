@@ -11,7 +11,7 @@ import (
 //
 //	GET    /v1/agents/{name}/logins               the agent's logins
 //	POST   /v1/agents/{name}/logins               {"subject", "issuer"?} bind (201; pending in prod)
-//	POST   /v1/agents/{name}/logins/{id}/confirm  second person, prod only
+//	POST   /v1/agents/{name}/logins/{id}/confirm  a security reviewer, prod only
 //	DELETE /v1/agents/{name}/logins/{id}          end the login
 func (s *Logins) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
 	handle(mux, authn, "GET /v1/agents/{name}/logins", http.StatusOK, func(_ http.ResponseWriter, r *http.Request) (any, error) {

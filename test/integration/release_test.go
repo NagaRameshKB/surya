@@ -101,11 +101,19 @@ func TestReleasePipeline(t *testing.T) {
 			sub, acr string
 			want     int
 			status   string
-		}{{"rm", "mfa", 403, ""}, {"ann", "pwd", 403, ""}, {"ann", "mfa", 200, "pending"}, {"bob", "mfa", 200, "executed"}} {
+		}{{"rm", "mfa", 403, ""}, {"ann", "pwd", 403, ""}, {"ann", "mfa", 200, "pending"}, {"bob", "mfa", 200, "pending"}} {
 			c, o := as("prod", a.sub, a.acr, "release_approver")("POST", "/v1/releases/promotions/"+id+"/approve", "")
 			if c != a.want || (a.status != "" && o["status"] != a.status) {
 				t.Fatalf("approve as %s/%s: %d %v", a.sub, a.acr, c, o)
 			}
+		}
+		// Both releases bring a prompt nobody in prod reviewed: they wait for security.
+		sec := as("prod", "sec", "mfa", "security_reviewer")
+		if c, o := sec("GET", "/v1/releases/promotions/"+id+"/review", ""); c != 200 || len(o["agents"].([]any)) != 1 || o["evaluation"] == nil {
+			t.Fatalf("review page %d %v", c, o)
+		}
+		if c, o := sec("POST", "/v1/releases/promotions/"+id+"/review", ""); c != 200 || o["status"] != "executed" {
+			t.Fatalf("security review %d %v", c, o)
 		}
 	}
 	v1 := "You are triage. Answer only from metrics. v1"
@@ -154,7 +162,7 @@ func TestReleasePipeline(t *testing.T) {
 	}
 	rows.Close()
 	want := "environment.created,environment.updated,github.bound,github.push,release.approved,release.bundle_accepted," +
-		"release.deploy,release.evaluated,release.promote,release.promotion_requested,release.rollback"
+		"release.deploy,release.evaluated,release.promote,release.promotion_requested,release.reviewed,release.rollback"
 	if strings.Join(kinds2, ",") != want {
 		t.Fatalf("audit kinds\n got %s\nwant %s", strings.Join(kinds2, ","), want)
 	}

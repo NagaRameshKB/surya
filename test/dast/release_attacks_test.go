@@ -201,6 +201,7 @@ func (rt *relTarget) promotionAbuse(digest string) {
 	if r := rt.as("acme", "prod", "ann", "mfa", "release_approver")("POST", approve, ""); r.status != 409 {
 		t.Errorf("double approval: %d %s", r.status, r.body)
 	}
+	rt.reviewAbuse("/v1/releases/promotions/"+id, digest)
 	// Cross-tenant reads: globex sees none of acme's bindings, releases or promotions, even
 	// when its token names an acme environment id.
 	g := rt.as("globex", "dev", "spy", "mfa", "tenant_admin", "release_manager")
@@ -216,5 +217,59 @@ func (rt *relTarget) promotionAbuse(digest string) {
 	}
 	if r := rt.as("acme", "dev", "v", "", "viewer")("GET", "/v1/releases", ""); r.status != 200 || strings.Count(r.body, `"digest"`) != 1 {
 		t.Errorf("dev history after attacks: %d %s", r.status, r.body)
+	}
+}
+
+// reviewAbuse attacks the security review of the pending promotion at path: nobody but an
+// independent reviewer of the environment reads it, approves it or ends it.
+func (rt *relTarget) reviewAbuse(path, digest string) {
+	t := rt.t
+	const no = `{"reason":"no"}`
+	sec := rt.as("acme", "prod", "sec", "mfa", "security_reviewer")
+	for _, c := range []struct {
+		name   string
+		r      reply
+		status int
+	}{
+		{"read without a token", rt.send("GET", path+"/review", "", "", "", nil), 401},
+		{"approve without a token", rt.send("POST", path+"/review", "", "", "", nil), 401},
+		{"reject without a token", rt.send("POST", path+"/reject", "", "application/json", no, nil), 401},
+		{"an agent reads prompts", rt.as("acme", "prod", "svc", "", "agent_client")("GET", path+"/review", ""), 403},
+		{"a viewer reads prompts", rt.as("acme", "prod", "v", "mfa", "viewer")("GET", path+"/review", ""), 403},
+		{"another tenant reads", rt.as("globex", "dev", "eve", "mfa", "security_reviewer")("GET", path+"/review", ""), 404},
+		{"another tenant approves", rt.as("globex", "dev", "eve", "mfa", "security_reviewer")("POST", path+"/review", ""), 404},
+		{"another environment approves", rt.as("acme", "qa", "sec", "mfa", "security_reviewer")("POST", path+"/review", ""), 404},
+		{"the requester reviews", rt.as("acme", "prod", "rm", "mfa", "security_reviewer")("POST", path+"/review", ""), 403},
+		{"an operator reviews", rt.as("acme", "prod", "core-ops-operator", "mfa", "security_reviewer")("POST", path+"/review", ""), 403},
+		{"an admin reviews", rt.as("acme", "prod", "adm", "mfa", "tenant_admin")("POST", path+"/review", ""), 403},
+		{"no MFA", rt.as("acme", "prod", "sec", "pwd", "security_reviewer")("POST", path+"/review", ""), 403},
+		{"a release approver reviews too", rt.as("acme", "prod", "ann", "mfa", "security_reviewer")("POST", path+"/review", ""), 409},
+		{"the requester rejects", rt.as("acme", "prod", "rm", "mfa", "release_approver")("POST", path+"/reject", no), 403},
+		{"a developer rejects", rt.as("acme", "prod", "dev1", "mfa", "developer")("POST", path+"/reject", no), 403},
+		{"an agent renews its own review", rt.as("acme", "prod", "svc", "mfa", "agent_client")("POST", "/v1/agents/triage/review", `{"digest":"`+digest+`"}`), 403},
+		{"a renewal without a token", rt.send("POST", "/v1/agents/triage/review", "", "application/json", `{"digest":"`+digest+`"}`, nil), 401},
+		{"a renewal without MFA", rt.as("acme", "prod", "sec", "pwd", "security_reviewer")("POST", "/v1/agents/triage/review", `{"digest":"`+digest+`"}`), 403},
+		{"a renewal of what does not run", sec("POST", "/v1/agents/triage/review", `{"digest":"`+digest+`"}`), 404},
+		{"a renewal with a malformed digest", sec("POST", "/v1/agents/triage/review", `{"digest":"x' OR 1=1--"}`), 400},
+		{"a viewer reads the live prompt", rt.as("acme", "prod", "v", "mfa", "viewer")("GET", "/v1/agents/triage/review", ""), 403},
+		{"no reason", sec("POST", path+"/reject", `{"reason":""}`), 400},
+		{"oversized reason", sec("POST", path+"/reject", `{"reason":"`+strings.Repeat("a", 20000)+`"}`), 400},
+		{"unknown promotion", sec("POST", "/v1/releases/promotions/'%20OR%201=1--/review", ""), 404},
+	} {
+		if c.r.status != c.status {
+			t.Errorf("%s: %d %s", c.name, c.r.status, c.r.body)
+		}
+	}
+	if r := rt.as("acme", "prod", "bob", "mfa", "release_approver")("POST", path+"/approve", ""); r.status != 200 || field(r, "status") != "pending" {
+		t.Errorf("released without a security review: %d %s", r.status, r.body)
+	}
+	if r := sec("POST", path+"/reject", `{"reason":"not now"}`); r.status != 200 || field(r, "status") != "rejected" {
+		t.Fatalf("legitimate rejection: %d %s", r.status, r.body)
+	}
+	if r := sec("POST", path+"/review", ""); r.status != 409 {
+		t.Errorf("a rejected promotion came back: %d %s", r.status, r.body)
+	}
+	if r := rt.as("acme", "prod", "v", "", "viewer")("GET", "/v1/releases", ""); strings.Contains(r.body, digest) {
+		t.Errorf("prod was released: %s", r.body)
 	}
 }

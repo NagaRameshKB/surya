@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/envmgr"
@@ -29,6 +28,11 @@ type Promotion struct {
 	Release     *Release  `json:"release,omitempty"`
 	// Affected are the agents of other packs that lose a tool with this promotion.
 	Affected []Affected `json:"affected,omitempty"`
+	// ReviewAgents are the agents that take a security review before this can be carried out.
+	ReviewAgents []string `json:"review_agents"`
+	ReviewedBy   string   `json:"reviewed_by,omitempty"` // the security reviewer who approved
+	RejectedBy   string   `json:"rejected_by,omitempty"`
+	Reason       string   `json:"reason,omitempty"` // of the rejection
 }
 
 // sourceGate checks, in the source environment's own scope, that digest is its current
@@ -84,11 +88,24 @@ func (s *Service) Promote(ctx context.Context, digest string) (Promotion, error)
 	}
 	pr := Promotion{
 		Target: target.ID, Source: src.ID, Digest: digest, EvalRunID: evalID, RequestedBy: p.Subject,
-		Status: "pending", Required: target.ApprovalsRequired, ExpiresAt: s.now().Add(PromotionTTL).UTC(),
+		Status: "pending", Required: target.ApprovalsRequired,
 	}
 	err = s.inEnv(ctx, func(tx pgx.Tx, env envmgr.Env) error {
+		pack, err := s.open(ctx, tx, digest)
+		if err != nil {
+			return err
+		}
+		rs, err := s.reviews(ctx, tx, env, pack)
+		if err != nil {
+			return err
+		}
+		pr.ReviewAgents, pr.ExpiresAt = needed(rs), s.now().Add(PromotionTTL).UTC()
+		if len(pr.ReviewAgents) > 0 {
+			pr.ExpiresAt = s.now().Add(ReviewTTL).UTC()
+		}
 		if _, err := audit.Append(ctx, tx, audit.Event{Type: "release.promotion_requested", Payload: map[string]any{
 			"digest": digest, "source": src.Name, "target": env.Name, "eval_run_id": evalID, "approvals_required": pr.Required,
+			"review_agents": pr.ReviewAgents,
 		}}); err != nil {
 			return err
 		}
@@ -97,25 +114,29 @@ func (s *Service) Promote(ctx context.Context, digest string) (Promotion, error)
 			eval = &evalID
 		}
 		if err := tx.QueryRow(ctx, `INSERT INTO surya.promotions (tenant_id, environment_id, source_env, digest,
-			eval_run_id, requested_by, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::text`,
-			p.TenantID, env.ID, src.ID, digest, eval, p.Subject, pr.ExpiresAt).Scan(&pr.ID); err != nil {
+			eval_run_id, requested_by, expires_at, review_agents) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id::text`,
+			p.TenantID, env.ID, src.ID, digest, eval, p.Subject, pr.ExpiresAt, pr.ReviewAgents).Scan(&pr.ID); err != nil {
 			return err
 		}
-		pack, err := s.open(ctx, tx, digest)
-		if err != nil {
+		if pr.Affected, err = s.affected(ctx, tx, pack); err != nil || pr.waits() {
 			return err
 		}
-		if pr.Affected, err = s.affected(ctx, tx, pack); err != nil || pr.Required > 0 {
-			return err
-		}
-		return s.execute(ctx, tx, env, &pr)
+		return s.execute(ctx, tx, env, &pr, rs)
 	})
 	return pr, err
 }
 
-func (s *Service) execute(ctx context.Context, tx pgx.Tx, env envmgr.Env, pr *Promotion) error {
+// waits reports whether the promotion still lacks an approval or its security review.
+func (pr *Promotion) waits() bool {
+	return pr.Approvals < pr.Required || (len(pr.ReviewAgents) > 0 && pr.ReviewedBy == "")
+}
+
+func (s *Service) execute(ctx context.Context, tx pgx.Tx, env envmgr.Env, pr *Promotion, rs []AgentReview) error {
 	rel, err := s.materialize(ctx, tx, env, pr.Digest, "promote", pr.ID)
 	if err != nil {
+		return err
+	}
+	if err := s.recordReviews(ctx, tx, pr, rs); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `UPDATE surya.promotions SET status = 'executed', executed_at = now() WHERE id = $1`, pr.ID); err != nil {
@@ -123,71 +144,6 @@ func (s *Service) execute(ctx context.Context, tx pgx.Tx, env envmgr.Env, pr *Pr
 	}
 	pr.Status, pr.Release = "executed", &rel
 	return nil
-}
-
-// Approve records the caller's approval of a pending promotion in their environment; the
-// approval that reaches the environment's quorum executes it in the same transaction.
-func (s *Service) Approve(ctx context.Context, id string) (Promotion, error) {
-	if !uuidRE.MatchString(id) {
-		return Promotion{}, ErrNotFound
-	}
-	var pr Promotion
-	expired := false
-	err := s.inEnv(ctx, func(tx pgx.Tx, env envmgr.Env) error {
-		err := tx.QueryRow(ctx, `SELECT id::text, environment_id::text, source_env::text, digest,
-			coalesce(eval_run_id::text, ''), requested_by, status, expires_at,
-			(SELECT count(*) FROM surya.promotion_approvals a WHERE a.promotion_id = p.id)
-			FROM surya.promotions p WHERE id = $1 FOR UPDATE`, id).Scan(&pr.ID, &pr.Target, &pr.Source, &pr.Digest,
-			&pr.EvalRunID, &pr.RequestedBy, &pr.Status, &pr.ExpiresAt, &pr.Approvals)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		} else if err != nil {
-			return err
-		}
-		pr.Required = env.ApprovalsRequired
-		p, err := s.authorize(ctx, "release.approve", pr.RequestedBy)
-		if err != nil {
-			return err
-		}
-		switch {
-		case pr.Status != "pending":
-			return fmt.Errorf("%w: promotion is %s", ErrConflict, pr.Status)
-		case !s.now().Before(pr.ExpiresAt):
-			expired, pr.Status = true, "expired"
-			_, err := tx.Exec(ctx, `UPDATE surya.promotions SET status = 'expired' WHERE id = $1`, id)
-			return err
-		}
-		if _, err := audit.Append(ctx, tx, audit.Event{Type: "release.approved", Payload: map[string]any{
-			"promotion_id": id, "digest": pr.Digest, "acr": p.ACR, "requested_by": pr.RequestedBy,
-		}}); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO surya.promotion_approvals (tenant_id, environment_id, promotion_id, approver,
-			approver_acr, requested_by) VALUES ($1, $2, $3, $4, $5, $6)`, p.TenantID, env.ID, id, p.Subject, p.ACR, pr.RequestedBy)
-		var pe *pgconn.PgError
-		if errors.As(err, &pe) && (pe.Code == "23505" || pe.Code == "23514") {
-			return fmt.Errorf("%w: already approved by this approver, or approver is the requester", ErrConflict)
-		} else if err != nil {
-			return err
-		}
-		if pr.Approvals++; pr.Approvals < pr.Required {
-			return nil
-		}
-		// The gate held when the promotion was requested; the source may have moved on since
-		// (a new release or a rollback there). Check it again before the digest moves.
-		src, err := envmgr.GetTx(ctx, tx, pr.Source)
-		if err != nil {
-			return err
-		}
-		if _, err := s.sourceGate(ctx, src, pr.Digest, env.EvalRequired); err != nil {
-			return err
-		}
-		return s.execute(ctx, tx, env, &pr)
-	})
-	if err == nil && expired {
-		err = fmt.Errorf("%w: promotion expired", ErrConflict)
-	}
-	return pr, err
 }
 
 // Rollback makes an earlier release of the caller's environment current again. The bundle

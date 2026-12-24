@@ -22,6 +22,8 @@ func TestRunUsesTheAgentsRecord(t *testing.T) {
 	rec := authz.Agent{Name: "triage", Tools: []string{"demo-ops/restart_service"}, ForceHITL: map[string]bool{"demo-ops/restart_service": true}}
 	required, report, unknown := rec, rec, authz.Agent{Registration: "required"}
 	required.Registration, report.Registration = "required", "report"
+	expired := required
+	expired.Unreviewed = true
 	for _, c := range []struct {
 		name    string
 		records Records
@@ -30,6 +32,7 @@ func TestRunUsesTheAgentsRecord(t *testing.T) {
 	}{
 		{"required", fakeRecords{a: required}, 200, "demo-ops/restart_service"},
 		{"report", fakeRecords{a: report}, 200, "demo-ops/read_metrics"},
+		{"review expired", fakeRecords{a: expired}, 403, ""},
 		{"not registered", fakeRecords{a: unknown}, 403, ""},
 		{"edited record", fakeRecords{a: authz.Agent{Registration: "report", Tampered: true}}, 403, ""},
 		{"registry down", fakeRecords{err: errors.New("down")}, 503, ""},

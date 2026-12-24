@@ -448,3 +448,39 @@ Second part, launcher and approvals:
 - **Operators are read at the decision** from the signed record, also from a retired agent's. A record
   that does not verify means nobody can decide. Taking a person off the list takes a reviewed release.
 - **In every environment**, `report` ones included, because the rule can only tighten.
+
+## 19. What phase 4 settled
+
+First part, the review of a production release:
+
+- **Role `security_reviewer`** is the only one with `agent.review` and `agent.confirm_login`.
+  `tenant_admin` no longer confirms production logins.
+- **When.** At every decision on a promotion into a `prod` environment, SURYA compares each agent with
+  the bundle it runs from there. It waits for a review if the agent has none, the last one is a year
+  old, or something changed that section 6 does not name as harmless. A field added to `agent.v1`
+  later therefore takes a review until someone decides otherwise.
+- **Tools.** A tool of the agent's own pack may only get stricter; a new description, schema or server
+  takes a review. So does another pack's tool that was reviewed anew.
+- **Who.** The reviewer is not the requester, not one of the release approvers, and not an operator in
+  the new record or in the one that runs now, so nobody becomes independent by leaving the list in
+  the same release.
+- **What is kept.** `promotion_reviews` holds decisions. `agent_reviews` holds, signed with the release
+  key, the review behind each agent and bundle. A release that needs no review carries the earlier one
+  on with its date. An edited row counts as no review.
+- **Time.** A promotion that takes a review waits 7 days instead of 24 hours. The gate of the source
+  environment is checked again before anything moves.
+- **Rejecting** needs a reason and is open to release approvers and security reviewers while the
+  promotion is pending. The digest may be requested again and then starts from nothing.
+- **Reading the review page** needs `release.review`, because it shows prompts: security reviewers,
+  release approvers, release managers and tenant admins.
+- **Rollback** stays one action of a release manager. It returns to a bundle that already ran there,
+  with the review that bundle had; if that has expired, new runs wait for a renewal.
+
+Second part, the yearly review:
+
+- **No review in force, no new runs**, in a `prod` environment that requires registration. That covers an
+  expired review and an agent that never had one. Runs under way and `report` environments go on.
+- **Renewal without a release.** `POST /v1/agents/{name}/review` records a new review of the bundle the
+  agent runs from. The caller names the digest they looked at, so a release in between is noticed. The
+  same people are excluded, except that there is no requester.
+- **The warning** is the agent list: `due` from 30 days before the end. SURYA sends no mail.

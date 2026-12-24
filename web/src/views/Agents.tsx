@@ -1,6 +1,9 @@
+import { Fragment, useState } from "react";
+
 import { api, usd, type Agent, type AgentStop, type Unregistered } from "../api.ts";
 import { Badge, ErrorBox, Section, short, Subject, useLoad, when } from "../components.tsx";
 import { AgentSwitch } from "./AgentSwitch.tsx";
+import { RenewReview } from "./SecurityReview.tsx";
 
 const tone = { registered: "ok", unregistered: "warn", retired: "", unverified: "bad" } as const;
 
@@ -31,7 +34,7 @@ export function Agents() {
           </thead>
           <tbody>
             {(agents.data?.agents ?? []).map((a) => (
-              <AgentRow key={a.agent} a={a} stop={stops.data?.agents.find((s) => s.agent === a.agent)} changed={stops.reload} />
+              <AgentRow key={a.agent} a={a} stop={stops.data?.agents.find((s) => s.agent === a.agent)} changed={stops.reload} renewed={agents.reload} />
             ))}
           </tbody>
         </table>
@@ -42,67 +45,103 @@ export function Agents() {
   );
 }
 
-function AgentRow({ a, stop, changed }: { a: Agent; stop?: AgentStop; changed: () => void }) {
+const reviewTone = { ok: "ok", due: "warn", expired: "bad", none: "bad" } as const;
+
+// Review says how the agent's security review in production stands.
+function Review({ r }: { r: NonNullable<Agent["review"]> }) {
+  const text = { ok: "security review", due: "review ends soon", expired: "review expired", none: "not reviewed" }[r.state];
   return (
-    <tr>
-      <td>
-        <strong>{a.agent}</strong>
-        <div>
-          <Badge tone={tone[a.status]}>{a.status}</Badge>
-          {a.runtime === "external" ? <Badge tone="info">external</Badge> : null}
-        </div>
-        {a.missing?.length ? <small>Missing: {a.missing.join(", ")}</small> : null}
-        {a.status === "unverified" ? <small>The stored record was changed outside a release, so its content is hidden.</small> : null}
-      </td>
-      <td>
-        {a.owner?.team}
-        <div>
-          <small>{a.owner?.contact}</small>
-        </div>
-      </td>
-      <td>{a.purpose}</td>
-      <td>
-        {a.tools.map((t) => (
-          <div key={t.tool}>
-            <code>{t.tool}</code> {t.force_hitl ? <Badge tone="warn">approval</Badge> : null}
-          </div>
-        ))}
-        {(a.local_tools ?? []).map((t) => (
-          <div key={t}>
-            <code>{t}</code> <Badge>not controlled</Badge>
-          </div>
-        ))}
-      </td>
-      <td>
-        {a.budget ? (
+    <div>
+      <Badge tone={reviewTone[r.state]}>{text}</Badge>
+      {r.reviewer ? (
+        <small>
+          by <Subject sub={r.reviewer} />, until {when(r.expires_at)}
+        </small>
+      ) : null}
+      {r.state === "expired" || r.state === "none" ? <small>New runs are refused where registration is required.</small> : null}
+    </div>
+  );
+}
+
+function AgentRow({ a, stop, changed, renewed }: { a: Agent; stop?: AgentStop; changed: () => void; renewed: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Fragment>
+      <tr>
+        <td>
+          <strong>{a.agent}</strong>
           <div>
-            {usd(a.budget.monthly_limit_micro_usd)} a month, {usd(a.budget.per_run_limit_micro_usd)} a run
+            <Badge tone={tone[a.status]}>{a.status}</Badge>
+            {a.runtime === "external" ? <Badge tone="info">external</Badge> : null}
           </div>
-        ) : null}
-        {a.limits ? (
-          <small>
-            {a.limits.max_run_minutes} min, {a.limits.max_tool_calls} tool calls a run
-          </small>
-        ) : null}
-      </td>
-      <td>
-        {a.pack} {a.commit_sha ? <code>{short(a.commit_sha, 10)}</code> : null}
-        {a.artifact ? (
+          {a.review ? <Review r={a.review} /> : null}
+          {a.review && a.review.state !== "ok" ? <button onClick={() => setOpen(!open)}>{open ? "Hide the review" : "Review it"}</button> : null}
+          {a.missing?.length ? <small>Missing: {a.missing.join(", ")}</small> : null}
+          {a.status === "unverified" ? <small>The stored record was changed outside a release, so its content is hidden.</small> : null}
+        </td>
+        <td>
+          {a.owner?.team}
           <div>
-            version <code>{short(a.artifact.version, 19)}</code>{" "}
-            <a href={a.artifact.review_url} target="_blank" rel="noopener noreferrer">
-              code review
-            </a>
+            <small>{a.owner?.contact}</small>
           </div>
-        ) : null}
-        <div>
-          <small>{a.commit_sha ? when(a.deployed_at) : null}</small>
-        </div>
-      </td>
-      <td>
-        <AgentSwitch agent={a.agent} stop={stop} changed={changed} />
-      </td>
-    </tr>
+        </td>
+        <td>{a.purpose}</td>
+        <td>
+          {a.tools.map((t) => (
+            <div key={t.tool}>
+              <code>{t.tool}</code> {t.force_hitl ? <Badge tone="warn">approval</Badge> : null}
+            </div>
+          ))}
+          {(a.local_tools ?? []).map((t) => (
+            <div key={t}>
+              <code>{t}</code> <Badge>not controlled</Badge>
+            </div>
+          ))}
+        </td>
+        <td>
+          {a.budget ? (
+            <div>
+              {usd(a.budget.monthly_limit_micro_usd)} a month, {usd(a.budget.per_run_limit_micro_usd)} a run
+            </div>
+          ) : null}
+          {a.limits ? (
+            <small>
+              {a.limits.max_run_minutes} min, {a.limits.max_tool_calls} tool calls a run
+            </small>
+          ) : null}
+        </td>
+        <td>
+          {a.pack} {a.commit_sha ? <code>{short(a.commit_sha, 10)}</code> : null}
+          {a.artifact ? (
+            <div>
+              version <code>{short(a.artifact.version, 19)}</code>{" "}
+              <a href={a.artifact.review_url} target="_blank" rel="noopener noreferrer">
+                code review
+              </a>
+            </div>
+          ) : null}
+          <div>
+            <small>{a.commit_sha ? when(a.deployed_at) : null}</small>
+          </div>
+        </td>
+        <td>
+          <AgentSwitch agent={a.agent} stop={stop} changed={changed} />
+        </td>
+      </tr>
+      {open ? (
+        <tr>
+          <td colSpan={7}>
+            <RenewReview
+              agent={a.agent}
+              done={() => {
+                setOpen(false);
+                renewed();
+              }}
+            />
+          </td>
+        </tr>
+      ) : null}
+    </Fragment>
   );
 }
 

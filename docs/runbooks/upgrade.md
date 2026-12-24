@@ -122,6 +122,14 @@ to SURYA's own orchestrator. Give an outside agent the role `agent_client`. `sur
 records with the keys in `prompt_keys`, so the release public key must be there before an environment
 is switched to `required`. Close one environment at a time: [register-agent.md](register-agent.md).
 
+**Migration 0022.** Give the role `security_reviewer` to someone in your identity provider before the
+upgrade, for every tenant with a `prod` environment. From then on the next promotion of each agent into
+`prod` waits for that person, because nobody has reviewed the agent there yet, and only that role
+confirms production logins (tenant admins no longer do). What already runs in `prod` keeps running
+while `agent_registration` is `report`. Before you switch `prod` to `required`, have each agent reviewed
+in the console's agent list, because `required` refuses new runs of an agent without a review.
+Finish or let expire the promotions that are pending: an old replica would carry them out without a review.
+
 ## Promotion is not an upgrade
 
 Agent and pack releases move between environments by promoting a signed bundle digest

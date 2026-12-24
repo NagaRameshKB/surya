@@ -12,7 +12,7 @@ import (
 
 var (
 	m5Tenant = []string{"github_bindings", "github_deliveries", "github_pushes", "release_bundles"}
-	m5Env    = []string{"release_history", "promotions", "promotion_approvals", "eval_runs"}
+	m5Env    = []string{"release_history", "promotions", "promotion_approvals", "eval_runs", "promotion_reviews", "agent_reviews"}
 )
 
 // seedM5 inserts one row in every M5 table as the admin: tenant-level rows for tenant and
@@ -35,6 +35,10 @@ func seedM5(t *testing.T, w *world, tenant, env string) {
 		 VALUES ($1::uuid, $2, md5($2::uuid::text)::uuid, $2::uuid, '` + d + `', 'alice', now() + interval '1 day')`,
 		`INSERT INTO surya.promotion_approvals (tenant_id, environment_id, promotion_id, approver, approver_acr, requested_by)
 		 VALUES ($1::uuid, $2, md5($2::uuid::text)::uuid, 'bob', 'mfa', 'alice')`,
+		`INSERT INTO surya.promotion_reviews (tenant_id, environment_id, promotion_id, decision, reviewer, reviewer_acr, requested_by)
+		 VALUES ($1::uuid, $2, md5($2::uuid::text)::uuid, 'approved', 'sec', 'mfa', 'alice')`,
+		`INSERT INTO surya.agent_reviews (tenant_id, environment_id, id, agent, bundle_digest, outcome, reviewer, reviewed_at, key_id, signature)
+		 VALUES ($1::uuid, $2, gen_random_uuid(), 'triage', '` + d + `', 'approved', 'sec', now(), 'k', decode(repeat('00', 64), 'hex'))`,
 		`INSERT INTO surya.eval_runs (tenant_id, environment_id, id, digest, passed, cases_passed, cases_total, redteam_caught,
 		 redteam_total, benign_flagged, results, requested_by) VALUES ($1::uuid, $2, gen_random_uuid(), '` + d + `', true, 1, 1, 1, 1, 0, '[]', 'x')`,
 	}
@@ -85,6 +89,10 @@ func TestM5InsertOnlyAndChecks(t *testing.T) {
 		"retarget a promotion":       `UPDATE surya.promotions SET digest = 'sha256:' || repeat('e', 64)`,
 		"forge an approval":          `UPDATE surya.promotion_approvals SET approver = 'mallory'`,
 		"delete approvals":           `DELETE FROM surya.promotion_approvals`,
+		"forge a review":             `UPDATE surya.promotion_reviews SET reviewer = 'mallory'`,
+		"drop a rejection":           `DELETE FROM surya.promotion_reviews`,
+		"refresh an agent's review":  `UPDATE surya.agent_reviews SET reviewed_at = now()`,
+		"delete an agent's review":   `DELETE FROM surya.agent_reviews`,
 		"flip an eval":               `UPDATE surya.eval_runs SET passed = false`,
 		"forget a delivery (replay)": `DELETE FROM surya.github_deliveries`,
 		"forge a push":               `UPDATE surya.github_pushes SET commit_sha = repeat('e', 40)`,
@@ -104,6 +112,13 @@ func TestM5InsertOnlyAndChecks(t *testing.T) {
 	}{
 		"self approval": {`INSERT INTO surya.promotion_approvals (tenant_id, environment_id, promotion_id, approver,
 			approver_acr, requested_by) VALUES ($1::uuid, $2::uuid, md5($2::uuid::text)::uuid, 'alice', 'mfa', 'alice')`, []any{a, testing}},
+		"requester reviews": {`INSERT INTO surya.promotion_reviews (tenant_id, environment_id, promotion_id, decision, reviewer,
+			reviewer_acr, requested_by, reason) VALUES ($1::uuid, $2::uuid, md5($2::uuid::text)::uuid, 'rejected', 'alice', 'mfa', 'alice', 'x')`, []any{a, testing}},
+		"rejection without a reason": {`INSERT INTO surya.promotion_reviews (tenant_id, environment_id, promotion_id, decision, reviewer,
+			reviewer_acr, requested_by, reason) VALUES ($1::uuid, $2::uuid, md5($2::uuid::text)::uuid, 'rejected', 'sec', 'mfa', 'alice', ' ')`, []any{a, testing}},
+		"agent review in another env": {`INSERT INTO surya.agent_reviews (tenant_id, environment_id, id, agent, bundle_digest, outcome,
+			reviewer, reviewed_at, key_id, signature) VALUES ($1::uuid, $2::uuid, gen_random_uuid(), 'triage',
+			'sha256:' || repeat('d', 64), 'approved', 'sec', now(), 'k', decode(repeat('00', 64), 'hex'))`, []any{a, prod}},
 		"history in another env": {`INSERT INTO surya.release_history (tenant_id, environment_id, digest, commit_sha, action,
 			actor) VALUES ($1::uuid, $2::uuid, 'sha256:' || repeat('d', 64), repeat('c', 40), 'deploy', 'x')`, []any{a, prod}},
 		"ungated prod edge": {`UPDATE surya.environments SET promote_from = $1::uuid, eval_required = false

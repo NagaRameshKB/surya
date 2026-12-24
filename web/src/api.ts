@@ -92,6 +92,7 @@ export type Agent = {
   pack?: string;
   commit_sha?: string;
   deployed_at: string;
+  review?: { state: "ok" | "due" | "expired" | "none"; reviewer?: string; reviewed_at?: string; expires_at?: string };
 };
 
 // AgentStop is an agent's off switch in force; stopped_by is empty if the stop does not verify.
@@ -140,6 +141,29 @@ export type Promotion = {
   approvals: number;
   approvals_required: number;
   expires_at: string;
+  review_agents: string[]; // agents that take a security review first
+  reviewed_by?: string;
+  rejected_by?: string;
+  reason?: string;
+};
+
+export type AgentReview = {
+  agent: string;
+  needed: boolean;
+  why?: string;
+  changes: { what: string; before?: string; after?: string; needs_review: boolean }[];
+  record: Pick<Agent, "runtime" | "purpose" | "owner" | "local_tools" | "artifact">;
+  prompt: string;
+  tools: { name: string; description: string; access_mode: string; destructive: boolean; requires_hitl: boolean; hosts: string[]; shared: boolean }[];
+  last_review?: { reviewer: string; reviewed_at: string };
+};
+
+export type LiveReview = AgentReview & { digest: string };
+
+export type ReviewPage = {
+  promotion: Promotion;
+  agents: AgentReview[];
+  evaluation?: { passed: boolean; cases_passed: number; cases_total: number; redteam_caught: number; redteam_total: number; finished_at: string };
 };
 
 export class APIError extends Error {

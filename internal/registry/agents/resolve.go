@@ -63,6 +63,7 @@ func (r *Resolver) Lookup(ctx context.Context) (authz.Agent, error) {
 		}
 	}
 	a.Registration = setting
+	a.Unreviewed = a.Name != "" && p.EnvKind == "prod" && !r.now().Before(a.ReviewedUntil)
 	return a, nil
 }
 
@@ -96,7 +97,16 @@ func (r *Resolver) read(ctx context.Context, tx pgx.Tx, p tenancy.Principal) (au
 	case !a.Registered() || a.External() != external:
 		return authz.Agent{}, nil
 	}
-	return facts(a), nil
+	f := facts(a)
+	if p.EnvKind != "prod" {
+		return f, nil
+	}
+	rev, err := r.Registry.ReviewTx(ctx, tx, a.Name, a.BundleDigest)
+	if errors.Is(err, ErrNotFound) {
+		return f, nil
+	}
+	f.ReviewedUntil = rev.Expires()
+	return f, err
 }
 
 // facts is what the policy and the gateways need of a's record.

@@ -28,15 +28,18 @@ permissions := {
 	# requester; rollback is a single release-manager action.
 	"release_manager": {
 		"agent.read", "run.read", "release.read", "agent.deploy", "release.evaluate",
-		"release.promote", "release.rollback",
+		"release.promote", "release.rollback", "release.review",
 	},
-	"release_approver": {"release.read", "release.approve"},
+	"release_approver": {"release.read", "release.approve", "release.review"},
+	# Security review of agents that go to production, and of the logins they get there. No other
+	# role has these, so whoever sets an agent up cannot also review it.
+	"security_reviewer": {"agent.read", "release.read", "release.review", "agent.review", "agent.confirm_login"},
 	"tenant_admin": {
 		"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "run.register", "run.halt",
 		"tool.call.read", "tool.call.write", "hitl.read", "hitl.decide", "environment.manage",
 		"secret.lease", "audit.verify", "llm.invoke", "release.read", "release.evaluate",
 		"release.promote", "release.rollback", "release.approve", "github.bind",
-		"environment.loosen", "agent.bind_login", "agent.confirm_login", "agent.resume",
+		"environment.loosen", "agent.bind_login", "agent.resume", "release.review",
 	},
 	# Workload identity of agent runs (M3 orchestrator). Every write it makes is paused for a
 	# human approval by the MCP gateway (invariant 5).
@@ -56,7 +59,7 @@ global_killswitch := {"killswitch.halt_global", "killswitch.lift_global"}
 mutating := {
 	"agent.deploy", "tool.call.write", "environment.manage", "secret.lease", "hitl.decide",
 	"release.promote", "release.approve", "release.rollback", "github.bind",
-	"agent.bind_login", "agent.confirm_login", "agent.resume",
+	"agent.bind_login", "agent.confirm_login", "agent.resume", "agent.review",
 }
 
 # Tenant-level configuration (M5): not bound to the principal's environment. The target
@@ -91,6 +94,17 @@ enforced if {
 
 tool_calls := {"tool.call.read", "tool.call.write"}
 
+# Decisions that the person who asked for them cannot take, with the reason of the refusal.
+second_person := {
+	"release.approve": "approver cannot approve their own promotion",
+	"hitl.decide": "reviewer cannot approve their own request",
+	"agent.resume": "a stopped agent must be resumed by a second person",
+	"killswitch.lift_global": "a global lift must be confirmed by a second operator",
+	"agent.review": "whoever asked for a release cannot review it",
+	"agent.confirm_login": "a production login must be confirmed by a second person",
+	"environment.loosen": "opening an environment needs a second tenant admin",
+}
+
 granted contains action if {
 	some role in input.principal.roles
 	some action in permissions[role]
@@ -118,10 +132,13 @@ deny contains "repository bindings require MFA (acr)" if {
 	not input.principal.acr in strong_acr
 }
 
-deny contains "approver cannot approve their own promotion" if {
-	input.action == "release.approve"
-	input.resource.requested_by == input.principal.subject
+deny contains "the agent's security review is missing or over a year old" if {
+	enforced
+	input.action == "run.register"
+	input.agent.unreviewed
 }
+
+deny contains second_person[input.action] if input.resource.requested_by == input.principal.subject
 
 deny contains sprintf("action %q not granted by roles", [input.action]) if not input.action in granted
 
@@ -137,34 +154,19 @@ deny contains "prod deployments only through the promotion pipeline" if {
 	input.action == "agent.deploy"
 }
 
-deny contains "reviewer cannot approve their own request" if {
-	input.action == "hitl.decide"
-	input.resource.requested_by == input.principal.subject
-}
-
 deny contains "reviewer launched the run" if {
 	input.action == "hitl.decide"
 	input.resource.launched_by == input.principal.subject
 }
 
 deny contains "reviewer is an operator of the agent" if {
-	input.action == "hitl.decide"
+	input.action in {"hitl.decide", "agent.review", "agent.confirm_login"}
 	input.principal.subject in input.resource.operators
 }
 
 deny contains "global kill-switch actions require MFA (acr)" if {
 	input.action in global_killswitch
 	not input.principal.acr in strong_acr
-}
-
-deny contains "a stopped agent must be resumed by a second person" if {
-	input.action == "agent.resume"
-	input.resource.requested_by == input.principal.subject
-}
-
-deny contains "a global lift must be confirmed by a second operator" if {
-	input.action == "killswitch.lift_global"
-	input.resource.requested_by == input.principal.subject
 }
 
 # Rule 26 (M6): see known_profiles.
@@ -233,9 +235,9 @@ deny contains "the stated version is not the reviewed one" if {
 	object.get(input.resource, "version", "") != object.get(input.agent, "version", "")
 }
 
-deny contains "a production login must be confirmed by a second person" if {
-	input.action == "agent.confirm_login"
-	input.resource.requested_by == input.principal.subject
+deny contains "a security review requires MFA (acr)" if {
+	input.action == "agent.review"
+	not input.principal.acr in strong_acr
 }
 
 deny contains "opening an environment to unregistered agents requires MFA (acr)" if {
@@ -246,11 +248,6 @@ deny contains "opening an environment to unregistered agents requires MFA (acr)"
 deny contains "prod stays closed to unregistered agents" if {
 	input.action == "environment.loosen"
 	input.resource.env_kind == "prod"
-}
-
-deny contains "opening an environment needs a second tenant admin" if {
-	input.action == "environment.loosen"
-	input.resource.requested_by == input.principal.subject
 }
 
 # A tool write is not refused here: strict makes it pause for a human (hitl_trigger), and that
