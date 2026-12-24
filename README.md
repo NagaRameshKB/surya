@@ -1,6 +1,6 @@
 # SURYA compatibility matrix
 
-Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/51631909556)). "Not run" is not a pass.
+Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/51641015757)). "Not run" is not a pass.
 The suite marks every model as trusted for tool results so that it can test it. That is not a security rating.
 
 ## Model providers
@@ -24,12 +24,8 @@ Last run: 2026-12-24
 
 | Name | Version | Completion | Streaming | Tool calls | Failover | Caching | Human approval |
 |---|---|---|---|---|---|---|---|
-| Ollama &#40;local&#41; | qwen3&#58;1&#46;7b | ✅ pass | ✅ pass | ❌ **fail** | ✅ pass | ✅ pass | ✅ pass |
+| Ollama &#40;local&#41; | qwen3&#58;1&#46;7b | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
 | vLLM &#40;local&#41; | qwen3-1&#46;7b | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
-
-Notes:
-
-- Ollama &#40;local&#41; qwen3&#58;1&#46;7b, Tool calls: stream false&#58; 2 tool calls&#44; not 1
 
 ## MCP servers
 
@@ -38,24 +34,21 @@ Last run: 2026-12-24
 | Name | Version | Discovery | Read call | Approved write | Bad arguments | Audit trail |
 |---|---|---|---|---|---|---|
 | Everything &#40;reference server&#41; | 2&#46;5&#46;0 | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
-| Filesystem | 2&#46;5&#46;0 | ❌ **fail** | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run |
-| Memory | 2&#46;2&#46;4 | ❌ **fail** | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run |
-| Sequential Thinking | 2&#46;2&#46;2 | ❌ **fail** | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run |
-| Git | 2026&#46;12&#46;18 | ❌ **fail** | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run |
-| Fetch | 2026&#46;12&#46;18 | ❌ **fail** | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run |
-| Time | 2026&#46;12&#46;18 | ❌ **fail** | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run |
-| GitHub | 1&#46;14&#46;0 | ❌ **fail** | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run |
-| Playwright | 0&#46;0&#46;88 | ❌ **fail** | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run |
-| Cloudflare Docs &#40;hosted&#41; | hosted | ❌ **fail** | ⚪ not run | ⚪ not run | ⚪ not run | ⚪ not run |
+| Filesystem | 2&#46;5&#46;0 | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
+| Memory | 2&#46;2&#46;4 | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
+| Sequential Thinking | 2&#46;2&#46;2 | ✅ pass | n/a | ✅ pass | ✅ pass | ✅ pass |
+| Git | 2026&#46;12&#46;18 | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
+| Fetch | 2026&#46;12&#46;18 | ✅ pass | ✅ pass | n/a | ✅ pass | ✅ pass |
+| Time | 2026&#46;12&#46;18 | ✅ pass | ✅ pass | n/a | ✅ pass | ✅ pass |
+| GitHub | 1&#46;14&#46;0 | ✅ pass | ✅ pass | n/a | ✅ pass | ✅ pass |
+| Playwright | 0&#46;0&#46;88 | ✅ pass | n/a | ✅ pass | ✅ pass | ✅ pass |
+| Cloudflare Docs &#40;hosted&#41; | hosted | ✅ pass | ✅ pass | n/a | ✅ pass | ✅ pass |
 
 Notes:
 
-- Filesystem 2&#46;5&#46;0, Discovery: 0 of 2 tools listed&#59; quarantined&#58; none
-- Memory 2&#46;2&#46;4, Discovery: 0 of 2 tools listed&#59; quarantined&#58; none
-- Sequential Thinking 2&#46;2&#46;2, Discovery: 0 of 1 tools listed&#59; quarantined&#58; none
-- Git 2026&#46;12&#46;18, Discovery: 0 of 2 tools listed&#59; quarantined&#58; none
-- Fetch 2026&#46;12&#46;18, Discovery: 0 of 1 tools listed&#59; quarantined&#58; none
-- Time 2026&#46;12&#46;18, Discovery: 0 of 1 tools listed&#59; quarantined&#58; none
-- GitHub 1&#46;14&#46;0, Discovery: 0 of 1 tools listed&#59; quarantined&#58; none
-- Playwright 0&#46;0&#46;88, Discovery: 0 of 1 tools listed&#59; quarantined&#58; none
-- Cloudflare Docs &#40;hosted&#41; hosted, Discovery: 0 of 1 tools listed&#59; quarantined&#58; none
+- Sequential Thinking 2&#46;2&#46;2, Read call: the server has no read-only tool in this suite
+- Fetch 2026&#46;12&#46;18, Approved write: the server has read-only tools
+- Time 2026&#46;12&#46;18, Approved write: the server has read-only tools
+- GitHub 1&#46;14&#46;0, Approved write: run with --read-only
+- Playwright 0&#46;0&#46;88, Read call: the server has no read-only tool in this suite
+- Cloudflare Docs &#40;hosted&#41; hosted, Approved write: the server has read-only tools
