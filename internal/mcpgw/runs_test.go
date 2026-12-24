@@ -91,6 +91,10 @@ func (downRuns) Live(context.Context, authz.Agent, int) error { return runs.ErrU
 
 func (downRuns) CountTool(context.Context, authz.Agent) error { return runs.ErrUnavailable }
 
+func (downRuns) Evaluating(context.Context) (bool, error) { return false, runs.ErrUnavailable }
+
+func (downRuns) Note(context.Context, string, string) error { return runs.ErrUnavailable }
+
 type openPlane struct{}
 
 func (openPlane) Halted(context.Context) error { return nil }

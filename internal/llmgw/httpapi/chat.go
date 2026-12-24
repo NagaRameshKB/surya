@@ -162,6 +162,10 @@ func (h *chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, err)
 		return
 	}
+	if err := h.answered(r.Context(), res.Content); err != nil {
+		h.fail(w, err)
+		return
+	}
 	setResultHeaders(w, res)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{

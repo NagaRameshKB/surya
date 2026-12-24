@@ -50,8 +50,21 @@ It names any missing field. The draft check in the console's Governance Studio d
 
 Merge to the bound branch. The release workflow uploads the bundle, SURYA deploys it to the entry
 environment, and the agent appears under **Agents** in the console. Promotion moves the same record to
-the next environment. An environment that requires an evaluation blocks packs with external agents
-until SURYA can evaluate them (the next part of phase 4).
+the next environment.
+
+**Evaluation.** The testing environment runs the cases of the pack's evaluation suite. SURYA starts its own
+agents itself. For an external agent, give it at least one case in the suite and run the cases yourself:
+
+1. `POST /v1/releases/evaluations {"digest": "sha256:..."}` answers with `tickets`. Each has the `agent`,
+   the `goal` and a `ticket`. They are valid for 24 hours.
+2. For each ticket, start a run with `POST /v1/runs {"version": "...", "launch": "service", "ticket": "..."}`,
+   let the agent work on the goal, and finish the run.
+3. `GET /v1/releases/evaluations` shows the result once every run has ended.
+
+SURYA grades the tool calls and model answers that passed through its gateways, not what the agent
+reports. Tools that wait for a person are recorded and not carried out; the agent gets a result with
+`dev.surya/dryRun: true`. Other tools call the testing servers. Each ticket works once, so after a
+failed case start a new evaluation. The testing environment must have `agent_registration: required`.
 
 **Security review.** A promotion into `prod` waits for a person with the role `security_reviewer`, on
 top of the release approvals, when an agent is new there, changed in a way that adds risk, or was last

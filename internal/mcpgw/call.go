@@ -99,7 +99,11 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 	if e := g.runLimit(ctx, d.Agent, false); e != nil { // nobody is asked to approve a call of a run that is over
 		return nil, e
 	}
-	if gated || d.Agent.ForceHITL[t.Name] { // the agent's record may ask for a person where the tool does not
+	gated = gated || d.Agent.ForceHITL[t.Name]
+	if done, res, e := g.evaluate(ctx, d.Agent, t.Name, gated); done {
+		return res, e
+	}
+	if gated { // the agent's record may ask for a person where the tool does not
 		if e := g.gate(ctx, t, digest, canon, requester, approvalID, runID); e != nil {
 			return nil, e
 		}

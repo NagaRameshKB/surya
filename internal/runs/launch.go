@@ -16,8 +16,9 @@ const (
 // LaunchedByHeader carries the launcher's own access token. Only its subject is kept.
 const LaunchedByHeader = "X-Surya-Launched-By"
 
-// Launch is what a client says about who started a run.
-type Launch struct{ Mode, Token string }
+// Launch is what a client says about why a run starts: who started it, and the ticket if it is
+// one case of an evaluation.
+type Launch struct{ Mode, Token, Ticket string }
 
 // launcher returns the subject of the person who launched a run of the caller p, or "" for a
 // service run. Where stated is set the client must say which of the two it is. The launcher is

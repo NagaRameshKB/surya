@@ -28,3 +28,15 @@ func (h *chat) clientRun(ctx context.Context, id string) (context.Context, error
 		return ctx, errors.Join(llmgw.ErrUnavailable, err)
 	}
 }
+
+// answered lets the run registry note a model's answer, which it does for evaluation runs. An
+// answer that cannot be noted is not given, or the evaluation would miss it.
+func (h *chat) answered(ctx context.Context, text string) error {
+	if h.runs == nil || tenancy.RunFrom(ctx) == "" {
+		return nil
+	}
+	if err := h.runs.Answered(ctx, text); err != nil {
+		return errors.Join(llmgw.ErrUnavailable, err)
+	}
+	return nil
+}

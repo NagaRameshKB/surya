@@ -13,6 +13,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/release"
 	"github.com/NagaRameshKB/surya/internal/release/eval"
 	"github.com/NagaRameshKB/surya/internal/release/github"
+	"github.com/NagaRameshKB/surya/internal/runs"
 	"github.com/NagaRameshKB/surya/internal/sentinel"
 )
 
@@ -51,14 +52,14 @@ func buildRelease(ctx context.Context, cfg Config, d Deps, az *authz.Authorizer,
 }
 
 // mountEval serves the eval API and registers the eval workflow when temporal is configured.
-func mountEval(cfg Config, d Deps, az *authz.Authorizer, rel *release.Service, mux *http.ServeMux) {
+func mountEval(cfg Config, d Deps, az *authz.Authorizer, rel *release.Service, clientRuns *runs.Store, mux *http.ServeMux) {
 	if d.Runs == nil {
 		return
 	}
-	es := &eval.Service{Releases: rel, Authz: az, Temporal: d.Runs.C}
+	es := &eval.Service{Releases: rel, Authz: az, Temporal: d.Runs.C, Runs: clientRuns}
 	es.Routes(mux, d.Authn, rel.Evals)
 	if d.EvalWorker != nil {
-		a := &eval.Activities{Releases: rel}
+		a := &eval.Activities{Releases: rel, Runs: clientRuns}
 		if s := cfg.Sentinel; s != nil {
 			a.Sentinel = sentinel.Sentinel{FlagAt: s.FlagAt, QuarantineAt: s.QuarantineAt}
 		}

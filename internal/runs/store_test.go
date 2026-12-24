@@ -33,7 +33,7 @@ func (e *env) as(envName, subject string, roles ...string) context.Context {
 func newEnv(t *testing.T) *env {
 	t.Helper()
 	db := testpg.New(t)
-	tid, envs := db.Seed(t, "acme", map[string]string{"dev": "dev", "prod": "prod"})
+	tid, envs := db.Seed(t, "acme", map[string]string{"dev": "dev", "testing": "testing", "prod": "prod"})
 	az, err := authz.New(context.Background())
 	if err != nil {
 		t.Fatal(err)

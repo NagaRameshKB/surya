@@ -174,7 +174,7 @@ SURYA cannot start an external agent, so the team runs it and SURYA grades from 
 
 1. `POST /v1/releases/evaluations {digest}` in the testing environment returns one ticket per
    regression case: its goal and an expiry of 24 hours.
-2. The agent starts a run per ticket (`POST /v1/runs {evaluation, case}`).
+2. The agent starts a run per ticket (`POST /v1/runs {ticket}`).
 3. In these runs the gateway records gated calls and answers `dry_run` instead of executing them, as
    built-in evaluations do. Read tools call the testing servers.
 4. SURYA grades `calls`, `proposes`, `never_calls`, `state` and `answer_contains` from the calls and
@@ -484,3 +484,19 @@ Second part, the yearly review:
   agent runs from. The caller names the digest they looked at, so a release in between is noticed. The
   same people are excluded, except that there is no requester.
 - **The warning** is the agent list: `due` from 30 days before the end. SURYA sends no mail.
+
+Third part, evaluations of external agents:
+
+- **One id per ticket.** The agent sends `ticket` alone; it stands for the evaluation and the case. It
+  works once, for 24 hours, for the agent it names and only while that agent runs the evaluated bundle.
+- **Where.** Only in a testing environment that requires registration. Elsewhere the gateways cannot
+  tell which agent calls, so the evaluation is refused at once.
+- **What counts** are rows the gateways write into `eval_observations` before they answer: each tool
+  called, each gated tool asked for, each model answer (the last one is the answer, up to 64 KiB). If a
+  row cannot be written, the call or the answer fails. The app role cannot change or delete rows.
+- **Gated tools** answer with a normal result and `dev.surya/dryRun: true`. No approval is opened, and
+  the call counts towards `max_tool_calls`.
+- **Waiting.** The evaluation waits for the runs, at most until the tickets expire. A case that did not
+  start or did not finish by then fails. A release in between ends the evaluation without a result.
+- **An external agent without a case** fails the evaluation: nothing would show what it does.
+- Planted instructions (`inject`) follow separately.

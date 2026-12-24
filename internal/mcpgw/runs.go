@@ -58,3 +58,34 @@ func asReviewed(a authz.Agent, t tools.Tool) bool {
 	r, shared := a.Reviewed[t.Name]
 	return !a.Enforced() || !shared || t.Fits(r)
 }
+
+// evaluate notes a call of an evaluation run before it is made. A gated one is not made at all:
+// the agent is told so and may go on. done is false when the call takes the ordinary path.
+func (g *Gateway) evaluate(ctx context.Context, a authz.Agent, tool string, gated bool) (done bool, res any, e *rpcError) {
+	if g.Runs == nil || !a.Enforced() || !a.External {
+		return false, nil, nil
+	}
+	yes, err := g.Runs.Evaluating(ctx)
+	kind := runs.SawCall
+	if gated {
+		kind = runs.SawProposal
+	}
+	if err == nil && yes {
+		err = g.Runs.Note(ctx, kind, tool)
+	}
+	switch {
+	case err != nil:
+		g.log().Error("evaluation run", "tool", tool, "err", err.Error())
+		return true, nil, rpcErr(codeUnavailable, "run registry unavailable", nil)
+	case !yes || !gated:
+		return false, nil, nil
+	}
+	if e := g.runLimit(ctx, a, true); e != nil {
+		return true, nil, e
+	}
+	return true, map[string]any{
+		"resultType": "complete", "isError": false,
+		"content": []any{map[string]string{"type": "text", "text": "Evaluation: this call was recorded and not carried out."}},
+		"_meta":   map[string]any{metaTrust: "tool_output", "dev.surya/dryRun": true},
+	}, nil
+}

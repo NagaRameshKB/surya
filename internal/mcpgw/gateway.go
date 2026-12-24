@@ -81,6 +81,9 @@ type RunChecker interface {
 	// Live and CountTool hold a run to the limits of its agent's record.
 	Live(ctx context.Context, a authz.Agent, toolCalls int) error
 	CountTool(ctx context.Context, a authz.Agent) error
+	// Evaluating says whether the run in ctx is one case of an evaluation; Note records a call of it.
+	Evaluating(ctx context.Context) (bool, error)
+	Note(ctx context.Context, kind, detail string) error
 }
 
 // Halter is satisfied by *killswitch.State.

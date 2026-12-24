@@ -157,7 +157,7 @@ func Build(ctx context.Context, cfg Config, d Deps) (*Built, error) {
 		b.Release.Routes(mux, d.Authn)
 		(&agents.Budgets{Registry: agentReg, Authz: az}).Routes(mux, d.Authn)
 		(&agents.Logins{Registry: agentReg, Authz: az, Issuer: cfg.OIDC.Issuer, KeyID: b.Release.KeyID, Key: b.Release.Key}).Routes(mux, d.Authn)
-		mountEval(cfg, d, az, b.Release, mux)
+		mountEval(cfg, d, az, b.Release, b.Runs, mux)
 	}
 	if d.Runs != nil {
 		b.HITL.OnDecision = d.Runs.Signal
