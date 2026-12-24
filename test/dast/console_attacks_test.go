@@ -33,7 +33,7 @@ func TestConsoleAPIAbuse(t *testing.T) {
 	at.consoleRun("globex", "globex-run", "globex secret plan")
 	paths := []string{
 		"/v1/runs", "/v1/runs/acme-run", "/v1/runs/acme-run/events", "/v1/metrics/summary",
-		"/v1/registry/tools", "/v1/registry/agents",
+		"/v1/registry/tools", "/v1/registry/agents", "/v1/registry/unregistered",
 	}
 	forged := "Bearer " + b64(map[string]string{"alg": "none"}) + "." + b64(map[string]any{"sub": "x"}) + "."
 	for _, p := range paths {

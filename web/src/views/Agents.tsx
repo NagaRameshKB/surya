@@ -1,5 +1,5 @@
-import { api, usd, type Agent } from "../api.ts";
-import { Badge, ErrorBox, Section, short, useLoad, when } from "../components.tsx";
+import { api, usd, type Agent, type Unregistered } from "../api.ts";
+import { Badge, ErrorBox, Section, short, Subject, useLoad, when } from "../components.tsx";
 
 const tone = { registered: "ok", unregistered: "warn", retired: "", unverified: "bad" } as const;
 
@@ -8,31 +8,34 @@ const tone = { registered: "ok", unregistered: "warn", retired: "", unverified: 
 export function Agents() {
   const agents = useLoad(() => api<{ agents: Agent[] }>("/v1/registry/agents"), []);
   return (
-    <Section title="Agents in this environment">
-      <ErrorBox error={agents.error} />
-      <p className="hint">
-        Each record comes from the agent&apos;s file in its team&apos;s repository. An environment that requires registration refuses every other agent and holds each one to its
-        record: its tools, its budget and its run limits. An environment that only reports lets agents work as before.
-      </p>
-      <table className="grid" data-testid="agents">
-        <thead>
-          <tr>
-            <th>Agent</th>
-            <th>Owner</th>
-            <th>Purpose</th>
-            <th>Tools</th>
-            <th>Budget and limits</th>
-            <th>Released from</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(agents.data?.agents ?? []).map((a) => (
-            <AgentRow key={a.agent} a={a} />
-          ))}
-        </tbody>
-      </table>
-      {agents.data?.agents.length === 0 ? <p className="empty">No agents have been released here.</p> : null}
-    </Section>
+    <>
+      <Section title="Agents in this environment">
+        <ErrorBox error={agents.error} />
+        <p className="hint">
+          Each record comes from the agent&apos;s file in its team&apos;s repository. An environment that requires registration refuses every other agent and holds each one to its
+          record: its tools, its budget and its run limits. An environment that only reports lets agents work as before.
+        </p>
+        <table className="grid" data-testid="agents">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Owner</th>
+              <th>Purpose</th>
+              <th>Tools</th>
+              <th>Budget and limits</th>
+              <th>Released from</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(agents.data?.agents ?? []).map((a) => (
+              <AgentRow key={a.agent} a={a} />
+            ))}
+          </tbody>
+        </table>
+        {agents.data?.agents.length === 0 ? <p className="empty">No agents have been released here.</p> : null}
+      </Section>
+      <UnregisteredLogins />
+    </>
   );
 }
 
@@ -94,5 +97,65 @@ function AgentRow({ a }: { a: Agent }) {
         </div>
       </td>
     </tr>
+  );
+}
+
+// UnregisteredLogins shows who acts here without a registered agent, so that an admin knows whom
+// requiring registration would stop, and gives each team a draft of its record.
+function UnregisteredLogins() {
+  const list = useLoad(() => api<Unregistered>("/v1/registry/unregistered"), []);
+  const u = list.data;
+  if (!u) return <ErrorBox error={list.error} />;
+  const open = u.agent_registration === "report";
+  return (
+    <Section title="Logins without a registered agent">
+      {open ? (
+        <p className="hint">
+          <Badge tone="warn">not required yet</Badge> This environment lets every login act. Once it requires registration, the logins below are refused.
+        </p>
+      ) : (
+        <p className="hint">This environment refuses these logins. They acted here in the last {u.window_days} days.</p>
+      )}
+      <table className="grid" data-testid="unregistered">
+        <thead>
+          <tr>
+            <th>Login</th>
+            <th>Names it used</th>
+            <th>Tools it called</th>
+            <th>Model calls</th>
+            <th>Last use</th>
+            <th>Draft record</th>
+          </tr>
+        </thead>
+        <tbody>
+          {u.logins.map((l) => (
+            <tr key={l.issuer + "#" + l.subject}>
+              <td>
+                <Subject sub={l.subject} />
+              </td>
+              <td>{l.agents.join(", ")}</td>
+              <td>
+                {l.tools.map((t) => (
+                  <div key={t}>
+                    <code>{t}</code>
+                  </div>
+                ))}
+              </td>
+              <td>
+                {l.model_calls} ({usd(l.spent_micro_usd)})
+              </td>
+              <td>{when(l.last_use)}</td>
+              <td>
+                <details>
+                  <summary>Show</summary>
+                  <pre>{l.draft}</pre>
+                </details>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {u.logins.length === 0 ? <p className="empty">Every login of the last {u.window_days} days belongs to a registered agent.</p> : null}
+    </Section>
   );
 }

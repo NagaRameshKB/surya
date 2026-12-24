@@ -96,9 +96,10 @@ done
 [[ "$(sed -n '/^on:/,/^permissions:/p' "$wf" | grep -E '^  [a-z_]+:' | tr -d ' :\n')" == scheduleworkflow_dispatch ]] &&
   ok "no pull request can start it" || ko "unexpected trigger"
 [[ "$(grep -c 'contents: write' "$wf")" == 1 ]] && job report | grep -q 'contents: write' && ok "only the report job can write" || ko "write permission outside report"
-grep -qE '^ollama/ollama:.+@sha256:[0-9a-f]{64} [a-z0-9.]+:[a-z0-9.]+$' <<<"$(scripts/compat-ollama.sh --print)" &&
+# [[ =~ ]] sees the whole output, so a second model name on its own line does not match.
+[[ "$(scripts/compat-ollama.sh --print)" =~ ^ollama/ollama:[^[:space:]]+@sha256:[0-9a-f]{64}\ [a-z0-9.]+:[a-z0-9.]+$ ]] &&
   ok "Ollama runs from the pinned compose image" || ko "Ollama image or model not found"
-grep -qE '^vllm/vllm-openai-cpu:.+@sha256:[0-9a-f]{64} [a-z0-9.-]+ ai/qwen3@sha256:[0-9a-f]{64}$' <<<"$(scripts/compat-vllm.sh --print)" &&
+[[ "$(scripts/compat-vllm.sh --print)" =~ ^vllm/vllm-openai-cpu:[^[:space:]]+@sha256:[0-9a-f]{64}\ [a-z0-9.-]+\ ai/qwen3@sha256:[0-9a-f]{64}$ ]] &&
   ok "vLLM and its model are pinned by digest" || ko "vLLM image or model not pinned"
 # Docker Hub answers with other bytes than the pinned ones: nothing may start.
 mkdir -p "$tmp/hub"

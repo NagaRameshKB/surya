@@ -14,9 +14,9 @@ within each section. Last updated: 2026-12-23.
   (PR #111): recorded tools only, run id and reviewed version required, offered functions
   checked. 2c merged (PR #112): each agent's own month and run budget, `max_run_minutes` and
   `max_tool_calls` end a run, `PUT /v1/agents/{name}/budget` lowers a month (migration 0019).
-  2d in review: `requires` in `domainpack.v1` for tools of other packs, refused after a change, affected agents
-  shown to the owner. Next: the list of unregistered logins (2e). Phases 1 to 5 should merge by about
-  22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
+  2d merged (PR #113): `requires` in `domainpack.v1` for tools of other packs, refused after a change, affected agents
+  shown to the owner. 2e in review: console list of logins without a registered agent, with a draft
+  record (migration 0020). Next: phase 3. Phases 1 to 5 should merge by about 22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22
   (`docs/design/compatibility-suite.md`): OpenAI, Gemini and Anthropic capped at $20 a month each,
@@ -26,12 +26,12 @@ within each section. Last updated: 2026-12-23.
   and opt-in MCP 2025-11-25 servers (`mcp_servers[].protocol`, one session per call). The nightly
   suite is `test/compat` + `.github/workflows/compat.yml` (runbook `docs/runbooks/compatibility.md`):
   all hosted models, Ollama and ten MCP servers pass on main since 2026-12-23. The first runs found
-  that models priced at 0 (the shipped Ollama configs) got HTTP 503; fixed (PR #108). vLLM (in
-  review) runs in its own job on a GitHub runner, without a GPU or AWS. Next: a run on main with
-  vLLM, then close #41.
-- **MCP servers from the console:** design proposed in `docs/design/mcp-server-requests.md` (request,
-  second-person approval, no restart; tools stay in Git), waiting for approval. Found while designing:
-  `mcp_endpoints` is checked only at release, so removing a URL does not stop calls to released tools.
+  that models priced at 0 (the shipped Ollama configs) got HTTP 503; fixed (PR #108). vLLM
+  (PR #114) runs without a GPU or AWS and passes on a GitHub runner; adding it broke how the Ollama
+  job finds its model, fixed next. Next: a run on main where every row passes, then close #41.
+- **MCP servers from the console:** design approved 2026-12-24 (`docs/design/mcp-server-requests.md`:
+  request, second-person approval, no restart; tools stay in Git). Part A (allowed URLs checked on every
+  call) in v0.2, in progress; parts B to D in v0.3, after agent registration phase 4.
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
   by the risk of the call it leads to (0.05 into a read); corpus grown to 27 attacks and 37

@@ -409,3 +409,11 @@ Fourth part, shared tools:
 - **Affected agents** come from those records: `POST /v1/releases/affected`, the promotion's answer and the
   audit record of the release. Dropping the tool counts as a change.
 - **Enforced only where required**, like the rest of the record.
+
+Fifth part, who is not registered yet:
+
+- **The list comes from the audit ledger** (`GET /v1/registry/unregistered`): the last 30 days of model
+  calls, tool calls and run registrations by logins that the gateways would not resolve to an agent.
+  Nothing is written during a call. People who used their own login are listed too.
+- **The draft** holds the names and tools that were seen. The fields only the team knows are empty, so it
+  does not validate until they are filled in.

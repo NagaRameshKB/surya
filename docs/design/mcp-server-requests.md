@@ -1,6 +1,7 @@
 # Design: request and connect MCP servers from the console
 
-Status: proposed; the PR review is the approval gate (Rule 22). No code until it is approved.
+Status: approved by Ram on 2026-12-24 (PR #118), decisions D1 to D3 as recommended: part A in v0.2,
+parts B to D in v0.3.
 Requested by Ram on 2026-12-23. Builds on `agent-registration.md` (PR #105) and overlaps with OSS-13,
 the MCP supply-chain shield ([#50](https://github.com/NagaRameshKB/surya/issues/50)).
 
