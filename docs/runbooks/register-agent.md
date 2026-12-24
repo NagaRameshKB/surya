@@ -4,7 +4,7 @@ Every agent has one record: who owns it, what it is for, which tools it may use 
 spend. The record is a file in the team's Git repository, released like any other change. Design:
 [agent-registration.md](../design/agent-registration.md).
 
-**What works today:** records, several teams per environment, the agent list in the console, a login
+**What works today:** records, several teams per environment, a security review before `prod`, the agent list in the console, a login
 per external agent, and environments that refuse everyone else and hold each agent to its recorded
 tools, budget and run limits.
 

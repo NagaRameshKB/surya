@@ -66,7 +66,7 @@ internal/httpx       shared HTTP hardening; internal/agentgw assembles surya-age
 internal/registry/regtest  signed pack-manifest fixtures (tests only)
 internal/runs        client runs (OSS-03): register, owner check for both gateways, finish
 internal/envmgr      org-defined environments (Rule 26 profile, budget, MCP allowlist, promote_from)
-internal/release     GitHub webhook + Actions OIDC ingest, signed bundles, promotion, rollback;
+internal/release     GitHub webhook + Actions OIDC ingest, signed bundles, promotion, review/ (what needs security), rollback;
                      bundle/ (canonical bundle), github/ (HMAC + OIDC checks), eval/ (EvalRun gate)
 internal/sandbox     reaper + kube.go (cluster deletion of sandbox pods / network policies)
 internal/sentinel    full-flow intent detectors; baseline/ (per-agent behaviour store), deteval/ (detection eval)
