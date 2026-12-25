@@ -1,6 +1,7 @@
 # Design: a business vocabulary for policies and approvals
 
-Status: proposed, for v0.3; waiting for Ram's approval. No code until then (Rule 22).
+Status: approved by Ram on 2026-12-25 (PR #127), decisions D1 to D4 as recommended: v0.3, rules only
+tighten.
 Requested by Ram on 2026-12-25. Builds on `agent-registration.md` (packs, reviews, signed records).
 
 In short: a domain pack may name the business things its tools act on, such as a refund, and say which
@@ -186,7 +187,7 @@ cost per call is measured in `test/bench`; it is not known yet.
 Sizes as in `v0.2-plan.md`: M 3 to 5 days, L 1 to 2 weeks; 2 to 4 weeks in all. A, B and C go in this order.
 Nothing here is needed for v0.2.
 
-## 9. Decisions for approval
+## 9. Decisions (approved as recommended)
 
 - **D1. May a rule let small writes through without a person?** Recommended: no, not in this design. Rules
   only tighten. Alternative: allow it up to a limit ("refunds under ₹500 run on their own"). It would save

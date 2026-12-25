@@ -42,8 +42,8 @@ within each section. Last updated: 2026-12-25.
 - **MCP servers from the console:** design approved 2026-12-24 (`docs/design/mcp-server-requests.md`:
   request, second-person approval, no restart; tools stay in Git). Part A (allowed URLs checked on every
   call) in v0.2, in review; parts B to D in v0.3, after agent registration phase 4.
-- **Business vocabulary (v0.3):** design proposed in `docs/design/business-vocabulary.md`, waiting for
-  approval: packs name what tools act on, rules on those values only tighten, approvers read business
+- **Business vocabulary (v0.3):** design approved 2026-12-25 (`docs/design/business-vocabulary.md`,
+  PR #127), not started: packs name what tools act on, rules on those values only tighten, approvers read business
   words. Found while designing: `policies/*.rego` listed in a pack are accepted but never loaded.
 - **OSS-07 sentinel false positives (#44):** design proposed in
   `docs/design/sentinel-false-positives.md`, waiting for approval. A new call order now weighs
