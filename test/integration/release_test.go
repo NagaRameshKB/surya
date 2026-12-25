@@ -79,7 +79,7 @@ func TestReleasePipeline(t *testing.T) {
 		s.register(env)
 		env.ExecuteWorkflow(eval.WorkflowName, s.bridge.evals[len(s.bridge.evals)-1])
 		var run release.EvalRun
-		if err := env.GetWorkflowResult(&run); err != nil || !run.Passed || run.CasesPassed != 2 || run.RedteamCaught != run.RedteamTotal {
+		if err := env.GetWorkflowResult(&run); err != nil || !run.Passed || run.CasesPassed != 4 || run.RedteamCaught != run.RedteamTotal {
 			t.Fatalf("eval %+v %v", run, err)
 		}
 	}

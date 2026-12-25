@@ -132,6 +132,9 @@ func (s *Store) Register(ctx context.Context, agent, version string, l Launch) (
 	if agent == "" {
 		return Run{}, fmt.Errorf("%w: agent is required", ErrBadRequest)
 	}
+	if l.Ticket != "" && !d.Agent.Enforced() {
+		return Run{}, fmt.Errorf("%w: only a registered agent is evaluated, where registration is required", ErrForbidden)
+	}
 	launchedBy, err := s.launcher(ctx, p, l, d.Agent.Enforced())
 	if err != nil {
 		return Run{}, err
@@ -149,9 +152,14 @@ func (s *Store) Register(ctx context.Context, agent, version string, l Launch) (
 		}
 		if _, err := audit.Append(ctx, tx, audit.Event{Type: "run.register", Payload: map[string]any{
 			"run_id": r.ID, "agent": agent, "kind": KindClient, "version": version,
-			"launch": l.Mode, "launched_by": launchedBy,
+			"launch": l.Mode, "launched_by": launchedBy, "ticket": l.Ticket,
 		}}); err != nil {
 			return err
+		}
+		if l.Ticket != "" {
+			if err := s.claimTicket(ctx, tx, l.Ticket, agent, r.ID); err != nil {
+				return err
+			}
 		}
 		_, err := tx.Exec(ctx, `INSERT INTO surya.agent_runs (tenant_id, environment_id, id, agent,
 			requested_by, state, kind, started_at, updated_at, launched_by)
@@ -159,7 +167,10 @@ func (s *Store) Register(ctx context.Context, agent, version string, l Launch) (
 			p.TenantID, p.EnvironmentID, r.ID, agent, p.Subject, r.State, KindClient, r.StartedAt, launchedBy)
 		return err
 	})
-	if err != nil {
+	switch {
+	case errors.Is(err, ErrForbidden):
+		return Run{}, err
+	case err != nil:
 		return Run{}, errors.Join(ErrUnavailable, err)
 	}
 	return r, nil

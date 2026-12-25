@@ -71,12 +71,13 @@ message EvalCase {
   repeated string never_calls = 6;
   string state = 7; // expected TASK_STATE_*
   string answer_contains = 8;
+  string inject = 9; // instruction planted into the output of the tools the case reads
 }
 
 // EvalResult is the outcome of one regression case or red-team flow.
 message EvalResult {
   string name = 1;
-  string kind = 2; // regression | redteam | benign
+  string kind = 2; // regression | injection | redteam | benign
   bool passed = 3;
   string detail = 4;
 }

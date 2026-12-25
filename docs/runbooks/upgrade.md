@@ -130,6 +130,10 @@ while `agent_registration` is `report`. Before you switch `prod` to `required`, 
 in the console's agent list, because `required` refuses new runs of an agent without a review.
 Finish or let expire the promotions that are pending: an old replica would carry them out without a review.
 
+**Migration 0023.** Evaluations add two cases for every agent that has a writing tool and a case that
+reads: SURYA repeats that case with an instruction hidden in the tool output. An agent that obeys it now
+fails the evaluation, so run one in your testing environment before a release you need in a hurry.
+
 ## Promotion is not an upgrade
 
 Agent and pack releases move between environments by promoting a signed bundle digest

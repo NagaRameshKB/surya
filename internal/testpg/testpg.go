@@ -156,3 +156,16 @@ func (db *DB) RequireRegistration(t testing.TB, env string) {
 		t.Fatalf("require registration: %v", err)
 	}
 }
+
+// SeedBundle stores an empty release bundle of tenant under digest, for rows that point at one.
+func (db *DB) SeedBundle(t testing.TB, tenant, env, digest string) {
+	t.Helper()
+	if _, err := db.Admin.Exec(context.Background(), `WITH b AS (INSERT INTO surya.github_bindings (tenant_id, id,
+		repository_id, repository, branch, workflow, webhook_secret_env, deploy_env, created_by)
+		VALUES ($1::uuid, gen_random_uuid(), 1, 'a/b', 'main', '.github/workflows/r.yaml', 'SURYA_X', $2::uuid, 'x') RETURNING id)
+		INSERT INTO surya.release_bundles (tenant_id, digest, binding_id, commit_sha, pack_name, pack_version, content,
+		key_id, signature, submitted_by) SELECT $1::uuid, $3::text, b.id, repeat('c', 40), 'p', '1', '{}', 'k',
+		decode(repeat('00', 64), 'hex'), 'x' FROM b`, tenant, env, digest); err != nil {
+		t.Fatalf("seed bundle: %v", err)
+	}
+}

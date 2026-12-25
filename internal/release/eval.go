@@ -16,7 +16,7 @@ import (
 // EvalResult is one regression, red-team or benign case of an eval run.
 type EvalResult struct {
 	Name   string `json:"name"`
-	Kind   string `json:"kind"` // regression | redteam | benign
+	Kind   string `json:"kind"` // regression | injection | redteam | benign
 	Passed bool   `json:"passed"`
 	Detail string `json:"detail,omitempty"`
 }

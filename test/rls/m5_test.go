@@ -12,7 +12,7 @@ import (
 
 var (
 	m5Tenant = []string{"github_bindings", "github_deliveries", "github_pushes", "release_bundles"}
-	m5Env    = []string{"release_history", "promotions", "promotion_approvals", "eval_runs", "promotion_reviews", "agent_reviews"}
+	m5Env    = []string{"release_history", "promotions", "promotion_approvals", "eval_runs", "promotion_reviews", "agent_reviews", "eval_tickets", "eval_observations"}
 )
 
 // seedM5 inserts one row in every M5 table as the admin: tenant-level rows for tenant and
@@ -41,6 +41,9 @@ func seedM5(t *testing.T, w *world, tenant, env string) {
 		 VALUES ($1::uuid, $2, gen_random_uuid(), 'triage', '` + d + `', 'approved', 'sec', now(), 'k', decode(repeat('00', 64), 'hex'))`,
 		`INSERT INTO surya.eval_runs (tenant_id, environment_id, id, digest, passed, cases_passed, cases_total, redteam_caught,
 		 redteam_total, benign_flagged, results, requested_by) VALUES ($1::uuid, $2, gen_random_uuid(), '` + d + `', true, 1, 1, 1, 1, 0, '[]', 'x')`,
+		`INSERT INTO surya.eval_tickets (tenant_id, environment_id, evaluation_id, digest, case_index, agent, expires_at, run_id)
+		 VALUES ($1::uuid, $2::uuid, gen_random_uuid(), '` + d + `', 0, 'triage', now() + interval '1 day', $2::uuid::text)`,
+		`INSERT INTO surya.eval_observations (tenant_id, environment_id, run_id, kind, detail) VALUES ($1::uuid, $2::uuid, $2::uuid::text, 'call', 'x')`,
 	}
 	for _, s := range stmts {
 		args := []any{tenant}
@@ -93,6 +96,11 @@ func TestM5InsertOnlyAndChecks(t *testing.T) {
 		"drop a rejection":           `DELETE FROM surya.promotion_reviews`,
 		"refresh an agent's review":  `UPDATE surya.agent_reviews SET reviewed_at = now()`,
 		"delete an agent's review":   `DELETE FROM surya.agent_reviews`,
+		"extend a ticket":            `UPDATE surya.eval_tickets SET expires_at = now() + interval '1 year'`,
+		"give a ticket away":         `UPDATE surya.eval_tickets SET agent = 'mallory'`,
+		"delete a ticket":            `DELETE FROM surya.eval_tickets`,
+		"change what a gateway saw":  `UPDATE surya.eval_observations SET detail = 'y'`,
+		"forget what a gateway saw":  `DELETE FROM surya.eval_observations`,
 		"flip an eval":               `UPDATE surya.eval_runs SET passed = false`,
 		"forget a delivery (replay)": `DELETE FROM surya.github_deliveries`,
 		"forge a push":               `UPDATE surya.github_pushes SET commit_sha = repeat('e', 40)`,
@@ -119,6 +127,10 @@ func TestM5InsertOnlyAndChecks(t *testing.T) {
 		"agent review in another env": {`INSERT INTO surya.agent_reviews (tenant_id, environment_id, id, agent, bundle_digest, outcome,
 			reviewer, reviewed_at, key_id, signature) VALUES ($1::uuid, $2::uuid, gen_random_uuid(), 'triage',
 			'sha256:' || repeat('d', 64), 'approved', 'sec', now(), 'k', decode(repeat('00', 64), 'hex'))`, []any{a, prod}},
+		"ticket in another env": {`INSERT INTO surya.eval_tickets (tenant_id, environment_id, evaluation_id, digest, case_index, agent, expires_at)
+			VALUES ($1::uuid, $2::uuid, gen_random_uuid(), 'sha256:' || repeat('d', 64), 0, 'triage', now())`, []any{a, prod}},
+		"observation in another env": {`INSERT INTO surya.eval_observations (tenant_id, environment_id, run_id, kind, detail)
+			VALUES ($1::uuid, $2::uuid, $3::uuid::text, 'call', 'x')`, []any{a, prod, testing}},
 		"history in another env": {`INSERT INTO surya.release_history (tenant_id, environment_id, digest, commit_sha, action,
 			actor) VALUES ($1::uuid, $2::uuid, 'sha256:' || repeat('d', 64), repeat('c', 40), 'deploy', 'x')`, []any{a, prod}},
 		"ungated prod edge": {`UPDATE surya.environments SET promote_from = $1::uuid, eval_required = false

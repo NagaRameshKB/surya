@@ -10,7 +10,7 @@ import (
 
 // Routes registers the client-run API on mux behind authn:
 //
-//	POST /v1/runs               {"agent"?, "version"?, "launch"?: "person" | "service"} -> {"run_id", "agent", "state", "started_at"}
+//	POST /v1/runs               {"agent"?, "version"?, "launch"?: "person" | "service", "ticket"?} -> {"run_id", "agent", "state", "started_at"}
 //	POST /v1/runs/{id}/finish   {"outcome": "completed" | "failed"}
 func (s *Store) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler) {
 	mux.Handle("POST /v1/runs", authn(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -18,12 +18,13 @@ func (s *Store) Routes(mux *http.ServeMux, authn func(http.Handler) http.Handler
 			Agent   string `json:"agent"`
 			Version string `json:"version"`
 			Launch  string `json:"launch"`
+			Ticket  string `json:"ticket"`
 		}
 		if err := httpx.DecodeJSON(w, r, 4096, &body); err != nil {
 			httpx.WriteJSON(w, http.StatusBadRequest, errBody("invalid request"))
 			return
 		}
-		run, err := s.Register(r.Context(), body.Agent, body.Version, Launch{body.Launch, r.Header.Get(LaunchedByHeader)})
+		run, err := s.Register(r.Context(), body.Agent, body.Version, Launch{Mode: body.Launch, Token: r.Header.Get(LaunchedByHeader), Ticket: body.Ticket})
 		if err != nil {
 			writeErr(w, err)
 			return

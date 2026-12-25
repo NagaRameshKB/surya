@@ -19,9 +19,11 @@ within each section. Last updated: 2026-12-24.
   list of logins without a registered agent, with a draft record (migration 0020). 3a merged (PR #119):
   off switch per agent (`POST /v1/halts/agents/{name}`, bucket `surya_halt_agents`), resumed only by
   a second person. 3b merged (PR #121): `launch` on `POST /v1/runs`, launcher and
-  operators cannot decide the agent's approvals (migration 0021). Phase 4a in review: security
-  review of production releases, rejection (role `security_reviewer`, migration 0022). 4b in review: yearly renewal,
-  `prod` refuses new runs of agents without a review in force. Next: 4c external evaluations. Phases 1 to 5 should merge by about
+  operators cannot decide the agent's approvals (migration 0021). Phase 4a merged (PR #123): security
+  review of production releases, rejection (role `security_reviewer`, migration 0022). 4b merged (PR #123): yearly renewal,
+  `prod` refuses new runs of agents without a review in force. 4c in review: external agents are evaluated with
+  one ticket per case, graded from what the gateways saw (migration 0023). 4d in review: `inject` in
+  evaluation cases, and two planted instructions for every agent that can write. Next: phase 5. Phases 1 to 5 should merge by about
   22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
   `docs/requirements/v0.2-plan.md`.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22

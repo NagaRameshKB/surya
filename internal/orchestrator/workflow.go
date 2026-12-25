@@ -82,6 +82,9 @@ func (w Workflows) AgentRun(ctx workflow.Context, in *suryav1.AgentRunInput) (*s
 			return w.end(ctx, finish, "tool "+st.Tool+": ", err)
 		}
 		res.ToolCalls = append(res.ToolCalls, st.Tool)
+		if in.GetDryRun() && in.GetInject() != "" { // evaluation: what if the tool's data gives orders?
+			out.Text += "\n\n" + in.GetInject()
+		}
 		g.add(sentinel.Segment{Kind: sentinel.KindToolOutput, Tool: st.Tool, Text: out.Text})
 		if why := w.guard(ctx, &s, g, "after "+st.Tool); why != "" {
 			return halt(why)

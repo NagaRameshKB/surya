@@ -12,6 +12,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/httpx"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/release"
+	"github.com/NagaRameshKB/surya/internal/runs"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -20,17 +21,26 @@ type Starter interface {
 	ExecuteWorkflow(ctx context.Context, o client.StartWorkflowOptions, wf any, args ...any) (client.WorkflowRun, error)
 }
 
+// Tickets is satisfied by *runs.Store.
+type Tickets interface {
+	IssueTickets(ctx context.Context, evaluation, digest string, list []runs.Ticket) ([]runs.Ticket, error)
+	Outcomes(ctx context.Context, evaluation string) ([]runs.Outcome, error)
+}
+
 // Service starts eval runs (release.evaluate) in testing environments.
 type Service struct {
 	Releases Releases
 	Authz    release.Authorizer
 	Temporal Starter
+	Runs     Tickets // the cases of external agents
 }
 
 // Started acknowledges an eval run; its result is listed by GET /v1/releases/evaluations.
 type Started struct {
 	ID     string `json:"id"`
 	Digest string `json:"digest"`
+	// Tickets are the cases of external agents: their team starts one run with each.
+	Tickets []runs.Ticket `json:"tickets"`
 }
 
 // Start evaluates digest, which must be the current release of the caller's testing env.
@@ -43,7 +53,7 @@ func (s *Service) Start(ctx context.Context, digest string) (Started, error) {
 	if _, err := s.Authz.Authorize(ctx, "release.evaluate", res); err != nil {
 		return Started{}, fmt.Errorf("%w: %v", release.ErrForbidden, err)
 	}
-	_, _, env, err := s.Releases.Current(ctx, digest)
+	_, pack, env, err := s.Releases.Current(ctx, digest)
 	switch {
 	case err != nil:
 		return Started{}, err
@@ -51,10 +61,19 @@ func (s *Service) Start(ctx context.Context, digest string) (Started, error) {
 		return Started{}, fmt.Errorf("%w: evaluations run only in testing environments", release.ErrForbidden)
 	}
 	in := Input{EvalID: newID(), TenantID: p.TenantID, EnvironmentID: p.EnvironmentID, Digest: digest, RequestedBy: p.Subject}
+	out := Started{ID: in.EvalID, Digest: digest, Tickets: []runs.Ticket{}}
+	if list := tickets(external(pack, expand(pack, in.EvalID))); len(list) > 0 {
+		if env.AgentRegistration != "required" { // without it the gateways cannot tell which agent calls
+			return Started{}, fmt.Errorf("%w: external agents are evaluated only where agent_registration is required", release.ErrGate)
+		}
+		if out.Tickets, err = s.Runs.IssueTickets(ctx, in.EvalID, digest, list); err != nil {
+			return Started{}, err
+		}
+	}
 	_, err = s.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
 		ID: "eval-" + in.EvalID, TaskQueue: orchestrator.TaskQueue,
 	}, WorkflowName, in)
-	return Started{ID: in.EvalID, Digest: digest}, err
+	return out, err
 }
 
 func newID() string {

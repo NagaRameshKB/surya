@@ -200,6 +200,12 @@ func (s *releaseSlice) do(method, path, body string, hdr map[string]string) (int
 // the test MCP server (an edit like any developer's, still covered by CODEOWNERS).
 func (s *releaseSlice) bundleFor(commit, prompt string) []byte {
 	s.t.Helper()
+	return s.bundleWith(commit, func(files map[string][]byte) { files["prompts/triage.md"] = []byte(prompt) })
+}
+
+// bundleWith is bundleFor with any edit of the pack's files.
+func (s *releaseSlice) bundleWith(commit string, edit func(map[string][]byte)) []byte {
+	s.t.Helper()
 	files, err := bundle.FromRepo(os.DirFS("../.."), packPath)
 	if err != nil {
 		s.t.Fatal(err)
@@ -207,7 +213,7 @@ func (s *releaseSlice) bundleFor(commit, prompt string) []byte {
 	for _, f := range []string{"tools/read-metrics.yaml", "tools/restart-service.yaml"} {
 		files[f] = []byte(strings.Replace(string(files[f]), "https://mcp.demo-ops.internal/mcp", s.upURL+"/mcp", 1))
 	}
-	files["prompts/triage.md"] = []byte(prompt)
+	edit(files)
 	b, err := bundle.New(ghRepoID, ghRepo, commit, packPath, files)
 	if err != nil {
 		s.t.Fatal(err)

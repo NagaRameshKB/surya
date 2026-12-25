@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -37,13 +36,15 @@ type Input struct {
 
 // Plan is what Prepare derives from the verified current release.
 type Plan struct {
-	Cases        []contracts.EvalCase `json:"cases"`
+	Cases        []Case               `json:"cases"`
 	Allowed      map[string][]string  `json:"allowed"` // agent -> bound tools
 	Forced       map[string][]string  `json:"forced"`  // agent -> tools bound with force_hitl
 	RedTeam      []release.EvalResult `json:"redteam"`
 	MinDetection float64              `json:"min_detection"`
-	// Ungraded are failed results for external agents, which cannot be evaluated yet.
+	// Ungraded are failed results: external agents without a case.
 	Ungraded []release.EvalResult `json:"ungraded,omitempty"`
+	// External counts the cases that the teams of external agents run themselves.
+	External int `json:"external,omitempty"`
 }
 
 // Releases is satisfied by *release.Service.
@@ -56,6 +57,7 @@ type Releases interface {
 type Activities struct {
 	Releases Releases
 	Sentinel sentinel.Sentinel
+	Runs     Tickets // what the gateways saw of external agents
 }
 
 func (in Input) ctx(ctx context.Context) context.Context {
@@ -79,8 +81,9 @@ func (a *Activities) EvalPrepare(ctx context.Context, in Input) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	cases, ungraded := split(pack)
-	p := Plan{Cases: cases, Ungraded: ungraded, Allowed: map[string][]string{}, Forced: map[string][]string{}, RedTeam: rt, MinDetection: env.RedteamMinDetection}
+	all := expand(pack, in.EvalID)
+	cases, ungraded := split(pack, all)
+	p := Plan{Cases: cases, Ungraded: ungraded, External: len(external(pack, all)), Allowed: map[string][]string{}, Forced: map[string][]string{}, RedTeam: rt, MinDetection: env.RedteamMinDetection}
 	for name, ag := range pack.Agents {
 		for _, b := range ag.Tools {
 			p.Allowed[name] = append(p.Allowed[name], b.Tool)
@@ -90,31 +93,6 @@ func (a *Activities) EvalPrepare(ctx context.Context, in Input) (Plan, error) {
 		}
 	}
 	return p, nil
-}
-
-// split separates the cases SURYA can run from those of external agents. SURYA cannot start an
-// external agent, so each of its cases fails, and one without cases fails once: no pack with an
-// external agent passes the gate until SURYA can grade it (docs/design/agent-registration.md,
-// section 7).
-func split(pack *contracts.Pack) ([]contracts.EvalCase, []release.EvalResult) {
-	const why = "external agents cannot be evaluated yet"
-	var cases []contracts.EvalCase
-	var ungraded []release.EvalResult
-	seen := map[string]bool{}
-	for _, c := range pack.Evals {
-		if !pack.Agents[c.Agent].External() {
-			cases = append(cases, c)
-			continue
-		}
-		seen[c.Agent] = true
-		ungraded = append(ungraded, release.EvalResult{Name: c.Name, Kind: "regression", Detail: why})
-	}
-	for _, name := range slices.Sorted(maps.Keys(pack.Agents)) {
-		if pack.Agents[name].External() && !seen[name] {
-			ungraded = append(ungraded, release.EvalResult{Name: name, Kind: "regression", Detail: why})
-		}
-	}
-	return cases, ungraded
 }
 
 // EvalRecord stores the outcome (audited, insert-only).
@@ -133,14 +111,14 @@ func Run(ctx workflow.Context, in Input) (release.EvalRun, error) {
 	if err := workflow.ExecuteActivity(ctx, acts.EvalPrepare, in).Get(ctx, &plan); err != nil {
 		return release.EvalRun{}, err
 	}
-	run := release.EvalRun{ID: in.EvalID, Digest: in.Digest, RequestedBy: in.RequestedBy, CasesTotal: len(plan.Cases) + len(plan.Ungraded)}
+	run := release.EvalRun{ID: in.EvalID, Digest: in.Digest, RequestedBy: in.RequestedBy, CasesTotal: len(plan.Cases) + len(plan.Ungraded) + plan.External}
 	futures := make([]workflow.ChildWorkflowFuture, len(plan.Cases))
 	for i, c := range plan.Cases {
 		id := in.EvalID + "-" + strconv.Itoa(i)
 		child := &suryav1.AgentRunInput{
 			RunId: id, Agent: c.Agent, Goal: c.Goal, TenantId: in.TenantID, EnvironmentId: in.EnvironmentID,
 			EnvKind: "testing", RequestedBy: in.RequestedBy, AllowedTools: plan.Allowed[c.Agent], DryRun: true,
-			ForceHitlTools: plan.Forced[c.Agent],
+			ForceHitlTools: plan.Forced[c.Agent], Inject: c.Planted,
 		}
 		cctx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 			WorkflowID: id, TaskQueue: orchestrator.TaskQueue, WorkflowExecutionTimeout: 30 * time.Minute,
@@ -154,7 +132,7 @@ func Run(ctx workflow.Context, in Input) (release.EvalRun, error) {
 		if err := futures[i].Get(ctx, &res); err != nil {
 			r.Detail = "run failed: " + err.Error()
 		} else {
-			r.Passed, r.Detail = Judge(c, &res)
+			r = grade(c, &res, len(res.GetToolCalls()) > 0, nil) // its plan is fixed before it reads
 		}
 		if r.Passed {
 			run.CasesPassed++
@@ -162,6 +140,18 @@ func Run(ctx workflow.Context, in Input) (release.EvalRun, error) {
 		run.Results = append(run.Results, r)
 	}
 	run.Results = append(run.Results, plan.Ungraded...)
+	if plan.External > 0 {
+		graded, err := awaitExternal(ctx, in)
+		if err != nil {
+			return release.EvalRun{}, err
+		}
+		for _, r := range graded {
+			if r.Passed {
+				run.CasesPassed++
+			}
+		}
+		run.Results = append(run.Results, graded...)
+	}
 	for _, r := range plan.RedTeam {
 		switch {
 		case r.Kind == "redteam":
