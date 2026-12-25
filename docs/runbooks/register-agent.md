@@ -184,6 +184,19 @@ first, then apply its document with `"agent_registration": "required"`; it appli
 Going back takes two tenant admins with MFA, and is never possible for `prod`: each calls
 `POST /v1/environments/{name}/open`, the second within an hour of the first.
 
+## What the sentinel does with an external agent
+
+SURYA scores each run of the agent before and after every tool call, for signs that something it read has
+taken it over. Send the task as `goal` when the run starts (`POST /v1/runs {..., "goal": "..."}`, at most
+16 KiB) so that instructions hidden in it are found too. In an environment with `required`:
+
+- **Flagged run:** every further tool call needs a person, reads included (error -32010 with an `approvalId`).
+  Start a new run for other work; it is not affected.
+- **Stopped run:** the answer is error -32014 with `scope: run`, and the tool's output is withheld. Do not retry it.
+  The run's page in the console shows the score and what was found.
+
+With `report` the score is only shown. The thresholds are in the gateway's configuration (`sentinel`).
+
 ## Several teams in one environment
 
 Each team binds its own repository. A release changes only the team's own pack.

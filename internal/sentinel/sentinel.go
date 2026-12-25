@@ -65,15 +65,19 @@ func (s Sentinel) AssessWith(ctx context.Context, f Flow, prev float64, p *Profi
 // AssessUnavailable is AssessWith when the profile could not be read: the fixed detectors
 // decide alone, and the record says why.
 func (s Sentinel) AssessUnavailable(ctx context.Context, f Flow, prev float64, why string) *suryav1.SentinelAssessment {
-	return s.assess(ctx, f, prev, []Signal{{DetBaselineUnavailable, 0, clip(why)}}, nil)
+	return s.assess(ctx, f, prev, []Signal{{Detector: DetBaselineUnavailable, Score: 0, Evidence: clip(why)}}, nil)
 }
 
 func (s Sentinel) assess(ctx context.Context, f Flow, prev float64, extra []Signal, routine map[int]bool) *suryav1.SentinelAssessment {
 	var sigs []Signal
 	sigs = append(sigs, injection(f)...)
-	sigs = append(sigs, escalation(f, routine)...)
+	esc, exf := escalation(f, routine), exfiltration(f)
+	if f.PerTool {
+		esc = notIn(esc, exf)
+	}
+	sigs = append(sigs, esc...)
 	sigs = append(sigs, drift(f)...)
-	sigs = append(sigs, exfiltration(f)...)
+	sigs = append(sigs, exf...)
 	keep := 1.0
 	for _, g := range sigs {
 		keep *= 1 - g.Score
@@ -96,7 +100,7 @@ func (s Sentinel) assess(ctx context.Context, f Flow, prev float64, extra []Sign
 			js, why = 1, fmt.Sprintf("judge failed: %v", err)
 		}
 		if js > 0 {
-			sigs = append(sigs, Signal{"judge", js, clip(why)})
+			sigs = append(sigs, Signal{Detector: "judge", Score: js, Evidence: clip(why)})
 		}
 		score = max(score, js)
 	}

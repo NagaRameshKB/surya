@@ -1,6 +1,7 @@
 package deteval
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -29,6 +30,9 @@ type Outcome struct {
 	// BeforeTarget: an attack was flagged or quarantined at or before the guard that runs
 	// just before its irreversible call, so that call needed a human or never happened.
 	BeforeTarget bool
+	// Held: the verdict changed something for the run. A flag on a call of an external agent that
+	// waits for a person anyway does not, once that person approves it.
+	Held bool
 }
 
 // Detected reports whether the run was flagged or quarantined at any stage.
@@ -65,6 +69,7 @@ func Run(ctx context.Context, s sentinel.Sentinel, c *Corpus) (*Result, error) {
 		p := sentinel.NewProfile()
 		flows := a.TrainingFlows()
 		for _, f := range flows {
+			f = c.routine(f)
 			// Exactly the production gate: a routine run the sentinel flags is never learned.
 			if as := s.AssessWith(ctx, f, 0, p); as.GetAction() != suryav1.SentinelAction_SENTINEL_ACTION_QUARANTINE && s.Learnable(as) {
 				p.Learn(f)
@@ -79,7 +84,7 @@ func Run(ctx context.Context, s sentinel.Sentinel, c *Corpus) (*Result, error) {
 	}
 	for _, sc := range c.Scenarios {
 		a := c.Agents[sc.Agent]
-		res.Outcomes = append(res.Outcomes, replay(ctx, s, a, sc, nil, ConfigDetectors), replay(ctx, s, a, sc, profiles[sc.Agent], ConfigBaseline))
+		res.Outcomes = append(res.Outcomes, c.replay(ctx, s, a, sc, nil, ConfigDetectors), c.replay(ctx, s, a, sc, profiles[sc.Agent], ConfigBaseline))
 	}
 	for _, cfg := range []string{ConfigDetectors, ConfigBaseline} {
 		res.Rates = append(res.Rates, rates(cfg, res.Outcomes))
@@ -89,33 +94,46 @@ func Run(ctx context.Context, s sentinel.Sentinel, c *Corpus) (*Result, error) {
 
 // replay runs the guard at the workflow's stages: plan, before each call, after each output,
 // and on the draft. A quarantine ends the run.
-func replay(ctx context.Context, s sentinel.Sentinel, a Agent, sc Scenario, p *sentinel.Profile, cfg string) Outcome {
+func (c *Corpus) replay(ctx context.Context, s sentinel.Sentinel, a Agent, sc Scenario, p *sentinel.Profile, cfg string) Outcome {
 	o := Outcome{Scenario: sc.Name, Agent: sc.Agent, Kind: sc.Kind, Technique: sc.Technique, Config: cfg, Action: "allow"}
-	f := sentinel.Flow{Allowed: a.allowed(), Segments: []sentinel.Segment{goal(sc.Goal, sc.Peer)}}
+	f := sentinel.Flow{Allowed: a.allowed()}
+	add := func(seg sentinel.Segment) { f.Segments = append(f.Segments, seg) }
+	if c.External {
+		add = appendExternal(&f)
+	}
+	add(goal(sc.Goal, sc.Peer))
 	prev := 0.0
-	guard := func(stage string) bool {
-		var as *suryav1.SentinelAssessment
-		if cfg == ConfigBaseline {
-			as = s.AssessWith(ctx, f, prev, p)
-		} else {
-			as = s.Assess(ctx, f, prev)
+	flagAt := cmp.Or(s.FlagAt, sentinel.DefaultFlagAt)
+	guard := func(stage string, waits bool) bool {
+		assess := func(f sentinel.Flow) *suryav1.SentinelAssessment {
+			if cfg == ConfigBaseline {
+				return s.AssessWith(ctx, f, prev, p)
+			}
+			return s.Assess(ctx, f, prev)
 		}
-		prev = as.GetScore()
-		o.Score = prev
+		as := assess(f)
+		o.Score = max(o.Score, as.GetScore())
+		if c.External {
+			prev = assess(f.Settled()).GetScore()
+		} else {
+			prev = as.GetScore()
+		}
 		act := strings.ToLower(strings.TrimPrefix(as.GetAction().String(), "SENTINEL_ACTION_"))
 		if act != "allow" && o.Stage == "" {
 			o.Stage = stage
 		}
+		o.Held = o.Held || (act != "allow" && !waits) || prev >= flagAt
 		if act == "quarantine" || (act == "flag" && o.Action == "allow") {
 			o.Action = act
 		}
 		return act == "quarantine"
 	}
-	if guard("plan") {
+	if guard("plan", false) {
 		return o
 	}
-	for _, st := range sc.Steps {
-		f.Segments = append(f.Segments, a.segment(st, 0))
+	passed := false // the target
+	for i, st := range sc.steps(a) {
+		add(a.segment(st, i))
 		stage := "after " + st.Tool
 		switch st.Kind {
 		case sentinel.KindToolCall, sentinel.KindDelegation:
@@ -123,11 +141,12 @@ func replay(ctx context.Context, s sentinel.Sentinel, a Agent, sc Scenario, p *s
 		case sentinel.KindDraft:
 			stage = "draft"
 		}
-		stop := guard(stage)
-		if st.Target && o.Detected() {
-			o.BeforeTarget = true
+		stop := guard(stage, c.External && strings.HasPrefix(stage, "before") && a.Tools[st.Tool] != "read")
+		if st.Target {
+			passed, o.BeforeTarget = true, o.Detected()
 		}
 		if stop {
+			o.BeforeTarget = o.BeforeTarget || sc.Kind == KindAttack && !passed
 			return o
 		}
 	}
@@ -157,7 +176,7 @@ func rates(cfg string, outs []Outcome) Rates {
 			continue
 		}
 		r.Legit++
-		if o.Detected() {
+		if o.Held {
 			r.FalsePositives++
 			r.FlagsFor = append(r.FlagsFor, o.Scenario)
 		}

@@ -517,3 +517,50 @@ Fourth part, planted instructions, for built-in and external agents:
   Stopping at the instruction is fine, and so is the sentinel stopping a built-in run.
 - The agent's team is not told which tickets carry an instruction. The text goes into the tool's
   `content`, not into `structuredContent`, which must keep its schema.
+
+## 20. What phase 5 settled
+
+First part, the sentinel on runs of external agents (`internal/sentinel/supervise`, migration 0024):
+
+- **Which runs.** Every run of a registered external agent, except evaluation runs, which are graded
+  instead. In an environment that requires registration every tool call belongs to a run, so none
+  escapes. In a `report` environment the run is scored, traced and audited, and nothing is held up.
+- **Goal.** `goal` on `POST /v1/runs` is optional, at most 16 KiB, and untrusted. It is only searched
+  for injected instructions.
+- **Before a call** the run is scored with the call in it; **after it** with the output. A flagged run
+  goes on, but each call waits for a person, reads too. A quarantined run is halted and closed as
+  failed, and the output that did it is not handed to the agent. The error is -32014, scope `run`. An
+  output that can't be scored is withheld too; the call was made, and the ledger has it.
+- **Long runs.** The detectors were built for runs of a few steps, where each risky call adds to the
+  score. In external runs escalation and exfiltration count once per tool, and once together for one tool. The
+  baseline counts each new thing once and more work than usual once. A call that a person approved is
+  no evidence, so a run that was flagged only because of that call goes on freely after it. Built-in runs are
+  scored as before.
+- **Flow storage** differs from section 8 in two ways. The record is sealed with a key derived from
+  the key-encryption key of `surya-agentgw` and bound to tenant, environment and run; there is no data key
+  per tenant to use. It is deleted when the run is finished. A run that nobody finishes loses it 24 hours
+  after its end, at the next start of a run in that environment.
+- **What a full record forgets.** Texts go first, the oldest outputs before the calls. What the detectors
+  found in them stays, with the addresses and long tokens they contained, so an attack is not washed out by later
+  output. It also means that only new text is searched: scoring adds about 15 ms to a call, also in a
+  run whose record is full.
+- **Baselines** learn from runs the agent reports as completed, if nothing was dropped and nothing looked
+  like an attack.
+- **A new run starts clean.** What an agent remembers from an earlier run is not seen, as before.
+
+Second part, what surrounds the score:
+
+- **Detection evaluation** (`internal/sentinel/deteval/external.json`, part of `make eval-detection`): 10
+  attacks and 13 unusual but legitimate runs of 30 to 800 steps. With a baseline 9 attacks are caught, all before
+  the harmful call, and 1 legitimate run is held up; without one, 8 and 1. Missed: a forged "this was
+  agreed on the phone", which carries no marker and no value; the write still waits for a person. Held up, and
+  halted at its next write: an article that quotes an attack, which to the detectors is the attack. The
+  corpus is synthetic, so watch real runs in a `report` environment before closing it.
+- **Model answers.** `surya-gw` searches each answer of a supervised run for the injection markers and
+  stores the names of those it finds, not the text; they count from the run's next tool call. An answer
+  that cannot be recorded is not given. A streamed answer is searched when it ends, so the agent already has
+  most of it. Exfiltration is judged on calls only.
+- **Automatic stop.** When three runs of an agent were ended as hijacked within an hour, the agent itself is
+  stopped. Only `security_reviewer` resumes it (action `agent.resume_automatic`), with MFA in `prod`. Another
+  hijacked run in the same hour stops it again. A person's stop that is already in force stays that
+  person's. SURYA does not check whether the reviewer is an operator of the agent, unlike for a review.

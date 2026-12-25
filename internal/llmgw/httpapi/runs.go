@@ -29,8 +29,9 @@ func (h *chat) clientRun(ctx context.Context, id string) (context.Context, error
 	}
 }
 
-// answered lets the run registry note a model's answer, which it does for evaluation runs. An
-// answer that cannot be noted is not given, or the evaluation would miss it.
+// answered lets the run registry see a model's answer: it notes it for an evaluation run, and tells
+// the sentinel of an external agent's run what it looks like. An answer that cannot be noted is
+// not given, or they would miss it.
 func (h *chat) answered(ctx context.Context, text string) error {
 	if h.runs == nil || tenancy.RunFrom(ctx) == "" {
 		return nil

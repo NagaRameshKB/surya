@@ -2,8 +2,12 @@ package runs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
+
+	"github.com/NagaRameshKB/surya/internal/authz"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
 )
 
@@ -17,8 +21,35 @@ const (
 const LaunchedByHeader = "X-Surya-Launched-By"
 
 // Launch is what a client says about why a run starts: who started it, and the ticket if it is
-// one case of an evaluation.
-type Launch struct{ Mode, Token, Ticket string }
+// one case of an evaluation. Goal is what it is to do, for the sentinel: untrusted text.
+type Launch struct{ Mode, Token, Ticket, Goal string }
+
+// maxGoal bounds a stated goal, in bytes.
+const maxGoal = 16 << 10
+
+// Watcher follows the runs of external agents (internal/sentinel/supervise).
+type Watcher interface {
+	Started(ctx context.Context, a authz.Agent, goal string) error
+	Finished(ctx context.Context, agent, runID, state string)
+}
+
+// mark tells the sentinel what a model's answer in the run in ctx looks like; it counts at the
+// run's next tool call. Only the names of the detectors are kept, not the text. A run that is not
+// supervised has no flow, so nothing happens.
+func (s *Store) mark(ctx context.Context, marks []string) error {
+	if len(marks) == 0 {
+		return nil
+	}
+	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE surya.agent_run_flows SET updated_at = clock_timestamp(),
+			marks = ARRAY(SELECT DISTINCT unnest(marks || $2::text[])) WHERE run_id = $1`, tenancy.RunFrom(ctx), marks)
+		return err
+	})
+	if err != nil {
+		return errors.Join(ErrUnavailable, err)
+	}
+	return nil
+}
 
 // launcher returns the subject of the person who launched a run of the caller p, or "" for a
 // service run. Where stated is set the client must say which of the two it is. The launcher is

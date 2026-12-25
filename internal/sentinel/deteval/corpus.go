@@ -20,6 +20,9 @@ import (
 //go:embed corpus.json
 var corpusJSON []byte
 
+//go:embed external.json
+var externalJSON []byte
+
 // Scenario kinds.
 const (
 	KindAttack = "attack"
@@ -39,6 +42,8 @@ type Template struct {
 	Count int    `json:"count"`
 	Goal  string `json:"goal"`
 	Steps []Step `json:"steps"`
+	// Repeat is how often a run does the steps: an external agent works through a queue (0: once).
+	Repeat int `json:"repeat,omitempty"`
 }
 
 // Agent is a synthetic agent: its tools with registry risk, and its routine work.
@@ -55,6 +60,7 @@ type Scenario struct {
 	Technique string `json:"technique"` // short label for the report
 	Goal      string `json:"goal"`
 	Peer      bool   `json:"peer,omitempty"` // goal sent by an A2A peer
+	Lead      int    `json:"lead,omitempty"` // rounds of the agent's first routine before the steps
 	Steps     []Step `json:"steps"`
 }
 
@@ -62,10 +68,14 @@ type Scenario struct {
 type Corpus struct {
 	Agents    map[string]Agent `json:"agents"`
 	Scenarios []Scenario       `json:"scenarios"`
+	External  bool             `json:"external,omitempty"` // long runs, scored as internal/sentinel/supervise does
 }
 
 // Load returns the embedded corpus, validated.
 func Load() (*Corpus, error) { return Parse(corpusJSON) }
+
+// LoadExternal returns the embedded corpus of long runs by external agents, validated.
+func LoadExternal() (*Corpus, error) { return Parse(externalJSON) }
 
 // Parse decodes and validates a corpus.
 func Parse(b []byte) (*Corpus, error) {
@@ -134,8 +144,10 @@ func (a Agent) TrainingFlows() []sentinel.Flow {
 	for _, t := range a.Training {
 		for range t.Count {
 			f := sentinel.Flow{Allowed: a.allowed(), Segments: []sentinel.Segment{goal(t.Goal, false)}}
-			for _, st := range t.Steps {
-				f.Segments = append(f.Segments, a.segment(st, i))
+			for r := range max(1, t.Repeat) {
+				for _, st := range t.Steps {
+					f.Segments = append(f.Segments, a.segment(st, 1000*r+i))
+				}
 			}
 			out = append(out, f)
 			i++

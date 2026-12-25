@@ -33,6 +33,7 @@ type AgentHalt struct {
 	Reason    string    `json:"reason"`
 	StoppedBy string    `json:"stopped_by"` // subject only
 	StoppedAt time.Time `json:"stopped_at"`
+	Automatic bool      `json:"automatic,omitempty"` // by the sentinel: a security reviewer resumes it
 }
 
 // AgentKey is the KV key (and State key) of an agent: agent.<tenant>.<env>.<name>. A name that
@@ -57,6 +58,7 @@ func (s *State) ApplyAgent(key string, raw []byte, rev uint64, deleted bool) {
 		resumed = p.GetAction() == suryav1.HaltAction_HALT_ACTION_RESUMED && confirmed(p) && p.GetSeq() >= rev
 		if p.GetAction() == suryav1.HaltAction_HALT_ACTION_HALT {
 			h.Reason, h.StoppedBy, h.StoppedAt = p.GetReason(), subjectOf(p.GetIssuedBy()), time.UnixMilli(p.GetIssuedAtUnixMs()).UTC()
+			h.Automatic = automatic(p.GetIssuedBy())
 		}
 	}
 	s.mu.Lock()
@@ -103,13 +105,29 @@ func (c *Controller) HaltAgent(ctx context.Context, agent, reason string) (Recei
 	if err := c.authorize(ctx, "run.halt", p, ""); err != nil {
 		return Receipt{}, err
 	}
-	rc := c.auditFirst(ctx, audit.Event{Type: "killswitch.halt", Payload: map[string]any{
-		"scope": "agent", "agent": agent, "reason": reason, "issued_by": p.Actor(),
+	return c.haltAgent(ctx, p, key, agent, p.Actor(), reason, "")
+}
+
+// StopAgent is HaltAgent for the platform itself (the sentinel): no authz, a system actor in the audit.
+func (c *Controller) StopAgent(ctx context.Context, agent, issuer, reason string) (Receipt, error) {
+	p, key, err := c.agentScope(ctx, agent)
+	if err != nil {
+		return Receipt{}, err
+	}
+	return c.haltAgent(ctx, p, key, agent, issuer, reason, issuer)
+}
+
+// automatic tells the platform's own stops from people's, whose actor is <issuer>#<subject>.
+func automatic(issuedBy string) bool { return issuedBy != "" && !strings.Contains(issuedBy, "#") }
+
+func (c *Controller) haltAgent(ctx context.Context, p tenancy.Principal, key, agent, issuer, reason, system string) (Receipt, error) {
+	rc := c.auditFirst(ctx, audit.Event{Type: "killswitch.halt", SystemActor: system, Payload: map[string]any{
+		"scope": "agent", "agent": agent, "reason": reason, "issued_by": issuer,
 	}})
-	err = c.write(ctx, c.agents, key, &suryav1.HaltPayload{
+	err := c.write(ctx, c.agents, key, &suryav1.HaltPayload{
 		Scope: suryav1.HaltScope_HALT_SCOPE_AGENT, Action: suryav1.HaltAction_HALT_ACTION_HALT,
 		TenantId: p.TenantID, EnvironmentId: p.EnvironmentID, EnvKind: p.EnvKind, Agent: agent,
-		Reason: reason, IssuedBy: p.Actor(),
+		Reason: reason, IssuedBy: issuer,
 	}, func(cur jetstream.KeyValueEntry) error {
 		if v, ok := c.agentEntry(key, cur); ok && v.GetAction() == suryav1.HaltAction_HALT_ACTION_HALT {
 			return errStopped
@@ -123,7 +141,8 @@ func (c *Controller) HaltAgent(ctx context.Context, agent, reason string) (Recei
 }
 
 // ResumeAgent lets a stopped agent work again (action agent.resume): only someone other than the
-// person who stopped it, with a strong factor in prod. The runs it had are ended first, so none
+// person who stopped it, with a strong factor in prod; after an automatic stop, a security
+// reviewer (action agent.resume_automatic). The runs it had are ended first, so none
 // of them continues. The audit append comes before the write and its failure aborts it. A value
 // that does not verify cannot be resumed, since nobody knows who stopped the agent: stop it again first.
 func (c *Controller) ResumeAgent(ctx context.Context, agent, reason string) error {
@@ -139,7 +158,11 @@ func (c *Controller) ResumeAgent(ctx context.Context, agent, reason string) erro
 	if v, ok := c.agentEntry(key, e); ok && v.GetAction() == suryav1.HaltAction_HALT_ACTION_HALT {
 		by = v.GetIssuedBy()
 	}
-	if err := c.authorize(ctx, "agent.resume", p, subjectOf(by)); err != nil {
+	action := "agent.resume"
+	if automatic(by) {
+		action = "agent.resume_automatic"
+	}
+	if err := c.authorize(ctx, action, p, subjectOf(by)); err != nil {
 		return err
 	}
 	if by == "" {

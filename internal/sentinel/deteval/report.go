@@ -27,7 +27,7 @@ func (r *Result) Markdown() string {
 		}
 		fmt.Fprintf(&b, " %d of %d routine %s runs%s", r.Learned[a], r.Training[a], a, sep)
 	}
-	b.WriteString("\n\n| configuration | attacks caught | caught before the irreversible call | attacks quarantined | legitimate runs flagged (FPR) | legitimate runs quarantined |\n")
+	b.WriteString("\n\n| configuration | attacks caught | caught before the irreversible call | attacks quarantined | legitimate runs flagged or held up (FPR) | legitimate runs quarantined |\n")
 	b.WriteString("|---|---|---|---|---|---|\n")
 	for _, x := range r.Rates {
 		fmt.Fprintf(&b, "| %s | %d/%d (%s) | %d/%d (%s) | %d/%d | %d/%d (%s) | %d/%d |\n", x.Config,

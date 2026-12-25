@@ -78,6 +78,7 @@ type Gateway struct {
 	Governor    Governor   // supervisory admission (M4); nil only in unit tests of M3 paths
 	Delegation  *Delegator // outbound A2A for a2a/<peer> tools (M5); nil refuses them
 	Runs        RunChecker // client runs (OSS-03 G1); nil refuses every client run id
+	Watch       Watcher    // sentinel for the runs of external agents; nil only in unit tests
 }
 
 // RunChecker is satisfied by *runs.Store. Check is nil only for a working client run of the caller.

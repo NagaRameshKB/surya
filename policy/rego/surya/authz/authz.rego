@@ -33,7 +33,10 @@ permissions := {
 	"release_approver": {"release.read", "release.approve", "release.review"},
 	# Security review of agents that go to production, and of the logins they get there. No other
 	# role has these, so whoever sets an agent up cannot also review it.
-	"security_reviewer": {"agent.read", "release.read", "release.review", "agent.review", "agent.confirm_login"},
+	"security_reviewer": {
+		"agent.read", "release.read", "release.review", "agent.review", "agent.confirm_login",
+		"agent.resume_automatic",
+	},
 	"tenant_admin": {
 		"agent.read", "run.read", "audit.read", "agent.deploy", "run.start", "run.register", "run.halt",
 		"tool.call.read", "tool.call.write", "hitl.read", "hitl.decide", "environment.manage",
@@ -60,6 +63,7 @@ mutating := {
 	"agent.deploy", "tool.call.write", "environment.manage", "secret.lease", "hitl.decide",
 	"release.promote", "release.approve", "release.rollback", "github.bind",
 	"agent.bind_login", "agent.confirm_login", "agent.resume", "agent.review",
+	"agent.resume_automatic",
 }
 
 # Tenant-level configuration (M5): not bound to the principal's environment. The target

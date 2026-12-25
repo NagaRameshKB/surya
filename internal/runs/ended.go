@@ -41,19 +41,27 @@ func (s *Store) EndAll(ctx context.Context, agent string, halt func(runID string
 		if err := halt(id); err != nil {
 			return err
 		}
-		err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
-			if _, err := audit.Append(ctx, tx, audit.Event{Type: "run.finish", Payload: map[string]any{
-				"run_id": id, "agent": agent, "state": StateFailed, "reason": detailStopped,
-			}}); err != nil {
-				return err
-			}
-			_, err := tx.Exec(ctx, `UPDATE surya.agent_runs SET state = $2, detail = $3, updated_at = $4, finished_at = $4
-				WHERE id = $1 AND finished_at IS NULL`, id, StateFailed, detailStopped, s.now().UTC())
+		if err := s.End(ctx, agent, id, detailStopped); err != nil {
 			return err
-		})
-		if err != nil {
-			return errors.Join(ErrUnavailable, err)
 		}
+	}
+	return nil
+}
+
+// End ends an open run of agent as failed, for a reason that is not the agent's own.
+func (s *Store) End(ctx context.Context, agent, id, reason string) error {
+	err := tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
+		if _, err := audit.Append(ctx, tx, audit.Event{Type: "run.finish", Payload: map[string]any{
+			"run_id": id, "agent": agent, "state": StateFailed, "reason": reason,
+		}}); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE surya.agent_runs SET state = $2, detail = $3, updated_at = $4, finished_at = $4
+			WHERE id = $1 AND finished_at IS NULL`, id, StateFailed, reason, s.now().UTC())
+		return err
+	})
+	if err != nil {
+		return errors.Join(ErrUnavailable, err)
 	}
 	return nil
 }
