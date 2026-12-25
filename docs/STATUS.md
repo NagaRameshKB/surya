@@ -1,7 +1,7 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-24.
+within each section. Last updated: 2026-12-25.
 
 ## In flight
 
@@ -21,8 +21,8 @@ within each section. Last updated: 2026-12-24.
   a second person. 3b merged (PR #121): `launch` on `POST /v1/runs`, launcher and
   operators cannot decide the agent's approvals (migration 0021). Phase 4a merged (PR #123): security
   review of production releases, rejection (role `security_reviewer`, migration 0022). 4b merged (PR #123): yearly renewal,
-  `prod` refuses new runs of agents without a review in force. 4c in review: external agents are evaluated with
-  one ticket per case, graded from what the gateways saw (migration 0023). 4d in review: `inject` in
+  `prod` refuses new runs of agents without a review in force. 4c merged (PR #125): external agents are evaluated with
+  one ticket per case, graded from what the gateways saw (migration 0023). 4d merged (PR #125): `inject` in
   evaluation cases, and two planted instructions for every agent that can write. built: the
   sentinel scores every tool call of external agents' runs and stops a hijacked one
   (`internal/sentinel/supervise`, migration 0024). Long runs have their own detection corpus (9 of 10 attacks
