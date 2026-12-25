@@ -7,6 +7,7 @@ cd "$root"
 pass=0 fail=0
 ok() { echo "ok   $1"; pass=$((pass + 1)); }
 ko() { echo "FAIL $1"; fail=$((fail + 1)); }
+sub() { if out=$("$2" 2>&1); then ok "$1: $(tail -1 <<<"$out")"; else grep '^FAIL' <<<"$out"; ko "$1: $(tail -1 <<<"$out")"; fi; } # <name> <script>
 
 expect_hook() { # <expected-exit> <description> <json>
   local want="$1" desc="$2" json="$3" got
@@ -211,15 +212,7 @@ plan() { (cd "$rp" && EVENT=$1 REF=$2 INPUT_VERSION=${3:-} "$OLDPWD/scripts/rele
 [[ -z "$(plan workflow_dispatch "" v1.0.0)" ]] && ok "manual release refuses an existing tag" || ko "manual release reused a tag"
 [[ "$(plan push refs/tags/v1.x)" == "release=false "* ]] && ok "non-semver tag not released" || ko "non-semver tag released"
 
-echo "== Python package release: tag picks the package and environment, versions must agree"
-sp() { scripts/release-sdk-plan.sh "$1" 2>/dev/null | tr '\n' ' '; }
-have=$(sed -n 's/^version = "\(.*\)"$/\1/p' sdk/python/surya-sdk/pyproject.toml | head -1)
-[[ "$(sp "sdk-py/v$have")" == "dir=sdk/python/surya-sdk environment=pypi " ]] && ok "sdk-py tag -> surya-sdk from environment pypi" || ko "sdk-py tag: $(sp "sdk-py/v$have")"
-[[ -z "$(sp sdk-py/v99.0.0)" ]] && ok "tag version other than the package's refused" || ko "mismatched sdk-py version released"
-[[ -z "$(sp v1.0.0)" && -z "$(sp sdk-py/v1.x)" ]] && ok "unknown or non-semver tags refused" || ko "release-sdk accepted a bad tag"
-f=.github/workflows/release-sdk.yml
-grep -q 'id-token: write' "$f" && ! grep -qiE 'password|api[-_]token|secrets\.' "$f" && ok "release-sdk publishes by trusted publishing only" ||
-  ko "release-sdk.yml uses a stored credential or lacks id-token"
+sub "Python package release" scripts/test-release-sdk.sh
 
 echo "== workflows that run DB tests install PostgreSQL 18 + pgvector first"
 for wf in ci release compat; do
@@ -299,11 +292,8 @@ grep -q 'stays under the Apache License 2.0' GOVERNANCE.md && grep -q 'No featur
   ok "GOVERNANCE.md carries the licence pledge" || ko "GOVERNANCE.md lost the licence pledge"
 
 echo "== regression gates (docs/design/regression-gates.md)"
-if out=$(scripts/test-regression-gates.sh 2>&1); then ok "regression gates: $(tail -1 <<<"$out")"
-else grep '^FAIL' <<<"$out"; ko "regression gates: $(tail -1 <<<"$out")"; fi
-
+sub "regression gates" scripts/test-regression-gates.sh
 scripts/test-compat-scripts.sh && ok "compatibility suite scripts pass" || ko "compatibility suite scripts fail"
-if out=$(scripts/test-soak-tooling.sh 2>&1); then ok "soak runner: $(tail -1 <<<"$out")"
-else grep '^FAIL' <<<"$out"; ko "soak runner: $(tail -1 <<<"$out")"; fi
+sub "soak runner" scripts/test-soak-tooling.sh
 echo "tooling tests: $pass passed, $fail failed"
 (( fail == 0 ))
