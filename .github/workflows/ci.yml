@@ -81,6 +81,8 @@ jobs:
         run: make test-policy
       - name: guard-rail tests
         run: make test-tooling
+      - name: Python client packages (lint, unit tests, coverage floor)
+        run: make test-sdk
       - name: SAST
         run: make sec-sast
       - name: secret scan

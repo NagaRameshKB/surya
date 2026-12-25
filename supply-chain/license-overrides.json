@@ -7,7 +7,18 @@
     "pkg:github/actions/download-artifact": {"license": "MIT", "source": "https://github.com/actions/download-artifact/blob/main/LICENSE"},
     "pkg:github/actions/upload-artifact": {"license": "MIT", "source": "https://github.com/actions/upload-artifact/blob/main/LICENSE"},
     "pkg:github/aws-actions/configure-aws-credentials": {"license": "MIT", "source": "https://github.com/aws-actions/configure-aws-credentials/blob/main/LICENSE"},
+    "pkg:github/pypa/gh-action-pypi-publish": {"license": "BSD-3-Clause", "source": "https://github.com/pypa/gh-action-pypi-publish/blob/unstable/v1/LICENSE.md", "note": "release-sdk.yml: trusted publishing of the Python client packages"},
     "pkg:github/dependabot/fetch-metadata": {"license": "MIT", "source": "https://github.com/dependabot/fetch-metadata/blob/main/LICENSE"},
-    "pkg:golang/github.com/nexus-rpc/nexus-proto-annotations": {"license": "MIT", "source": "https://github.com/nexus-rpc/nexus-proto-annotations/blob/main/LICENSE", "note": "v0.1.0 module zip predates the LICENSE file; upstream (Temporal Technologies) licenses the repository MIT. Transitive via go.temporal.io/api (M3 orchestrator)."}
+    "pkg:golang/github.com/nexus-rpc/nexus-proto-annotations": {"license": "MIT", "source": "https://github.com/nexus-rpc/nexus-proto-annotations/blob/main/LICENSE", "note": "v0.1.0 module zip predates the LICENSE file; upstream (Temporal Technologies) licenses the repository MIT. Transitive via go.temporal.io/api (M3 orchestrator)."},
+    "pkg:pypi/colorama": {"license": "BSD-3-Clause", "source": "https://github.com/tartley/colorama/blob/master/LICENSE.txt", "note": "surya-sdk test tooling (pytest on Windows only); uv.lock carries no licence"},
+    "pkg:pypi/coverage": {"license": "Apache-2.0", "source": "https://github.com/nedbat/coveragepy/blob/master/LICENSE.txt", "note": "surya-sdk test tooling; uv.lock carries no licence"},
+    "pkg:pypi/iniconfig": {"license": "MIT", "source": "https://github.com/pytest-dev/iniconfig/blob/main/LICENSE", "note": "surya-sdk test tooling; uv.lock carries no licence"},
+    "pkg:pypi/packaging": {"license": "Apache-2.0 OR BSD-2-Clause", "source": "https://github.com/pypa/packaging/blob/main/LICENSE", "note": "surya-sdk test tooling; uv.lock carries no licence"},
+    "pkg:pypi/pluggy": {"license": "MIT", "source": "https://github.com/pytest-dev/pluggy/blob/main/LICENSE", "note": "surya-sdk test tooling; uv.lock carries no licence"},
+    "pkg:pypi/pygments": {"license": "BSD-2-Clause", "source": "https://github.com/pygments/pygments/blob/master/LICENSE", "note": "surya-sdk test tooling; uv.lock carries no licence"},
+    "pkg:pypi/pytest": {"license": "MIT", "source": "https://github.com/pytest-dev/pytest/blob/main/LICENSE", "note": "surya-sdk test tooling; uv.lock carries no licence"},
+    "pkg:pypi/pytest-cov": {"license": "MIT", "source": "https://github.com/pytest-dev/pytest-cov/blob/master/LICENSE", "note": "surya-sdk test tooling; uv.lock carries no licence"},
+    "pkg:pypi/ruff": {"license": "MIT", "source": "https://github.com/astral-sh/ruff/blob/main/LICENSE", "note": "surya-sdk lint and format; uv.lock carries no licence"},
+    "pkg:pypi/surya-sdk": {"license": "Apache-2.0", "source": "https://github.com/NagaRameshKB/surya/blob/main/sdk/python/surya-sdk/LICENSE", "note": "SURYA's own Python SDK (uv.lock lists the project itself); uv.lock carries no licence"}
   }
 }

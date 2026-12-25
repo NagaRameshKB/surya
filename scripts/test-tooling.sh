@@ -211,6 +211,16 @@ plan() { (cd "$rp" && EVENT=$1 REF=$2 INPUT_VERSION=${3:-} "$OLDPWD/scripts/rele
 [[ -z "$(plan workflow_dispatch "" v1.0.0)" ]] && ok "manual release refuses an existing tag" || ko "manual release reused a tag"
 [[ "$(plan push refs/tags/v1.x)" == "release=false "* ]] && ok "non-semver tag not released" || ko "non-semver tag released"
 
+echo "== Python package release: tag picks the package and environment, versions must agree"
+sp() { scripts/release-sdk-plan.sh "$1" 2>/dev/null | tr '\n' ' '; }
+have=$(sed -n 's/^version = "\(.*\)"$/\1/p' sdk/python/surya-sdk/pyproject.toml | head -1)
+[[ "$(sp "sdk-py/v$have")" == "dir=sdk/python/surya-sdk environment=pypi " ]] && ok "sdk-py tag -> surya-sdk from environment pypi" || ko "sdk-py tag: $(sp "sdk-py/v$have")"
+[[ -z "$(sp sdk-py/v99.0.0)" ]] && ok "tag version other than the package's refused" || ko "mismatched sdk-py version released"
+[[ -z "$(sp v1.0.0)" && -z "$(sp sdk-py/v1.x)" ]] && ok "unknown or non-semver tags refused" || ko "release-sdk accepted a bad tag"
+f=.github/workflows/release-sdk.yml
+grep -q 'id-token: write' "$f" && ! grep -qiE 'password|api[-_]token|secrets\.' "$f" && ok "release-sdk publishes by trusted publishing only" ||
+  ko "release-sdk.yml uses a stored credential or lacks id-token"
+
 echo "== workflows that run DB tests install PostgreSQL 18 + pgvector first"
 for wf in ci release compat; do
   f=".github/workflows/$wf.yml"

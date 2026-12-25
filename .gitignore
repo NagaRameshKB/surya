@@ -11,3 +11,8 @@ node_modules/
 deploy/compose/pki/
 # quick start (deploy/quickstart): generated development keys, certificates and secrets
 deploy/compose/.quickstart/
+
+# Python client packages (sdk/python): local virtual environments and test output
+.venv/
+__pycache__/
+.coverage

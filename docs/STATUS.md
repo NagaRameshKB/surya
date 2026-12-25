@@ -84,6 +84,11 @@ within each section. Last updated: 2026-12-25.
   (98.2 % of 2,338 runs and 66,364 chat calls, 23 of 23 halts, memory +3.4 %). Its three gaps
   are closed in review (two tenants, leased credentials on every tool call, both gateways
   killed). The 24-hour run waits for agent registration (v0.2, phases 1 to 5).
+- **OSS-03 PR 3 (`surya-sdk` 0.1.0):** `sdk/python/surya-sdk`, standard library only (the licence
+  gate refuses `httpx`'s `certifi`), `uv` pinned in `tools.lock`, `make test-sdk` (ruff, pytest,
+  floor 95 %), `release-sdk.yml` (trusted publishing, tags `sdk-py/vX.Y.Z`); in review.
+  `surya-langgraph` needs a decision: `langchain-core` depends on `certifi` (MPL-2.0) and
+  `typing-extensions` (PSF-2.0).
 - **OSS-03 PR B:** client runs in `internal/runs` (role `agent_client`, `POST /v1/runs`, run id
   checked by both gateways), approval dedupe, requester's approval status; in review. PR C
   (strict-profile rules, halted run state, console badge) follows.
