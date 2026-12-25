@@ -3,6 +3,7 @@ import { getToken } from "./auth.ts";
 export type Run = {
   id: string;
   agent: string;
+  kind?: "workflow" | "client"; // client: registered by an outside agent (OSS-03)
   requested_by: string;
   launched_by?: string; // the person behind a client run, if one was named
   state: string;

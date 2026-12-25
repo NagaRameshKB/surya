@@ -26,6 +26,8 @@ type Invoker interface {
 // RunChecker is satisfied by *runs.Store: nil only for a working client run of the caller.
 type RunChecker interface {
 	Check(ctx context.Context, runID string) error
+	// Halted ends a client run whose call the kill switch refused (D1: a halt is final).
+	Halted(ctx context.Context, runID, scope string) error
 	// Answered notes a model's answer when the run in ctx is one case of an evaluation.
 	Answered(ctx context.Context, text string) error
 }

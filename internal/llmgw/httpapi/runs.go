@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/NagaRameshKB/surya/internal/killswitch"
 	"github.com/NagaRameshKB/surya/internal/llmgw"
 	"github.com/NagaRameshKB/surya/internal/runs"
 	"github.com/NagaRameshKB/surya/internal/tenancy"
@@ -22,6 +23,8 @@ func (h *chat) clientRun(ctx context.Context, id string) (context.Context, error
 	switch err := h.runs.Check(ctx, id); {
 	case err == nil:
 		return tenancy.WithRun(ctx, id), nil
+	case errors.Is(err, runs.ErrHalted): // the caller's own run, ended by an earlier halt: scope run
+		return ctx, errors.Join(llmgw.ErrHalted, err)
 	case errors.Is(err, runs.ErrNotFound), errors.Is(err, runs.ErrForbidden):
 		return ctx, errors.Join(llmgw.ErrForbidden, err)
 	default:
@@ -40,4 +43,18 @@ func (h *chat) answered(ctx context.Context, text string) error {
 		return errors.Join(llmgw.ErrUnavailable, err)
 	}
 	return nil
+}
+
+// endHalted ends the client run in ctx as halted when the kill switch refused or stopped its model
+// call with err (D1: a halt is final). The refusal stands whether or not this is recorded.
+func (h *chat) endHalted(ctx context.Context, err error) {
+	id := tenancy.RunFrom(ctx)
+	if h.runs == nil || id == "" || !errors.Is(err, llmgw.ErrHalted) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), runs.HaltTimeout)
+	defer cancel()
+	if e := h.runs.Halted(ctx, id, killswitch.Scope(err)); e != nil && !errors.Is(e, runs.ErrNotFound) {
+		h.log.Error("halted client run not recorded", "run", id, "err", e.Error())
+	}
 }

@@ -128,6 +128,18 @@ As built (PR B): the run registry is `internal/runs`; the halt-to-`HALTED` state
 console badge (the API already returns `kind`) and the strict-profile rules (`require_run`,
 refusing local tools) move to a follow-up PR C, so PR B changes no policy profile.
 
+As built (PR C): agent registration (`agent-registration.md`, phases 2 and 3) replaced the
+strict-profile rules: where `agent_registration` is `required`, a run id, recorded tools and
+declared local tools are already enforced, so PR C adds no `require_run`. A gateway that refuses a
+client run's call because of the kill switch, or stops it mid-call, ends the run as
+`TASK_STATE_HALTED` with the halt's scope in `detail` and an audit `run.finish` record, whatever the
+scope (run, agent or platform): a halt is final (D1). The refusal is sent whether or not that record
+can be written (2 s at most), so the kill switch still never waits on PostgreSQL. Later calls of the
+run get halted with scope `run` from the run check, also after a platform halt is lifted; to
+anyone else the run stays unknown. A sentinel quarantine or a run limit keeps closing the run as
+failed. The console shows a "client" badge and the halted state; a halt from the console shows on a
+client run at the agent's next call, as there is no workflow to cancel.
+
 **G2. Approval dedupe.** `hitl.Store.Request` returns the existing pending approval when one
 matches (tenant, environment, run, requester, tool, args digest), instead of inserting a new
 one. One partial unique index on pending rows makes it race-free.

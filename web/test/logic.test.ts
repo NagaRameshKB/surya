@@ -110,6 +110,17 @@ test("plan layout marks done, current, blocked and final states", () => {
   assert.ok(long.nodes[4].y > 0 && long.nodes[4].x === long.nodes[3].x, "rows snake");
 });
 
+test("a client run that the kill switch ended shows as halted and failed", () => {
+  const halted = layoutPlan(run({ kind: "client", plan: [], state: "TASK_STATE_HALTED", finished_at: "x" }), []);
+  assert.deepEqual(
+    halted.nodes.map((n) => [n.label, n.status]),
+    [
+      ["triage", "done"],
+      ["halted", "failed"],
+    ],
+  );
+});
+
 test("a write that a human approved and that ran is done, not blocked", () => {
   const pause = trace(2, { selected_action: "ops/restart", policy_checks: [{ name: "hitl", passed: false }, { name: "gateway", passed: true }] });
   const ran = trace(3, { selected_action: "ops/restart", policy_checks: [{ name: "hitl", passed: true }, { name: "gateway", passed: true }] });

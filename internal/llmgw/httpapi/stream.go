@@ -47,6 +47,7 @@ func (h *chat) stream(w http.ResponseWriter, r *http.Request, req chatRequest, c
 	if err == nil {
 		err = h.answered(r.Context(), res.Content)
 	}
+	h.endHalted(r.Context(), err)
 	if err != nil && !started {
 		h.fail(w, err)
 		return

@@ -187,7 +187,8 @@ func (s *Store) Register(ctx context.Context, agent, version string, l Launch) (
 }
 
 // Check returns nil only if id names a working client run of the caller in the caller's
-// tenant and environment. Any doubt is a refusal (fail closed).
+// tenant and environment. The caller's own run that the kill switch ended is ErrHalted, with
+// scope run, so that a client sees the same answer on every later call. Any doubt is a refusal.
 func (s *Store) Check(ctx context.Context, id string) error {
 	p, err := tenancy.From(ctx)
 	if err != nil {
@@ -201,16 +202,13 @@ func (s *Store) Check(ctx context.Context, id string) error {
 		return nil
 	}
 	err = tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
-		var n int
-		err := tx.QueryRow(ctx, `SELECT count(*) FROM surya.agent_runs WHERE id = $1 AND kind = $2
-			AND requested_by = $3 AND state = $4`, id, KindClient, p.Subject, StateWorking).Scan(&n)
-		if err == nil && n != 1 {
-			return ErrNotFound
-		}
-		return err
+		var state string
+		err := tx.QueryRow(ctx, `SELECT state FROM surya.agent_runs WHERE id = $1 AND kind = $2
+			AND requested_by = $3`, id, KindClient, p.Subject).Scan(&state)
+		return stateErr(state, err)
 	})
 	switch {
-	case errors.Is(err, ErrNotFound):
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrHalted):
 		return err
 	case err != nil:
 		return errors.Join(ErrUnavailable, err)
@@ -221,47 +219,11 @@ func (s *Store) Check(ctx context.Context, id string) error {
 
 // Finish ends the caller's working client run as completed or failed.
 func (s *Store) Finish(ctx context.Context, id string, failed bool) error {
-	p, err := tenancy.From(ctx)
-	if err != nil {
-		return errors.Join(ErrForbidden, err)
-	}
-	if !uuidRE.MatchString(id) {
-		return ErrNotFound
-	}
 	state := StateCompleted
 	if failed {
 		state = StateFailed
 	}
-	var agent string
-	err = tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `SELECT agent FROM surya.agent_runs WHERE id = $1 AND kind = $2
-			AND requested_by = $3 AND state = $4 FOR UPDATE`, id, KindClient, p.Subject, StateWorking).Scan(&agent)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		if _, err := audit.Append(ctx, tx, audit.Event{Type: "run.finish", Payload: map[string]any{
-			"run_id": id, "agent": agent, "state": state,
-		}}); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `UPDATE surya.agent_runs SET state = $2, updated_at = $3, finished_at = $3
-			WHERE id = $1`, id, state, s.now().UTC())
-		return err
-	})
-	s.forget(p.TenantID + "|" + p.EnvironmentID + "|" + p.Subject + "|" + id)
-	switch {
-	case errors.Is(err, ErrNotFound):
-		return err
-	case err != nil:
-		return errors.Join(ErrUnavailable, err)
-	}
-	if s.Watch != nil {
-		s.Watch.Finished(ctx, agent, id, state)
-	}
-	return nil
+	return s.close(ctx, id, state, "")
 }
 
 func (s *Store) cached(key string) bool {
