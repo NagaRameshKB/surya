@@ -27,6 +27,10 @@ else
   args=(--instance-market-options 'MarketType=spot,SpotOptions={SpotInstanceType=one-time,InstanceInterruptionBehavior=terminate}')
 fi
 prefix="soak-reports/${SOAK_RUN}-a${SOAK_ATTEMPT}"
+tags=("ResourceType=instance,Tags=[{Key=surya-soak,Value=true},{Key=Name,Value=surya-soak},{Key=surya-soak-run,Value=$prefix}]")
+# Only a spot launch creates a spot request; EC2 refuses its tags on an on-demand launch, so
+# they are set here and not in the launch template.
+[ "$market" = spot ] && tags+=("ResourceType=spot-instances-request,Tags=[{Key=surya-soak,Value=true}]")
 
 ud=$(mktemp)
 cat >"$ud" <<EOF
@@ -46,7 +50,7 @@ for type in "${types[@]}"; do
     if id=$(aws ec2 run-instances --launch-template LaunchTemplateName=surya-soak --instance-type "$type" \
       --network-interfaces "DeviceIndex=0,SubnetId=$subnet,Groups=$SOAK_SECURITY_GROUP,AssociatePublicIpAddress=true,DeleteOnTermination=true" \
       "${args[@]}" --user-data "file://$ud" \
-      --tag-specifications "ResourceType=instance,Tags=[{Key=surya-soak,Value=true},{Key=Name,Value=surya-soak},{Key=surya-soak-run,Value=$prefix}]" \
+      --tag-specifications "${tags[@]}" \
       --query 'Instances[0].InstanceId' --output text); then
       echo "launched $id: $type $market in $subnet; report at s3://$SOAK_BUCKET/$prefix/report.json"
       {

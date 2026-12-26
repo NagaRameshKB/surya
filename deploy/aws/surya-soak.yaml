@@ -130,7 +130,6 @@ Resources:
           Tags: [{Key: surya-soak, Value: 'true'}, {Key: Name, Value: surya-soak}]
         - {ResourceType: volume, Tags: [{Key: surya-soak, Value: 'true'}]}
         - {ResourceType: network-interface, Tags: [{Key: surya-soak, Value: 'true'}]}
-        - {ResourceType: spot-instances-request, Tags: [{Key: surya-soak, Value: 'true'}]}
   LaunchRole:
     Type: AWS::IAM::Role
     Properties:
