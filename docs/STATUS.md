@@ -66,8 +66,8 @@ within each section. Last updated: 2026-12-25.
 - **OSS-03 adapters (#40):** design approved 2026-12-18 (`docs/design/client-adapters.md`, PR
   #81; D1 error + retry on a pause and terminal halt with scope, D2–D4 as recommended).
   `surya-sdk` and `surya-langgraph` for v0.2.0, OpenAI Agents SDK adapter on v0.2.1. PR A (tool
-  calling on `surya-gw`, halt scope in both gateways, `surya-demo` tool calls) in review; PR B
-  (client runs, approval dedupe and status) next.
+  calling on `surya-gw`, halt scope in both gateways, `surya-demo` tool calls, #87) and PR B
+  (client runs, approval dedupe and status, #88) merged.
 - **OSS-05 horizontal scale (#42):** design proposed in `docs/design/horizontal-scale.md`
   (HPA + `/readyz`, stream slots in NATS KV, token revocation handle in the lease row, durable
   halt-audit spool in JetStream, soak harness), waiting for approval. Found while designing:
@@ -85,9 +85,10 @@ within each section. Last updated: 2026-12-25.
   (98.2 % of 2,338 runs and 66,364 chat calls, 23 of 23 halts, memory +3.4 %). Its three gaps
   are closed in review (two tenants, leased credentials on every tool call, both gateways
   killed). The 24-hour run waits for agent registration (v0.2, phases 1 to 5).
-- **OSS-03 PR B:** client runs in `internal/runs` (role `agent_client`, `POST /v1/runs`, run id
-  checked by both gateways), approval dedupe, requester's approval status; in review. PR C
-  (strict-profile rules, halted run state, console badge) follows.
+- **OSS-03 PR C:** a kill-switch refusal ends a client run as `TASK_STATE_HALTED` in both gateways
+  (any scope; later calls get scope `run`), console "client" badge and halted state; the
+  strict-profile rules are covered by agent registration. In review. Next: `surya-sdk` (PR 3), then
+  `surya-langgraph` and `release-sdk.yml` (PR 4), by about 28 January.
 - **Open-source adoption requirements** (`docs/requirements/oss-adoption.md`, `ROADMAP.md`):
   approved 2026-12-17; issues #38–#57 in milestones `v0.2 adoption-ready` (P0),
   `v0.3 production-ready` (P1) and `later` (P2). Each needs a design doc before code.

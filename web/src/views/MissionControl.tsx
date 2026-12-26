@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { api, pct, usd, type Metrics, type Run } from "../api.ts";
-import { Badge, ErrorBox, Section, StateBadge, Subject, Tile, short, useLoad, when } from "../components.tsx";
+import { Badge, ErrorBox, KindBadge, Section, StateBadge, Subject, Tile, short, useLoad, when } from "../components.tsx";
 import { navigate } from "../router.ts";
 
 export function MissionControl() {
@@ -30,7 +30,7 @@ export function MissionControl() {
         actions={
           <select aria-label="Filter by state" value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="">all states</option>
-            {["WORKING", "COMPLETED", "FAILED", "REJECTED", "CANCELED"].map((s) => (
+            {["WORKING", "COMPLETED", "FAILED", "REJECTED", "CANCELED", "HALTED"].map((s) => (
               <option key={s} value={"TASK_STATE_" + s}>
                 {s.toLowerCase()}
               </option>
@@ -59,7 +59,9 @@ export function MissionControl() {
                     {short(r.id, 28)}
                   </a>
                 </td>
-                <td>{r.agent}</td>
+                <td>
+                  {r.agent} <KindBadge kind={r.kind} />
+                </td>
                 <td>
                   <StateBadge state={r.state} />
                 </td>
