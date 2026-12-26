@@ -20,6 +20,12 @@ updates:
     cooldown: {default-days: 3}
     groups:
       npm-minor-patch: {update-types: [minor, patch]}
+  - package-ecosystem: uv               # Python SDK test and lint tooling (sdk/python/surya-sdk/uv.lock)
+    directory: /sdk/python/surya-sdk
+    schedule: {interval: weekly}
+    cooldown: {default-days: 3}
+    groups:
+      sdk-py-minor-patch: {update-types: [minor, patch]}
   # Third-party MCP servers of the nightly compatibility suite; never shipped. After a bump, the
   # drift check may ask for reviewed manifests (docs/runbooks/compatibility.md).
   - package-ecosystem: npm

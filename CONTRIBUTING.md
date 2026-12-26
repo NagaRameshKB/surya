@@ -44,6 +44,7 @@ It runs, in order:
 |---|---|
 | `lint` | gofumpt, go vet, staticcheck, buf lint and breaking, generated code fresh, OPA and Regal, file and function size limits |
 | `check-tests` | regression gates: every component has suite tests, ratchets against the base branch |
+| `test-sdk` | Python client packages (`sdk/python`): `uv.lock` current, ruff lint and format, pytest with each package's committed coverage floor |
 | `check-web` | `web/dist` matches a fresh build of `web/src` |
 | `check-deploy` | Helm lint and render, kubeconform, Compose config, shipped configs load |
 | `test-web` | console unit tests, typecheck, browser end-to-end against a real gateway |

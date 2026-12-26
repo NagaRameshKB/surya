@@ -18,7 +18,7 @@ TRIVY_FLAGS := --skip-version-check --disable-telemetry
 
 PG := scripts/pg-test.sh
 
-.PHONY: help tools fmt gen check-gen lint check-limits test-unit test-int test-policy test-rls test-tooling \
+.PHONY: help tools fmt gen check-gen lint check-limits test-sdk test-unit test-int test-policy test-rls test-tooling \
         sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean \
         web-deps web-build check-web test-web test-chaos test-redteam test-sandbox check-deploy airgap-bundle \
         images sec-images sec-images-third-party scan-images check-updates check-pg-pq \
@@ -87,6 +87,17 @@ test-policy: tools ## OPA/Rego tests with 100% coverage gate
 	  if [[ "$$cov" != "100" ]]; then echo "FAIL rego coverage $$cov% (< 100%)"; exit 1; fi; \
 	  echo "ok   rego coverage $$cov%"
 
+# Python client packages (docs/design/client-adapters.md): locked with uv, linted with ruff, unit
+# tests with the coverage floor each package commits in its pyproject.toml.
+SDK_PY := sdk/python/surya-sdk
+UV := $(CURDIR)/.bin/uv
+test-sdk: tools ## Python SDK: uv lock up to date, ruff lint + format, pytest with the committed coverage floor
+	@for p in $(SDK_PY); do \
+	  echo "== $$p"; \
+	  (cd $$p && $(UV) lock --check && $(UV) run --locked ruff check . && $(UV) run --locked ruff format --check . \
+	    && $(UV) run --locked pytest -q --cov) || exit 1; \
+	done
+
 test-tooling: tools ## Tests for hooks, Action pinning, suite runner, tools.lock
 	@scripts/test-tooling.sh
 
@@ -120,7 +131,7 @@ sbom: tools ## CycloneDX + SPDX SBOMs into build/sbom/
 	@# modules not compiled on this platform show as NOASSERTION and the gate (rightly) fails.
 	go mod download all
 	SYFT_CHECK_FOR_APP_UPDATE=false SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES=true syft scan dir:. -q \
-	  --exclude './.bin/**' --exclude './build/**' --exclude './web/node_modules/**' --exclude './$(COMPAT_SERVERS_SRC)/**' \
+	  --exclude './.bin/**' --exclude './build/**' --exclude './web/node_modules/**' --exclude './sdk/python/*/.venv/**' --exclude './$(COMPAT_SERVERS_SRC)/**' \
 	  -o cyclonedx-json=$(BUILD)/sbom/repo.cdx.json -o spdx-json=$(BUILD)/sbom/repo.spdx.json
 	cyclonedx-gomod mod -licenses -json -output $(BUILD)/sbom/go-mod.cdx.json .
 	@echo "sbom: $$(jq '.components | length' $(BUILD)/sbom/repo.cdx.json) components -> $(BUILD)/sbom/"
@@ -231,7 +242,7 @@ scan-images:
 check-updates: ## Report Go toolchain and scripts/tools.lock versions behind upstream (network)
 	scripts/check-updates.sh
 
-verify-all: lint check-tests check-web check-deploy test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast test-chaos test-redteam test-compat-self eval-detection bench-killswitch ## Everything CI runs
+verify-all: lint check-tests check-web test-sdk check-deploy test-web test-unit test-int test-rls test-policy test-tooling sec-sast sec-secrets sec-vuln sec-license sec-dast test-chaos test-redteam test-compat-self eval-detection bench-killswitch ## Everything CI runs
 	@echo "verify-all: PASS"
 
 clean: ## Remove build outputs

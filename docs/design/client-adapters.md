@@ -204,6 +204,15 @@ with surya.run(agent="ops-assistant") as run:             # POST /v1/runs ... fi
   the SDK never unwraps it into instructions.
 - Runtime dependency: `httpx` only (BSD-3-Clause). Python ≥ 3.11 (LangGraph 1.3 needs 3.11).
 
+As built (PR 3): `httpx` needs `certifi`, which is MPL-2.0 and refused by the licence gate, so
+`surya-sdk` has **no** runtime dependency: HTTPS through the standard library (`urllib`, `ssl`
+with TLS 1.3 minimum, redirects not followed, any transport replaceable), and `AsyncSurya` runs
+the same client in worker threads. The build backend is `uv_build` (hatchling needs `pathspec`,
+MPL-2.0). `mypy` is left out of the lock for the same reason (`pathspec`, and `typing-extensions`
+under PSF-2.0); the code is typed and checked with ruff. The method for an OpenAI-compatible client
+is `run.openai_config()`. `langchain-core` itself depends on `certifi` and `typing-extensions`,
+so `surya-langgraph` waits on a licence-gate decision.
+
 ## 8. `surya-langgraph` (import name `surya_langgraph`)
 
 Hello world, before and after (LangGraph's own `create_agent` example):

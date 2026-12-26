@@ -19,7 +19,7 @@ while IFS= read -r -d '' f; do
   count=$((count + 1))
   lines=$(wc -l < "$f")
   if (( lines >= 300 )); then echo "FAIL $f has $lines lines (limit < 300)"; fail=1; fi
-done < <(find . \( -path ./.bin -o -path ./.git -o -path '*/node_modules' -o -path ./build -o -path '*/gen' \) -prune -o \
+done < <(find . \( -path ./.bin -o -path ./.git -o -path '*/node_modules' -o -path '*/.venv' -o -path ./build -o -path '*/gen' \) -prune -o \
   -type f \( -name '*.go' -o -name '*.rego' -o -name '*.sh' -o -name '*.ts' -o -name '*.tsx' -o -name '*.js' \
   -o -name '*.proto' -o -name '*.sql' -o -name '*.py' -o -name 'Makefile' -o -name '*.yml' -o -name '*.yaml' \) -print0)
 echo "ok   scanned $count source files for the 300-line limit"

@@ -7,6 +7,7 @@ cd "$root"
 pass=0 fail=0
 ok() { echo "ok   $1"; pass=$((pass + 1)); }
 ko() { echo "FAIL $1"; fail=$((fail + 1)); }
+sub() { if out=$("$2" 2>&1); then ok "$1: $(tail -1 <<<"$out")"; else grep '^FAIL' <<<"$out"; ko "$1: $(tail -1 <<<"$out")"; fi; } # <name> <script>
 
 expect_hook() { # <expected-exit> <description> <json>
   local want="$1" desc="$2" json="$3" got
@@ -211,6 +212,8 @@ plan() { (cd "$rp" && EVENT=$1 REF=$2 INPUT_VERSION=${3:-} "$OLDPWD/scripts/rele
 [[ -z "$(plan workflow_dispatch "" v1.0.0)" ]] && ok "manual release refuses an existing tag" || ko "manual release reused a tag"
 [[ "$(plan push refs/tags/v1.x)" == "release=false "* ]] && ok "non-semver tag not released" || ko "non-semver tag released"
 
+sub "Python package release" scripts/test-release-sdk.sh
+
 echo "== workflows that run DB tests install PostgreSQL 18 + pgvector first"
 for wf in ci release compat; do
   f=".github/workflows/$wf.yml"
@@ -289,11 +292,8 @@ grep -q 'stays under the Apache License 2.0' GOVERNANCE.md && grep -q 'No featur
   ok "GOVERNANCE.md carries the licence pledge" || ko "GOVERNANCE.md lost the licence pledge"
 
 echo "== regression gates (docs/design/regression-gates.md)"
-if out=$(scripts/test-regression-gates.sh 2>&1); then ok "regression gates: $(tail -1 <<<"$out")"
-else grep '^FAIL' <<<"$out"; ko "regression gates: $(tail -1 <<<"$out")"; fi
-
+sub "regression gates" scripts/test-regression-gates.sh
 scripts/test-compat-scripts.sh && ok "compatibility suite scripts pass" || ko "compatibility suite scripts fail"
-if out=$(scripts/test-soak-tooling.sh 2>&1); then ok "soak runner: $(tail -1 <<<"$out")"
-else grep '^FAIL' <<<"$out"; ko "soak runner: $(tail -1 <<<"$out")"; fi
+sub "soak runner" scripts/test-soak-tooling.sh
 echo "tooling tests: $pass passed, $fail failed"
 (( fail == 0 ))

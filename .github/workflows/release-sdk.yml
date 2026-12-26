@@ -1,0 +1,70 @@
+name: release-sdk
+
+# Publishes SURYA's Python client packages to PyPI (docs/design/client-adapters.md, section 10):
+#   tag sdk-py/vX.Y.Z        -> surya-sdk        from GitHub environment "pypi"
+#   tag langgraph-py/vX.Y.Z  -> surya-langgraph  from GitHub environment "pypi-langgraph"
+# Trusted publishing: no PyPI token exists anywhere; PyPI checks this workflow's OIDC token and
+# attaches attestations. The file name must stay release-sdk.yml: the trusted publishers on
+# PyPI name it. The tag's version must equal the package's version, and the package is built
+# once, tested, and published as built.
+on:
+  push:
+    tags:
+      - "sdk-py/v[0-9]+.[0-9]+.[0-9]+"
+      - "langgraph-py/v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-sdk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      environment: ${{ steps.plan.outputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Which package, which version
+        id: plan
+        env:
+          REF: ${{ github.ref_name }}
+        run: scripts/release-sdk-plan.sh "$REF" >> "$GITHUB_OUTPUT"
+      - name: Install pinned tools (SHA-256 verified, uv included)
+        run: make tools
+      - name: Lint and unit tests of every Python package
+        run: make test-sdk
+      - name: Build the sdist and wheel once
+        env:
+          PKG_DIR: ${{ steps.plan.outputs.dir }}
+        run: cd "$PKG_DIR" && "$GITHUB_WORKSPACE/.bin/uv" build --no-sources --out-dir "$GITHUB_WORKSPACE/dist"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: publish to PyPI
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: ${{ needs.build.outputs.environment }}
+    permissions:
+      id-token: write # trusted publishing and attestations; nothing else
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
+          attestations: true

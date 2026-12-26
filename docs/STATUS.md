@@ -85,10 +85,13 @@ within each section. Last updated: 2026-12-25.
   (98.2 % of 2,338 runs and 66,364 chat calls, 23 of 23 halts, memory +3.4 %). Its three gaps
   are closed in review (two tenants, leased credentials on every tool call, both gateways
   killed). The 24-hour run waits for agent registration (v0.2, phases 1 to 5).
-- **OSS-03 PR C:** a kill-switch refusal ends a client run as `TASK_STATE_HALTED` in both gateways
-  (any scope; later calls get scope `run`), console "client" badge and halted state; the
-  strict-profile rules are covered by agent registration. In review. Next: `surya-sdk` (PR 3), then
-  `surya-langgraph` and `release-sdk.yml` (PR 4), by about 28 January.
+- **OSS-03 PR 3 (`surya-sdk` 0.1.0):** `sdk/python/surya-sdk`, standard library only (the licence
+  gate refuses `httpx`'s `certifi`), `uv` pinned in `tools.lock`, `make test-sdk` (ruff, pytest,
+  floor 95 %), `release-sdk.yml` (trusted publishing, tags `sdk-py/vX.Y.Z`); in review.
+  Next: `surya-langgraph` (PR 4), with the licence gate scoped to the Python client packages.
+- **OSS-03 PR C (merged):** a kill-switch refusal ends a client run as `TASK_STATE_HALTED` in both
+  gateways (any scope; later calls get scope `run`), console "client" badge and halted state; the
+  strict-profile rules are covered by agent registration.
 - **Open-source adoption requirements** (`docs/requirements/oss-adoption.md`, `ROADMAP.md`):
   approved 2026-12-17; issues #38–#57 in milestones `v0.2 adoption-ready` (P0),
   `v0.3 production-ready` (P1) and `later` (P2). Each needs a design doc before code.
