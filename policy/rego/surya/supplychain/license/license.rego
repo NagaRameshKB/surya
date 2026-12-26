@@ -38,24 +38,23 @@ deny contains msg if {
 # entrypoint: true
 allow if count(deny) == 0
 
-component_ok(c) if expression_ok(c.license, allowed)
-
-# Python client packages (sdk/python, scope "pypi-client", docs/design/client-adapters.md): the
-# allowlist plus client_packages.allowlist, or a reviewed exception for that package name with
-# exactly that license. Shipped images and every other scope keep the plain allowlist.
-client_scope := "pypi-client"
-
+# Python client packages (sdk/python, scope "pypi-client", docs/design/client-adapters.md) may also
+# use client_packages.allowlist, or a reviewed exception for that package name with exactly that
+# license. Shipped images and every other scope keep the plain allowlist.
 client_allowed contains lower(l) if some l in object.get(data.surya.license, ["client_packages", "allowlist"], [])
 
+client_exceptions := object.get(data.surya.license, ["client_packages", "exceptions"], {})
+
+component_ok(c) if expression_ok(c.license, allowed)
+
 component_ok(c) if {
-	c.scope == client_scope
+	c.scope == "pypi-client"
 	expression_ok(c.license, allowed | client_allowed)
 }
 
 component_ok(c) if {
-	c.scope == client_scope
-	x := data.surya.license.client_packages.exceptions[c.name]
-	trim_space(c.license) == x.license
+	c.scope == "pypi-client"
+	trim_space(c.license) == client_exceptions[c.name].license
 }
 
 expression_ok(expr, _) if lower(trim_space(expr)) in exceptions

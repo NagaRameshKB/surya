@@ -1,7 +1,7 @@
 # Design: one registration and review path for every agent
 
 Status: approved by Ram on 2026-12-23 (PR #105), decisions D1 to D3 as recommended. D4: all six
-phases go into v0.2. Phase 1 is built; section 16 lists what it settled.
+phases go into v0.2. All six phases are built; sections 16 to 21 list what they settled.
 Requested by Ram on 2026-12-23: external agents (LangGraph and others) must follow the same
 security review and controls as agents built in SURYA. Ram has accepted the limit in section 3:
 SURYA cannot review an external agent's code.

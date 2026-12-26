@@ -43,7 +43,9 @@ const (
 
 // seedUsers are the quick start's Dex users and their SURYA roles (authz.rego).
 var seedUsers = []struct{ name, role string }{
-	{"operator", "operator"}, {"approver", "hitl_reviewer"}, {"admin", "tenant_admin"},
+	{"operator", "operator"},
+	{"approver", "hitl_reviewer"},
+	{"admin", "tenant_admin"},
 	{"agent", "agent_client"}, // an agent outside SURYA (surya-sdk, surya-langgraph): client runs only
 }
 

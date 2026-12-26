@@ -2,13 +2,14 @@
 
 A gated call becomes a LangGraph interrupt (the graph pauses for a person) when the graph has a
 checkpointer, or a bounded wait when it has none (decision D4). On resume the node runs again,
-repeats the same call and gets the same approval (G2); whether it may go on is asked of the
-gateway (G3), never read from the resume value (P3). A halt is not turned into a tool message:
-RunHalted goes on out of the graph (P2).
+asks the gateway about the approval it already has for the same call (kept by Governed): whether
+it may go on is asked of the gateway (G3), never read from the resume value (P3). A halt is not
+turned into a tool message: RunHalted goes on out of the graph (P2).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 from typing import TYPE_CHECKING, Any
 
@@ -17,6 +18,7 @@ from langgraph.config import get_config
 from langgraph.types import interrupt
 from pydantic import ConfigDict, Field
 from surya_sdk import ApprovalExpired, ApprovalRejected, ApprovalRequired, Forbidden, Tool, ToolResult, UpstreamFailed
+from surya_sdk.mcp import canonical
 
 if TYPE_CHECKING:
     from .governed import Governed
@@ -57,44 +59,58 @@ class GovernedTool(BaseTool):
         gov: Governed = self.governed
         run = gov.active()
         arguments = dict(kwargs)
+        # The approval this call already asked for, if any: on resume the node runs again, and a
+        # decided approval is not asked for again (a rejection stays a rejection).
+        key = (run.id, self.tool.full_name, hashlib.sha256(canonical(arguments)).hexdigest())
         approval: str | None = None
-        for _ in range(MAX_ROUNDS):
-            try:
+        try:
+            if key in gov.asked:
+                approval = self._decided(*gov.asked[key], key)
+            for _ in range(MAX_ROUNDS):
                 try:
-                    return _text(run.call_tool(self.tool.full_name, arguments, approval_id=approval))
+                    out = _text(run.call_tool(self.tool.full_name, arguments, approval_id=approval))
+                    gov.asked.pop(key, None)
+                    return out
                 except ApprovalRequired as pause:
-                    approval = self._decided(pause)
-            except ApprovalRejected as err:
-                raise ToolException(REJECTED) from err
-            except ApprovalExpired as err:
-                raise ToolException(EXPIRED) from err
-            except Forbidden as err:
-                raise ToolException(FORBIDDEN) from err
-            except UpstreamFailed as err:
-                raise ToolException(UPSTREAM) from err
+                    gov.asked[key] = (pause.approval_id, pause.args_sha256)
+                    approval = self._decided(pause.approval_id, pause.args_sha256, key)
+        except ApprovalRejected as err:
+            gov.asked.pop(key, None)
+            raise ToolException(REJECTED) from err
+        except ApprovalExpired as err:
+            gov.asked.pop(key, None)
+            raise ToolException(EXPIRED) from err
+        except Forbidden as err:
+            raise ToolException(FORBIDDEN) from err
+        except UpstreamFailed as err:
+            raise ToolException(UPSTREAM) from err
         raise ToolException(EXPIRED)
 
-    def _decided(self, pause: ApprovalRequired) -> str:
-        """The approval id once a person approved; raises ApprovalRejected/Expired otherwise.
-        With a checkpointer, a pending approval interrupts the graph; each resume asks again."""
+    def _decided(self, approval_id: str, args_sha256: str, key: tuple[str, str, str]) -> str | None:
+        """The approval id once a person approved, None if it was already used (ask afresh);
+        raises ApprovalRejected/Expired otherwise. With a checkpointer, a pending approval
+        interrupts the graph; each resume asks the gateway again (P3)."""
         gov: Governed = self.governed
         run = gov.active()
         if not has_checkpointer():
-            return run.wait_for_approval(pause, gov.approval_timeout)
+            return run.wait_for_approval(approval_id, gov.approval_timeout)
         for _ in range(MAX_ROUNDS):
-            status = run.approval_status(pause.approval_id).get("status")
+            status = run.approval_status(approval_id).get("status")
+            if status == "consumed":
+                gov.asked.pop(key, None)
+                return None
             if status != "pending":
-                return run.wait_for_approval(pause, 0)  # approved, or the matching error
+                return run.wait_for_approval(approval_id, 0)  # approved, or the matching error
             interrupt(
                 {
                     "type": APPROVAL_REQUIRED,
-                    "approval_id": pause.approval_id,
+                    "approval_id": approval_id,
                     "tool": self.tool.full_name,
-                    "args_sha256": pause.args_sha256,
+                    "args_sha256": args_sha256,
                     "run_id": run.id,
                 }
             )  # the resume value is ignored (P3)
-        raise ApprovalExpired(f"approval {pause.approval_id} still pending")
+        raise ApprovalExpired(f"approval {approval_id} still pending")
 
 
 def _text(res: ToolResult) -> str:

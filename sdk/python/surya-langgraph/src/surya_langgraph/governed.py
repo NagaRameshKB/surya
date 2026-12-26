@@ -31,6 +31,10 @@ class Governed:
         self.agent = agent or surya.agent
         self.approval_timeout = approval_timeout
         self._run: Run | None = None
+        # (run id, tool, sha256 of the arguments) -> (approval id, gateway's args_sha256): the
+        # approvals asked for and not yet used, so a resumed node asks about the same one. Kept in
+        # memory: after a restart (attach), a pending call asks for a new approval.
+        self.asked: dict[tuple[str, str, str], tuple[str, str]] = {}
 
     @classmethod
     def from_env(cls, agent: str | None = None, *, approval_timeout: float = 600.0, **kw: Any) -> Governed:

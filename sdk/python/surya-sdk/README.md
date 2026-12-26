@@ -40,6 +40,20 @@ with surya.run() as run:  # POST /v1/runs; finished when the block ends
 For an OpenAI-compatible client of your own, `run.openai_config()` returns the base URL, key
 and headers that put its calls in the run.
 
+## Try it on the quick start
+
+`make quickstart` starts both gateways with a mock model, the `demo-ops` tools and an agent for
+outside clients, `sdk-hello`. Its login is the quick-start user `agent` (role `agent_client`):
+
+```
+export SURYA_GW_URL=https://localhost:8080 SURYA_AGENTGW_URL=https://localhost:8444 SURYA_AGENT=sdk-hello
+export SURYA_CA_BUNDLE=deploy/compose/.quickstart/pki/ca.crt
+export SURYA_TOKEN="$(deploy/quickstart/quickstart.sh token agent)"   # valid for an hour
+```
+
+Approve its calls in the console's Approvals view as `approver`. The model is
+`demo-small`.
+
 ## Tokens
 
 `token=` takes a string, a callable returning a token, or a provider. For a service account,
@@ -70,6 +84,10 @@ it too, also after a platform halt is lifted. Start a new run.
 
 - HTTPS only, TLS 1.3, certificates always checked (`SURYA_CA_BUNDLE` adds a private CA; there
   is no way to turn checking off). Redirects are not followed, so the token stays with SURYA.
+- A gateway with `post_quantum_tls: required` (the quick start's are) accepts only hybrid ML-KEM
+  key exchange, which needs a Python linked to OpenSSL 3.5 or later. uv's managed Pythons are
+  (`uv run --managed-python ...`); Ubuntu 24.04's system Python (OpenSSL 3.0) is not, and its
+  handshake fails. Check with `python -c "import ssl; print(ssl.OPENSSL_VERSION)"`.
 - The system prompt is the agent's signed one: a `system` message raises
   `SystemPromptNotAllowed`.
 - Tool output comes back as `ToolResult(..., trust="tool_output")`. Pass it to a model as data.

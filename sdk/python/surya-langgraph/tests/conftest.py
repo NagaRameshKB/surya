@@ -52,8 +52,9 @@ class Gateways:
         if url == f"{AGW}/v1/runs/{RUN}/finish":
             self.finished.append(body["outcome"])
             return jsonr(200, {})
-        if url == f"{AGW}/v1/runs/{RUN}/approvals/ap1":
-            return jsonr(200, {"status": self.approval, "expires_at": "2026-12-26T04:00:00Z"})
+        if url.startswith(f"{AGW}/v1/runs/{RUN}/approvals/ap"):
+            status = self.approval if url.endswith("/ap1") else "pending"
+            return jsonr(200, {"status": status, "expires_at": "2026-12-26T04:00:00Z"})
         if url == AGW + "/mcp/demo-ops":
             return self.mcp(body)
         if url == GW + "/v1/chat/completions":
@@ -81,7 +82,13 @@ class Gateways:
         if name in self.tool_errors:
             return err(self.tool_errors[name])
         if name == "restart_service" and approval != "ap1":
-            return err(-32010, {"approvalId": "ap1", "argsSha256": "d" * 64})
+            # Like the gateway: a repeat gets the pending approval; once ap1 is decided, a new one.
+            again = "ap1" if self.approval == "pending" else f"ap{len(self.calls)}"
+            return err(-32010, {"approvalId": again, "argsSha256": "d" * 64})
+        if name == "restart_service" and self.approval == "consumed":
+            return err(-32010, {"approvalId": f"ap{len(self.calls)}", "argsSha256": "d" * 64})
+        if name == "restart_service":
+            self.approval = "consumed"
         return ok(
             {
                 "resultType": "complete",

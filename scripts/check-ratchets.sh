@@ -66,9 +66,11 @@ echo "ok   eval corpora checked against base"
 
 # 4. suites never lose tests silently
 if [[ -z "$(stated Tests-Removed)" ]]; then
+  # Go suites (func TestX) and Python suites (def test_x, e.g. test/sdk).
+  names() { sed -E 's/^(func (Test[A-Za-z0-9_]+)|def (test_[A-Za-z0-9_]+)).*/\2\3/' | sort -u; }
   for d in test/*/; do
-    old="$( (git grep -hE '^func Test[A-Z]' "$base" -- "$d" 2>/dev/null || true) | sed -E 's/^func (Test[A-Za-z0-9_]+).*/\1/' | sort -u)"
-    now="$(grep -rhE '^func Test[A-Z]' "$d" --include='*_test.go' 2>/dev/null | sed -E 's/^func (Test[A-Za-z0-9_]+).*/\1/' | sort -u)"
+    old="$( (git grep -hE '^(func Test[A-Z]|def test_)' "$base" -- "$d" 2>/dev/null || true) | names)"
+    now="$( (grep -rhE '^(func Test[A-Z]|def test_)' "$d" --include='*_test.go' --include='test_*.py' 2>/dev/null || true) | names)"
     gone="$(comm -23 <(echo "$old" | grep . || true) <(echo "$now" | grep . || true))"
     [[ -z "$gone" ]] || ko "$d lost tests: $(tr '\n' ' ' <<<"$gone")(state 'Tests-Removed: <reason>' if intended)"
   done

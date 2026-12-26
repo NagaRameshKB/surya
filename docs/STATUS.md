@@ -1,7 +1,7 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-25.
+within each section. Last updated: 2026-12-26.
 
 ## In flight
 
@@ -26,10 +26,8 @@ within each section. Last updated: 2026-12-25.
   evaluation cases, and two planted instructions for every agent that can write. Phase 5 merged (PR #126): the
   sentinel scores every tool call of external agents' runs and stops a hijacked one
   (`internal/sentinel/supervise`, migration 0024). Long runs have their own detection corpus (9 of 10 attacks
-  caught, 1 of 13 legitimate runs held up); model answers count; three hijacked runs in an hour stop the agent. Phase 6 in review:
-  registration form, agent budgets and environment settings in the console. Phases 1 to 5 should merge by about
-  22 January, before the 24-hour soak; 31 January can move (Ram). Fallback order in
-  `docs/requirements/v0.2-plan.md`.
+  caught, 1 of 13 legitimate runs held up); model answers count; three hijacked runs in an hour stop the agent. Phase 6 merged (PR #128):
+  registration form, agent budgets and environment settings in the console.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22
   (`docs/design/compatibility-suite.md`): OpenAI, Gemini and Anthropic capped at $20 a month each,
   plus keyless Ollama. PRs A, B and C built (PR #96):
@@ -88,7 +86,11 @@ within each section. Last updated: 2026-12-25.
 - **OSS-03 PR 3 (`surya-sdk` 0.1.0):** `sdk/python/surya-sdk`, standard library only (the licence
   gate refuses `httpx`'s `certifi`), `uv` pinned in `tools.lock`, `make test-sdk` (ruff, pytest,
   floor 95 %), `release-sdk.yml` (trusted publishing, tags `sdk-py/vX.Y.Z`); in review.
-  Next: `surya-langgraph` (PR 4), with the licence gate scoped to the Python client packages.
+- **OSS-03 PR 4 (`surya-langgraph` 0.1.0):** `sdk/python/surya-langgraph` (governed chat model,
+  governed tools, approvals as LangGraph interrupts, halts leave the graph), licence gate scope
+  `pypi-client` (PSF-2.0, `certifi`, `meteorjson`; Ram, 2026-12-26), quick-start user `agent`, agent
+  `sdk-hello`, `quickstart.sh token`, `test/sdk` via `make test-sdk-int` in the quick-start CI job;
+  in review. Publishing (tags `sdk-py/v0.1.0`, `langgraph-py/v0.1.0`) is Ram's call, by 28 January.
 - **OSS-03 PR C (merged):** a kill-switch refusal ends a client run as `TASK_STATE_HALTED` in both
   gateways (any scope; later calls get scope `run`), console "client" badge and halted state; the
   strict-profile rules are covered by agent registration.

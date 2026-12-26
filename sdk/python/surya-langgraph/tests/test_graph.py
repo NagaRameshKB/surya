@@ -159,3 +159,30 @@ def test_attach_resumes_without_registering(gov, gw):
         ).agent
         == "x"
     )
+
+
+def test_rejection_after_interrupt_is_not_asked_again(gov, gw):
+    # The gateway answers a repeated call with a new approval once the first is decided: the
+    # resumed node must ask about the approval it already has, and report the rejection.
+    gw.replies = [call("demo-ops__restart_service", {"service": "api"}), say("ok, not restarted")]
+    a = agent(gov, InMemorySaver())
+    with gov.run() as cfg:
+        out = a.invoke({"messages": [HumanMessage("Restart api")]}, cfg)
+        assert out["__interrupt__"][0].value["approval_id"] == "ap1"
+        gw.approval = "rejected"
+        out = a.invoke(Command(resume=True), cfg)
+    assert "__interrupt__" not in out
+    tool_msg = next(m for m in out["messages"] if isinstance(m, ToolMessage))
+    assert tool_msg.status == "error" and tool_msg.content.startswith("A person rejected")
+    assert [c[2] for c in gw.calls] == [None] and not gov.asked
+
+
+def test_used_approval_is_not_reused(gov, gw):
+    # An approval the gateway reports as consumed is forgotten: the call asks for a new one.
+    gw.replies = [call("demo-ops__restart_service", {"service": "api"})]
+    a = agent(gov, InMemorySaver())
+    with gov.run() as cfg:
+        a.invoke({"messages": [HumanMessage("Restart api")]}, cfg)
+        gw.approval = "consumed"
+        out = a.invoke(Command(resume=True), cfg)
+    assert out["__interrupt__"][0].value["approval_id"] != "ap1"

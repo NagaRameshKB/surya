@@ -1,0 +1,5 @@
+# The quick-start suite (make test-sdk-int) follows surya-langgraph's rules, as tests.
+extend = "../../sdk/python/surya-langgraph/pyproject.toml"
+
+[lint.per-file-ignores]
+"*" = ["S101", "S105", "S106", "ANN"]

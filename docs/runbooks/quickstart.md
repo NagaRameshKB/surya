@@ -22,17 +22,24 @@ make quickstart
 ```
 
 The first run builds the four SURYA images from this checkout (a few minutes); later runs start
-in seconds. It prints three users with generated passwords:
+in seconds. It prints four users with generated passwords:
 
 | User | Role | Can |
 |---|---|---|
 | `operator@quickstart.localhost` | operator | start and halt runs |
 | `approver@quickstart.localhost` | hitl_reviewer | approve or reject paused writes |
 | `admin@quickstart.localhost` | tenant_admin | halts, environments, releases |
+| `agent@quickstart.localhost` | agent_client | an agent outside SURYA (surya-sdk, surya-langgraph): its own runs, models, tools |
 
 Open `https://dex.localhost:5556/dex/healthz` once and accept the certificate warning, then open
 `https://localhost:8444/console/`, accept the warning again, and sign in. Print the users again
 with `deploy/quickstart/quickstart.sh compose run --rm quickstart-demo dev users --dir /q`.
+A quick start made before the `agent` user existed needs `make quickstart-down` first.
+
+For a client outside SURYA, `deploy/quickstart/quickstart.sh token agent` prints an ID token of
+`agent` that both gateways accept for an hour; the quick start's agent for such clients is
+`sdk-hello` (see `sdk/python/surya-sdk/README.md`). `make test-sdk-int` runs the Python packages'
+suite against the running quick start.
 
 To avoid the warnings, `make quickstart-trust` adds the development CA to the system trust store
 (sudo). The CA is name-constrained to `localhost`, `*.localhost`, `*.internal` and the quick

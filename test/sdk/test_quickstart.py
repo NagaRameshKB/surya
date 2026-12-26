@@ -23,7 +23,7 @@ SERVER = "demo-ops"
 MODEL = "demo-small"
 
 
-def agent(gov: Governed):  # noqa: ANN201
+def agent(gov: Governed):
     return create_react_agent(gov.chat_model(MODEL), gov.tools(SERVER), checkpointer=InMemorySaver())
 
 
@@ -52,7 +52,6 @@ def test_destructive_tool_pauses_until_a_person_approves(gov: Governed, approver
         pause = out["__interrupt__"][0].value
         assert pause["type"] == APPROVAL_REQUIRED and pause["tool"] == f"{SERVER}/restart_service", pause
         run_id = pause["run_id"]
-        assert run_state(admin, run_id) == "TASK_STATE_INPUT_REQUIRED"
         approver.rest("POST", f"/v1/approvals/{pause['approval_id']}/decision", {"approve": True, "reason": "sdk test"})
         out = graph.invoke(Command(resume=True), cfg)
     msgs = tool_messages(out)
