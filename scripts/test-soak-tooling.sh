@@ -61,11 +61,15 @@ done
 launch STUB_OK_AT=1
 grep -q 'LaunchTemplateName=surya-soak --instance-type m7i.xlarge' "$tmp/log" && grep -q 'SubnetId=subnet-a,Groups=sg-1' "$tmp/log" \
   && grep -q 'MarketType=spot' "$tmp/log" && ok "attempt 1: launch template, first type and subnet, spot" || ko "attempt 1 launch: $(cat "$tmp/log")"
+grep -q 'ResourceType=spot-instances-request' "$tmp/log" && ok "a spot launch tags its spot request" || ko "spot request untagged: $(cat "$tmp/log")"
 launch STUB_OK_AT=2 SOAK_ATTEMPT=2
 [[ "$(awk '{print $6, $8}' "$tmp/log" | tr '\n' ' ')" == *"m7a.xlarge DeviceIndex=0,SubnetId=subnet-b"*"m7a.xlarge DeviceIndex=0,SubnetId=subnet-a"* ]] \
   && ok "attempt 2 starts on the next type and zone, then tries the rest" || ko "attempt 2 rotation: $(cut -c1-120 "$tmp/log")"
 launch SOAK_ON_DEMAND=true
 ! grep -q 'instance-market-options' "$tmp/log" && ok "on_demand launches without spot options" || ko "on_demand still asked for spot"
+# EC2 refuses spot-request tags on an on-demand launch, from the request or the launch template.
+! grep -q 'spot-instances-request' "$tmp/log" && ! grep -q 'ResourceType: spot-instances-request' deploy/aws/surya-soak.yaml \
+  && ok "on_demand asks for no spot-request tags, and the launch template sets none" || ko "on_demand would tag a spot request"
 launch STUB_OK_AT=99 && ko "launch.sh succeeded without capacity" || ok "launch.sh fails when no type has capacity anywhere"
 
 # collect.sh against stubs: stray instances, the oldest uncollected report, outputs.
