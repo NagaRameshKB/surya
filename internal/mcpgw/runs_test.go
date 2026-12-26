@@ -2,6 +2,7 @@ package mcpgw_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	suryav1 "github.com/NagaRameshKB/surya/gen/go/surya/v1"
@@ -71,10 +72,17 @@ func TestClientRunsAreCheckedAndScope(t *testing.T) {
 	if o := call(bot, "read_metrics", r.ID, nil); o.code() != -32014 {
 		t.Fatalf("halted client run called a tool: %+v", o.Error)
 	}
-	if err := st.Finish(bot, r.ID, false); err != nil {
+	if err := st.Finish(bot, r.ID, false); !errors.Is(err, runs.ErrNotFound) {
+		t.Fatalf("a halted run was finished again: %v", err)
+	}
+	done, err := st.Register(bot, "w", "", runs.Launch{})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if o := call(bot, "read_metrics", r.ID, nil); o.code() != -32012 {
+	if err := st.Finish(bot, done.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	if o := call(bot, "read_metrics", done.ID, nil); o.code() != -32012 {
 		t.Fatalf("finished run accepted: %+v", o.Error)
 	}
 	f.gw.Runs = downRuns{}
@@ -86,6 +94,8 @@ func TestClientRunsAreCheckedAndScope(t *testing.T) {
 type downRuns struct{}
 
 func (downRuns) Check(context.Context, string) error { return runs.ErrUnavailable }
+
+func (downRuns) Halted(context.Context, string, string) error { return runs.ErrUnavailable }
 
 func (downRuns) Live(context.Context, authz.Agent, int) error { return runs.ErrUnavailable }
 

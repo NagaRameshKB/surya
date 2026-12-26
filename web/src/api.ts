@@ -3,6 +3,7 @@ import { getToken } from "./auth.ts";
 export type Run = {
   id: string;
   agent: string;
+  kind?: "workflow" | "client"; // client: registered by an outside agent (OSS-03)
   requested_by: string;
   launched_by?: string; // the person behind a client run, if one was named
   state: string;
@@ -127,7 +128,12 @@ export type Environment = {
   promote_from?: string;
   eval_required: boolean;
   approvals_required: number;
+  redteam_min_detection: number;
+  agent_registration: "report" | "required";
 };
+
+// AgentBudget is one agent's month here: the reviewed limit is the most it can be set to.
+export type AgentBudget = { reviewed_limit_micro_usd: number; limit_micro_usd: number; spent_micro_usd: number; reserved_micro_usd: number; set_by?: string };
 
 export type Release = { id: string; environment_id: string; digest: string; commit_sha: string; action: string; released_at: string; actor?: string; pack: string; current: boolean };
 

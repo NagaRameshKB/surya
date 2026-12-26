@@ -18,6 +18,7 @@ const stateTone: Record<string, string> = {
   TASK_STATE_FAILED: "bad",
   TASK_STATE_REJECTED: "warn",
   TASK_STATE_CANCELED: "warn",
+  TASK_STATE_HALTED: "bad",
 };
 
 export function StateBadge({ state }: { state: string }) {
@@ -30,6 +31,15 @@ export function Badge(props: { tone?: string; children: ReactNode; title?: strin
       {props.children}
     </span>
   );
+}
+
+// KindBadge marks a run that an outside agent registered (OSS-03); orchestrator runs have none.
+export function KindBadge({ kind }: { kind?: string }) {
+  return kind === "client" ? (
+    <Badge tone="info" title="registered by an agent outside SURYA through the SDK or an adapter">
+      client
+    </Badge>
+  ) : null;
 }
 
 // Subject shows who a recorded subject is; the full subject stays available on hover.

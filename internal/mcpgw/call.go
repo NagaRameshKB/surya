@@ -17,7 +17,7 @@ import (
 )
 
 // call runs the enforced tools/call path of M3-design §2.
-func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcError) {
+func (g *Gateway) call(ctx context.Context, server string, p params) (_ any, e *rpcError) {
 	pr, err := tenancy.From(ctx)
 	if err != nil {
 		return nil, rpcErr(codeForbidden, "not permitted", nil)
@@ -54,6 +54,7 @@ func (g *Gateway) call(ctx context.Context, server string, p params) (any, *rpcE
 			return nil, e
 		}
 		runID = id
+		defer func() { g.endHalted(ctx, id, e) }()
 	}
 	force := pr.HasRole("agent_runtime") && p.metaString(metaForceHITL) == "true"
 	ctx = tenancy.WithRun(ctx, runID)
@@ -150,7 +151,9 @@ func (g *Gateway) running(ctx context.Context) (context.Context, context.CancelF
 // halted is the -32014 answer. Its scope tells a client whether this run is over ("run") or
 // the agent is stopped ("agent") or the platform is paused ("platform"); in every case the client must not retry the run (G5).
 func halted(err error) *rpcError {
-	return rpcErr(codeHalted, "halted by the kill switch", map[string]any{"scope": killswitch.Scope(err)})
+	e := rpcErr(codeHalted, "halted by the kill switch", map[string]any{"scope": killswitch.Scope(err)})
+	e.halt = killswitch.Scope(err)
+	return e
 }
 
 // delegationChain is the run's chain plus the calling agent; only agent runs have one.

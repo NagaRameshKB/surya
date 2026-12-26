@@ -84,6 +84,8 @@ type Gateway struct {
 // RunChecker is satisfied by *runs.Store. Check is nil only for a working client run of the caller.
 type RunChecker interface {
 	Check(ctx context.Context, runID string) error
+	// Halted ends a client run whose call the kill switch refused (D1: a halt is final).
+	Halted(ctx context.Context, runID, scope string) error
 	// Live and CountTool hold a run to the limits of its agent's record.
 	Live(ctx context.Context, a authz.Agent, toolCalls int) error
 	CountTool(ctx context.Context, a authz.Agent) error
