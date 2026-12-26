@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { api, usd, type Environment, type Tool } from "../api.ts";
+import { api, type Environment, type Tool } from "../api.ts";
 import { Badge, ErrorBox, Section, useLoad } from "../components.tsx";
+import { EnvironmentRow } from "./EnvironmentRow.tsx";
 import { changed, collect, findManifest, getTopLevel, setTopLevel, type RiskField } from "../draft.ts";
 
 type Validation = { valid: boolean; errors?: string[]; tools?: { name: string; access_mode: string; destructive: boolean; requires_hitl: boolean }[]; agents?: { name: string; tools: { tool: string; force_hitl: boolean }[] }[]; eval_cases?: number };
@@ -65,20 +66,13 @@ export function Studio() {
               <th>Monthly budget</th>
               <th>Per-run cap</th>
               <th>Promotes from</th>
+              <th>Agent registration</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
             {(envs.data?.environments ?? []).map((e) => (
-              <tr key={e.id}>
-                <td>{e.name}</td>
-                <td>{e.environment_kind}</td>
-                <td>{e.policy_profile === "strict" ? <Badge tone="warn">strict</Badge> : e.policy_profile}</td>
-                <td>{(e.mcp_endpoints ?? []).join(", ") || "—"}</td>
-                <td>{e.secret_backend || "—"}</td>
-                <td>{usd(e.monthly_limit_micro_usd)}</td>
-                <td>{e.per_run_limit_micro_usd ? usd(e.per_run_limit_micro_usd) : "—"}</td>
-                <td>{e.promote_from ?? "—"}</td>
-              </tr>
+              <EnvironmentRow key={e.id} e={e} saved={envs.reload} />
             ))}
           </tbody>
         </table>
