@@ -10,6 +10,10 @@ tools, budget and run limits.
 
 ## 1. Write the record
 
+In the console, **Agents → Register an agent** writes the file from a form and opens GitHub with it filled
+in. You propose it there with your own account; SURYA stores nothing and holds no GitHub credential. Then
+add the file to `agents:` in `pack.yaml`, which the form links to. Or write it by hand.
+
 One file per agent under `agents/` in the team's pack:
 
 ```yaml
@@ -168,7 +172,7 @@ every person who builds or runs the agent there, by login subject, and make sure
 the team holds `hitl_reviewer`. The operators count as they are in the record at the time of the decision.
 
 A tenant admin can lower an agent's month in one environment, down to 0 (only free models), and back up to the reviewed
-amount. More than that needs a release. `GET` shows the limit and what is spent:
+amount: **Agents → This month** in the console, or the API. More than that needs a release. `GET` shows the limit and what is spent:
 
 ```bash
 curl -X PUT "$AGENTGW/v1/agents/refund-assistant/budget" -H "Authorization: Bearer $ADMIN_TOKEN" \
@@ -179,7 +183,7 @@ With `required`, people's own logins are refused too, and so is an agent's login
 SURYA role. Experiments belong in a `report` environment. To close an environment, open **Agents** in
 the console: "Logins without a registered agent" lists who acted in the last 30 days and would be
 refused, with a draft record of the tools each one used. Register and bind those you want to keep
-first, then apply its document with `"agent_registration": "required"`; it applies within 10 seconds.
+first, then apply its document with `"agent_registration": "required"`, or tick "Only registered agents may work here" under **Governance Studio → Environments**; it applies within 10 seconds.
 
 Going back takes two tenant admins with MFA, and is never possible for `prod`: each calls
 `POST /v1/environments/{name}/open`, the second within an hour of the first.

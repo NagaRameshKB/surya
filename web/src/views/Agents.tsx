@@ -1,8 +1,11 @@
 import { Fragment, useState } from "react";
 
 import { api, usd, type Agent, type AgentStop, type Unregistered } from "../api.ts";
+import { uiConfig } from "../auth.ts";
 import { Badge, ErrorBox, Section, short, Subject, useLoad, when } from "../components.tsx";
+import { AgentBudgetEditor } from "./AgentBudget.tsx";
 import { AgentSwitch } from "./AgentSwitch.tsx";
+import { RegisterAgent } from "./RegisterAgent.tsx";
 import { RenewReview } from "./SecurityReview.tsx";
 
 const tone = { registered: "ok", unregistered: "warn", retired: "", unverified: "bad" } as const;
@@ -11,6 +14,7 @@ const tone = { registered: "ok", unregistered: "warn", retired: "", unverified: 
 // it is for, its tools and its budget. Records change only through a signed release from Git.
 export function Agents() {
   const agents = useLoad(() => api<{ agents: Agent[] }>("/v1/registry/agents"), []);
+  const cfg = useLoad(uiConfig, []); // budgets are set where releases are managed
   const stops = useLoad(() => api<{ agents: AgentStop[] }>("/v1/halts/agents"), [], 5000);
   return (
     <>
@@ -34,12 +38,13 @@ export function Agents() {
           </thead>
           <tbody>
             {(agents.data?.agents ?? []).map((a) => (
-              <AgentRow key={a.agent} a={a} stop={stops.data?.agents.find((s) => s.agent === a.agent)} changed={stops.reload} renewed={agents.reload} />
+              <AgentRow key={a.agent} a={a} budgets={cfg.data?.releases === true} stop={stops.data?.agents.find((s) => s.agent === a.agent)} changed={stops.reload} renewed={agents.reload} />
             ))}
           </tbody>
         </table>
         {agents.data?.agents.length === 0 ? <p className="empty">No agents have been released here.</p> : null}
       </Section>
+      <RegisterAgent />
       <UnregisteredLogins />
     </>
   );
@@ -63,7 +68,7 @@ function Review({ r }: { r: NonNullable<Agent["review"]> }) {
   );
 }
 
-function AgentRow({ a, stop, changed, renewed }: { a: Agent; stop?: AgentStop; changed: () => void; renewed: () => void }) {
+function AgentRow({ a, stop, budgets, changed, renewed }: { a: Agent; budgets: boolean; stop?: AgentStop; changed: () => void; renewed: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <Fragment>
@@ -109,6 +114,7 @@ function AgentRow({ a, stop, changed, renewed }: { a: Agent; stop?: AgentStop; c
               {a.limits.max_run_minutes} min, {a.limits.max_tool_calls} tool calls a run
             </small>
           ) : null}
+          {budgets && a.budget && a.status === "registered" ? <AgentBudgetEditor agent={a.agent} /> : null}
         </td>
         <td>
           {a.pack} {a.commit_sha ? <code>{short(a.commit_sha, 10)}</code> : null}

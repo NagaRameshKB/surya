@@ -20,6 +20,7 @@ import (
 	"go.temporal.io/api/workflowservice/v1"
 	"go.temporal.io/sdk/client"
 
+	"github.com/NagaRameshKB/surya/contracts"
 	"github.com/NagaRameshKB/surya/internal/agentgw"
 	"github.com/NagaRameshKB/surya/internal/audit"
 	"github.com/NagaRameshKB/surya/internal/authn"
@@ -80,7 +81,7 @@ func TestConsoleInBrowser(t *testing.T) {
 	is := testoidc.New(t)
 	login := map[string]any{
 		"sub": "bob", "surya_tenant": tid, "surya_env": dev, "surya_env_kind": "dev",
-		"surya_roles": []string{"viewer", "hitl_reviewer", "operator"},
+		"surya_roles": []string{"viewer", "hitl_reviewer", "operator", "tenant_admin"},
 	}
 	is.EnableCodeFlow(t, "surya-console", aud, login)
 	v, err := authn.New(ctx, authn.Config{IssuerURL: is.URL, Audience: aud})
@@ -121,11 +122,33 @@ func TestConsoleInBrowser(t *testing.T) {
 	if err != nil {
 		t.Fatalf("browser e2e failed: %v", err)
 	}
+	checkEdits(t, db)
 	// The browser's decision went through the real policy and ledger.
 	var status, decidedBy string
 	if err := db.Admin.QueryRow(ctx, `SELECT status, decided_by FROM surya.hitl_approvals`).Scan(&status, &decidedBy); err != nil ||
 		status != "approved" || decidedBy != "bob" {
 		t.Fatalf("approval after browser decision: %s %s %v", status, decidedBy, err)
+	}
+}
+
+// checkEdits checks what the browser left behind: a record that a release accepts, and
+// the environment with only the edited settings changed.
+func checkEdits(t *testing.T, db *testpg.DB) {
+	t.Helper()
+	raw, err := os.ReadFile("../../build/web-e2e/record.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := contracts.ValidateYAML(contracts.SchemaAgent, raw); err != nil {
+		t.Errorf("the form wrote a record that agent.v1 refuses: %v\n%s", err, raw)
+	}
+	var perRun int64
+	var profile, registration string
+	if err := db.Admin.QueryRow(context.Background(), `SELECT per_run_budget_micro_usd, policy_profile, agent_registration FROM surya.environments WHERE name = 'dev'`).Scan(&perRun, &profile, &registration); err != nil {
+		t.Fatal(err)
+	}
+	if perRun != 3_000_000 || profile != "default" || registration != "report" {
+		t.Errorf("environment %d %s %s", perRun, profile, registration)
 	}
 }
 
