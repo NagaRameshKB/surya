@@ -28,6 +28,7 @@ type walk struct {
 	http         *http.Client
 	sec          map[string]string
 	tokens       map[string]string
+	bothGateways bool // tokens valid at surya-gw too (surya dev token)
 	auto         bool
 	wait         time.Duration
 	out          io.Writer

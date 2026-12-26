@@ -44,6 +44,7 @@ const (
 // seedUsers are the quick start's Dex users and their SURYA roles (authz.rego).
 var seedUsers = []struct{ name, role string }{
 	{"operator", "operator"}, {"approver", "hitl_reviewer"}, {"admin", "tenant_admin"},
+	{"agent", "agent_client"}, // an agent outside SURYA (surya-sdk, surya-langgraph): client runs only
 }
 
 var backendNameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`) // agentgwconfig secret_backends[].name
@@ -193,7 +194,8 @@ func seedTenant(ctx context.Context, env func(string) string, appPassword, name 
 // quoteLiteral quotes a generated password for ALTER ROLE (no parameters in utility statements).
 func quoteLiteral(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
-// seedBundle is core-ops-demo plus the quick start's extractor prompt (pack-extra), as one
+// seedBundle is core-ops-demo plus the quick start's extractor and its agent for outside clients,
+// sdk-hello (pack-extra), as one
 // canonical bundle whose commit is derived from its content.
 func seedBundle(src string) ([]byte, error) {
 	root := os.DirFS(src)
@@ -213,9 +215,10 @@ func seedBundle(src string) ([]byte, error) {
 	manifest := string(files["pack.yaml"])
 	const anchor = "  - agents/triage.yaml\n"
 	if !strings.Contains(manifest, anchor) {
-		return nil, errors.New("pack.yaml: cannot add the extractor agent")
+		return nil, errors.New("pack.yaml: cannot add the quick start's agents")
 	}
-	files["pack.yaml"] = []byte(strings.Replace(manifest, anchor, anchor+"  - agents/surya-quarantine.yaml\n", 1))
+	files["pack.yaml"] = []byte(strings.Replace(manifest, anchor,
+		anchor+"  - agents/surya-quarantine.yaml\n  - agents/sdk-hello.yaml\n", 1))
 	h := sha256.New()
 	for _, p := range sortedFiles(files) {
 		h.Write([]byte(p + "\x00"))
@@ -230,7 +233,7 @@ func seedBundle(src string) ([]byte, error) {
 }
 
 // writeDex writes the Dex configuration (JSON is YAML): its TLS listener, the console and the
-// two gateway audiences, and the three users of each tenant with their SURYA scope as groups
+// two gateway audiences, and the four users of each tenant with their SURYA scope as groups
 // (a second tenant's users share the first's passwords: development material only).
 func writeDex(dir string, tenants []seededTenant, sec map[string]string) error {
 	var users []map[string]any

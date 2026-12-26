@@ -76,3 +76,27 @@ test_unreviewed_hash_denied if {
 }
 
 test_reviewed_hash_alone_is_not_a_license if not license.allow with input as comp(reviewed)
+
+# Python client packages (scope pypi-client): PSF-2.0 and the named exceptions pass there only.
+client(name, l) := {"components": [{"name": name, "version": "1", "license": l, "scope": "pypi-client"}]}
+
+test_client_psf_passes_only_in_client_scope if {
+	license.allow with input as client("typing-extensions", "PSF-2.0")
+	license.allow with input as client("x", "MIT AND PSF-2.0")
+	not license.allow with input as comp("PSF-2.0")
+	not license.allow with input as {"components": [{"name": "x", "license": "PSF-2.0", "scope": "pypi"}]}
+}
+
+test_client_exception_is_name_and_license_exact if {
+	license.allow with input as client("certifi", "MPL-2.0")
+	not license.allow with input as client("certifi", "MPL-2.0 OR GPL-3.0-only")
+	not license.allow with input as client("other", "MPL-2.0")
+	not license.allow with input as {"components": [{"name": "certifi", "license": "MPL-2.0", "scope": "pypi"}]}
+	not license.allow with input as {"components": [{"name": "certifi", "license": "MPL-2.0"}]}
+}
+
+test_client_scope_still_denies_copyleft if {
+	not license.allow with input as client("x", "GPL-3.0-only")
+	not license.allow with input as client("x", "LGPL-2.1-or-later")
+	not license.allow with input as client("x", "NOASSERTION")
+}

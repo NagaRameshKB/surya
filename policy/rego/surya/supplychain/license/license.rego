@@ -38,11 +38,29 @@ deny contains msg if {
 # entrypoint: true
 allow if count(deny) == 0
 
-component_ok(c) if expression_ok(c.license)
+component_ok(c) if expression_ok(c.license, allowed)
 
-expression_ok(expr) if lower(trim_space(expr)) in exceptions
+# Python client packages (sdk/python, scope "pypi-client", docs/design/client-adapters.md): the
+# allowlist plus client_packages.allowlist, or a reviewed exception for that package name with
+# exactly that license. Shipped images and every other scope keep the plain allowlist.
+client_scope := "pypi-client"
 
-expression_ok(expr) if {
+client_allowed contains lower(l) if some l in object.get(data.surya.license, ["client_packages", "allowlist"], [])
+
+component_ok(c) if {
+	c.scope == client_scope
+	expression_ok(c.license, allowed | client_allowed)
+}
+
+component_ok(c) if {
+	c.scope == client_scope
+	x := data.surya.license.client_packages.exceptions[c.name]
+	trim_space(c.license) == x.license
+}
+
+expression_ok(expr, _) if lower(trim_space(expr)) in exceptions
+
+expression_ok(expr, ok) if {
 	e := unwrap(trim_space(expr))
 	not contains(e, "(")
 	not regex.match(`(?i)\sWITH\s`, e)
@@ -54,7 +72,7 @@ expression_ok(expr) if {
 	]
 	count(terms) > 0
 	every t in terms {
-		lower(t) in allowed
+		lower(t) in ok
 	}
 }
 
