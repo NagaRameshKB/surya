@@ -20,7 +20,7 @@ func (w *walk) token(ctx context.Context, user string) (string, error) {
 	form := url.Values{
 		"grant_type": {"password"}, "username": {user + userDomain},
 		"password": {w.sec["QUICKSTART_PASSWORD_"+strings.ToUpper(user)]},
-		"scope":    {"openid groups audience:server:client_id:surya-agentgw"},
+		"scope":    {w.scope()},
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.dex+"/token", strings.NewReader(form.Encode()))
 	if err != nil {

@@ -17,10 +17,11 @@ import (
 //	surya dev seed --src <repo> --dir <dir>          tenant, pack and Dex users (database up)
 //	surya dev walkthrough --dir <dir> [--auto]   the scripted demo; non-zero if a step goes wrong
 //	surya dev users --dir <dir>                      print the sign-in users and passwords
+//	surya dev token --dir <dir> <user>               print a token of a user, valid at both gateways
 //	surya dev clean --dir <dir>                      delete everything init and seed wrote
 func devCommand(ctx context.Context, args []string, out, errOut io.Writer, env func(string) string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(errOut, "usage: surya dev {init|env|seed|users|walkthrough|clean} ...")
+		fmt.Fprintln(errOut, "usage: surya dev {init|env|seed|users|token|walkthrough|clean} ...")
 		return 2
 	}
 	switch args[0] {
@@ -36,8 +37,10 @@ func devCommand(ctx context.Context, args []string, out, errOut io.Writer, env f
 		return devClean(args[1:], out, errOut)
 	case "users":
 		return devUsers(args[1:], out, errOut)
+	case "token":
+		return devToken(ctx, args[1:], out, errOut)
 	}
-	fmt.Fprintln(errOut, "usage: surya dev {init|env|seed|users|walkthrough|clean} ...")
+	fmt.Fprintln(errOut, "usage: surya dev {init|env|seed|users|token|walkthrough|clean} ...")
 	return 2
 }
 

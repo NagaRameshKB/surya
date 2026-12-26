@@ -12,6 +12,22 @@
     "MIT-0"
   ],
   "exceptions": [],
+  "client_packages": {
+    "_note": "Python client packages only (sdk/python, scope pypi-client). Approved by the project owner on 2026-12-26 for surya-sdk and surya-langgraph; shipped images keep the allowlist above.",
+    "allowlist": [
+      "PSF-2.0"
+    ],
+    "exceptions": {
+      "certifi": {
+        "license": "MPL-2.0",
+        "reason": "CA bundle used by httpx/requests (via langgraph and langsmith); unmodified, file-level copyleft; approved by the project owner 2026-12-26"
+      },
+      "meteorjson": {
+        "license": "MPL-2.0 AND (Apache-2.0 OR MIT)",
+        "reason": "JSON library used by langsmith (via langchain-core); unmodified, file-level copyleft; approved by the project owner 2026-12-26"
+      }
+    }
+  },
   "reviewed_non_license_files": {
     "dccd26c6fd9c296daf44d0bc56bb4efc566edd4880381b3331c9a63e6e471338": "coreos/go-oidc v3.22.0 NOTICE (Apache-2.0 attribution)",
     "4b9071daf5f9975eb936c370200709bb7433862c5d4a32d21db65620133f4a8e": "jackc/pgx v5.13.0 pgproto3/notice_response.go (Go source misdetected as a NOTICE file)",

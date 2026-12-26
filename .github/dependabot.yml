@@ -26,6 +26,12 @@ updates:
     cooldown: {default-days: 3}
     groups:
       sdk-py-minor-patch: {update-types: [minor, patch]}
+  - package-ecosystem: uv               # surya-langgraph (sdk/python/surya-langgraph/uv.lock); the licence gate
+    directory: /sdk/python/surya-langgraph  # re-checks every bump (scope pypi-client)
+    schedule: {interval: weekly}
+    cooldown: {default-days: 3}
+    groups:
+      langgraph-py-minor-patch: {update-types: [minor, patch]}
   # Third-party MCP servers of the nightly compatibility suite; never shipped. After a bump, the
   # drift check may ask for reviewed manifests (docs/runbooks/compatibility.md).
   - package-ecosystem: npm

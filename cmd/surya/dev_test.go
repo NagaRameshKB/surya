@@ -102,7 +102,7 @@ func TestDevEnvUsersClean(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if c := run(ctx, []string{"dev", "users", "--dir", dir}, &out, &errOut, noEnv); c != 0 || strings.Count(out.String(), userDomain) != 3 {
+	if c := run(ctx, []string{"dev", "users", "--dir", dir}, &out, &errOut, noEnv); c != 0 || strings.Count(out.String(), userDomain) != 4 {
 		t.Fatalf("users: %d %q", c, out.String())
 	}
 	other := t.TempDir()

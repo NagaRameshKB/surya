@@ -1,0 +1,66 @@
+[project]
+name = "surya-langgraph"
+version = "0.1.0"
+description = "Run LangGraph agents under SURYA's governance: governed model, governed MCP tools, approvals as interrupts, halts that stop the graph."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "surya-sdk>=0.1,<0.2",
+    "langgraph>=1.3,<2",
+    "langchain-core>=1.9,<2",
+]
+authors = [{ name = "SURYA contributors" }]
+keywords = ["ai-agents", "governance", "langgraph", "mcp"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/NagaRameshKB/surya"
+Documentation = "https://github.com/NagaRameshKB/surya/blob/main/sdk/python/surya-langgraph/README.md"
+Source = "https://github.com/NagaRameshKB/surya/tree/main/sdk/python/surya-langgraph"
+
+[dependency-groups]
+dev = ["pytest>=9.2,<10", "pytest-cov>=7.1,<8", "ruff>=0.17,<0.18"]
+
+[tool.uv.sources]
+surya-sdk = { path = "../surya-sdk", editable = true }  # the released package pins >=0.1,<0.2
+
+[build-system]
+requires = ["uv_build>=0.14,<0.15"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "surya_langgraph"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE", "RUF", "SIM", "ANN"]
+ignore = ["ANN401"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106", "ANN"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers -p no:cacheprovider"
+filterwarnings = ["ignore:create_react_agent has been moved"]
+
+[tool.coverage.run]
+branch = true
+source = ["surya_langgraph"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 95  # committed floor: only rises

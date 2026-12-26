@@ -6,6 +6,7 @@
 #   deploy/quickstart/quickstart.sh up      # build or pull, generate, start; prints the console URL
 #   deploy/quickstart/quickstart.sh demo    # the scripted walkthrough (add --auto to self-approve)
 #   deploy/quickstart/quickstart.sh down    # stop, delete volumes and every generated file
+#   deploy/quickstart/quickstart.sh token agent  # print a token for an outside agent (surya-sdk)
 #   deploy/quickstart/quickstart.sh trust   # optional: trust the name-constrained development CA
 #   deploy/quickstart/quickstart.sh compose logs surya-agentgw   # any docker compose command
 #
@@ -79,6 +80,13 @@ demo() {
   compose run --rm quickstart-demo dev walkthrough --dir /q "$@"
 }
 
+# token prints a quick-start user's ID token, valid at both gateways for an hour, for a client
+# outside SURYA: SURYA_TOKEN=$(deploy/quickstart/quickstart.sh token agent).
+token() {
+  load_env
+  compose run --rm -T quickstart-demo dev token --dir /q "$@"
+}
+
 down() {
   if [ -f "$qs/pki/ca.crt" ]; then
     load_env
@@ -115,8 +123,9 @@ cmd=${1:-up}
 case "$cmd" in
   up) up ;;
   demo) demo "$@" ;;
+  token) token "$@" ;;
   down) down ;;
   trust) trust ;;
   compose) load_env; compose "$@" ;;
-  *) echo "usage: $0 up|demo|down|trust|compose <args>" >&2; exit 2 ;;
+  *) echo "usage: $0 up|demo|token|down|trust|compose <args>" >&2; exit 2 ;;
 esac

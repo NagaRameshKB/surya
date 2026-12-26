@@ -251,6 +251,31 @@ Hello world, before and after (LangGraph's own `create_agent` example):
 - Dependencies: `surya-sdk`, `langgraph>=1.3,<2`, `langchain-core`, `langchain-openai` (all
   MIT; `openai` Apache-2.0, `tiktoken` MIT). Not `langchain-mcp-adapters` (F5).
 
+As built (PR 4):
+- **Licences.** Ram decided on 2026-12-26: the Python client packages may use `PSF-2.0`
+  (`typing-extensions`) and two reviewed exceptions, `certifi` (MPL-2.0) and `meteorjson`
+  (`MPL-2.0 AND (Apache-2.0 OR MIT)`, via `langsmith`), and `langchain-openai` is dropped. The
+  gate scopes this: `scripts/license-audit.sh` marks Python packages found only under
+  `sdk/python/` as `pypi-client`, and only that scope gets `client_packages` in
+  `policy/data/surya/license/data.json` (exceptions keyed by name, exact licence). Shipped images
+  keep the plain allowlist.
+- **Model.** Without `langchain-openai`, `chat_model()` is `GovernedChatModel`, a
+  `BaseChatModel` that sends each call through `Run.chat` (one path, one token and one error
+  table with the SDK); `bind_tools` passes OpenAI-format tools to `surya-gw`.
+- **Pause.** The gateway reuses an approval only while it is pending; once it is decided, a
+  repeated call asks for a new one. So `Governed` remembers, per run, tool and argument hash, the
+  approval it asked for, and a resumed node asks about that one: a rejection stays a rejection
+  (the quick-start suite caught this). The memory is per process; after a restart a pending call
+  asks again. Resume with a value other than `None`: LangGraph 1.3 fails on a second
+  `Command(resume=None)`.
+- **Quick start.** A user `agent` (role `agent_client`), an agent for outside clients
+  `sdk-hello` (signed prompt, `demo-ops` tools, restart under approval) and
+  `quickstart.sh token <user>` (`surya dev token`: an ID token valid at both gateways). Section 11's
+  integration tests are `test/sdk`, run by `make test-sdk-int` inside `make test-quickstart`.
+- **TLS.** The quick start's gateways run `post_quantum_tls: required`, so a client needs OpenSSL
+  3.5 or later. uv's managed Pythons have it; Ubuntu 24.04's system Python does not.
+  `make test-sdk-int` uses a managed Python, so it also proves the hybrid handshake from Python.
+
 ## 9. Trust boundaries (invariant 10)
 
 The SDK carries context (bearer token, agent, run id, approval id) and decodes answers. Run

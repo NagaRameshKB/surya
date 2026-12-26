@@ -18,7 +18,7 @@ TRIVY_FLAGS := --skip-version-check --disable-telemetry
 
 PG := scripts/pg-test.sh
 
-.PHONY: help tools fmt gen check-gen lint check-limits test-sdk test-unit test-int test-policy test-rls test-tooling \
+.PHONY: help tools fmt gen check-gen lint check-limits test-sdk test-sdk-int test-unit test-int test-policy test-rls test-tooling \
         sec-sast sec-secrets sec-vuln sec-dast sec-license sbom bench-killswitch verify-all clean \
         web-deps web-build check-web test-web test-chaos test-redteam test-sandbox check-deploy airgap-bundle \
         images sec-images sec-images-third-party scan-images check-updates check-pg-pq \
@@ -89,14 +89,26 @@ test-policy: tools ## OPA/Rego tests with 100% coverage gate
 
 # Python client packages (docs/design/client-adapters.md): locked with uv, linted with ruff, unit
 # tests with the coverage floor each package commits in its pyproject.toml.
-SDK_PY := sdk/python/surya-sdk
+SDK_PY := sdk/python/surya-sdk sdk/python/surya-langgraph
 UV := $(CURDIR)/.bin/uv
-test-sdk: tools ## Python SDK: uv lock up to date, ruff lint + format, pytest with the committed coverage floor
+QS := $(CURDIR)/deploy/quickstart/quickstart.sh
+test-sdk: tools ## Python client packages: uv lock up to date, ruff lint + format, pytest with the committed coverage floor
 	@for p in $(SDK_PY); do \
 	  echo "== $$p"; \
 	  (cd $$p && $(UV) lock --check && $(UV) run --locked ruff check . && $(UV) run --locked ruff format --check . \
 	    && $(UV) run --locked pytest -q --cov) || exit 1; \
 	done
+	@echo "== test/sdk (lint)"; cd sdk/python/surya-langgraph && $(UV) run --locked ruff check $(CURDIR)/test/sdk \
+	  && $(UV) run --locked ruff format --check $(CURDIR)/test/sdk
+
+# The gateways run post_quantum_tls: required, so this needs a Python on OpenSSL 3.5 or later:
+# uv's managed builds are (the system Python of Ubuntu 24.04 is not), in a venv of its own.
+test-sdk-int: tools ## surya-sdk + surya-langgraph against a running quick start (make quickstart first; Docker)
+	@cd sdk/python/surya-langgraph && \
+	  SURYA_TOKEN="$$($(QS) token agent)" SURYA_TEST_APPROVER_TOKEN="$$($(QS) token approver)" \
+	  SURYA_TEST_ADMIN_TOKEN="$$($(QS) token admin)" \
+	  UV_PROJECT_ENVIRONMENT=$(CURDIR)/build/sdk-int-venv $(UV) run --locked --managed-python --python 3.13 pytest -p no:cacheprovider -o addopts= \
+	    -W ignore::DeprecationWarning --rootdir $(CURDIR)/test/sdk -v $(CURDIR)/test/sdk
 
 test-tooling: tools ## Tests for hooks, Action pinning, suite runner, tools.lock
 	@scripts/test-tooling.sh
@@ -207,6 +219,7 @@ test-quickstart: ## Quick start end to end: up within 10 minutes, walkthrough, D
 	  deploy/quickstart/quickstart.sh up || rc=1; took=$$(( $$(date +%s) - start )); \
 	  (( took <= budget )) || { echo "FAIL quick start took $${took}s (budget $${budget}s)"; rc=1; }; \
 	  (( rc != 0 )) || go test -tags=quickstart -count=1 -v ./test/quickstart/... || rc=1; \
+	  (( rc != 0 )) || $(MAKE) --no-print-directory test-sdk-int || rc=1; \
 	  (( rc == 0 )) || deploy/quickstart/quickstart.sh compose logs --no-color --tail 80 || true; \
 	  deploy/quickstart/quickstart.sh down; exit $$rc
 

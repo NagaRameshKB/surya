@@ -93,6 +93,7 @@ echo 'package x' > "$g/internal/x/x.go"
 printf '%s/internal/x 90\n' "$P" > "$g/scripts/coverage-floors.txt"
 echo '[{"name":"probe-a"},{"name":"probe-b"}]' > "$g/internal/release/eval/corpus.json"
 printf 'package chaos\nfunc TestOutageA(t *T) {}\nfunc TestOutageB(t *T) {}\n' > "$g/test/chaos/c_test.go"
+mkdir -p "$g/test/sdk" && printf 'def test_a():\n    pass\n\n\ndef test_b():\n    pass\n' > "$g/test/sdk/test_q.py"
 G() { git -C "$g" -c user.name=t -c user.email=t@t "$@"; }
 G init -q && G add -A && G commit -qm base && b0="$(G rev-parse HEAD)"
 run() { (cd "$g" && BASE_REF="$b0" GITHUB_EVENT_PATH= scripts/check-ratchets.sh); }
@@ -113,6 +114,10 @@ change sed -i '/TestOutageB/d' "$g/test/chaos/c_test.go"
 expect fail "deleting a chaos test fails" run
 MSG=$'merge suites\n\nTests-Removed: TestOutageB folded into TestOutageA' change sed -i '/TestOutageB/d' "$g/test/chaos/c_test.go"
 expect pass "a stated test removal passes" run
+change sed -i '/def test_b/,$d' "$g/test/sdk/test_q.py"
+expect fail "deleting a Python suite test fails" run
+change sh -c "printf 'def test_c():\\n    pass\\n' >> '$g/test/sdk/test_q.py'"
+expect pass "adding a Python suite test passes" run
 change sh -c "mkdir -p '$g/test/newsuite' && printf 'package newsuite\\nfunc TestNew(t *T) {}\\n' > '$g/test/newsuite/n_test.go'"
 expect pass "a new suite directory absent from the base passes" run
 

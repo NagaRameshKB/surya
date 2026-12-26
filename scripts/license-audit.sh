@@ -3,6 +3,8 @@
 #  1. Gate self-test: the proposed stack must pass AND every rejected alternative must be denied.
 #  2. Repository SBOM (CycloneDX, from `make sbom`) normalised and evaluated by the same policy.
 #  3. The console's npm lockfile, dev dependencies included.
+#  Python packages that syft finds only in sdk/python/*/uv.lock get scope "pypi-client": the policy's
+#  client_packages rule (PSF-2.0 and named, reviewed exceptions) applies to them and nothing else.
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -37,7 +39,10 @@ jq --arg root "$root_ref" --slurpfile ov supply-chain/license-overrides.json '
   | select(.type != "file" and .["bom-ref"] != $root)
   | select((.purl // "") | ascii_downcase | startswith("pkg:golang/github.com/nagarameshkb/surya") | not)
   | {name: .name, version: (.version // ""),
-     scope: ((.purl // "") | capture("^pkg:(?<t>[^/]+)").t // "unknown"),
+     scope: ( ((.purl // "") | capture("^pkg:(?<t>[^/]+)").t // "unknown") as $t
+              | [ .properties[]? | select(.name | startswith("syft:location:")) | .value ] as $at
+              | if $t == "pypi" and ($at | length) > 0 and all($at[]; startswith("/sdk/python/"))
+                then "pypi-client" else $t end ),
      license: (( [ .licenses[]? | (.expression // .license.id // .license.name) ] | map(select(. != null))
                  | if length > 0 then join(" AND ") else null end )
                // $ov[0].overrides[base].license // "NOASSERTION") } ]}' "$sbom" > "$norm"

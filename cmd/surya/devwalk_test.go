@@ -23,6 +23,7 @@ type fakeGateway struct {
 	quarantineRestarts bool
 	failBeforeApproval bool
 	noTask, noToken    bool
+	scopes             *[]string // scopes of the token requests, when set
 }
 
 func (f *fakeGateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -37,6 +38,9 @@ func (f *fakeGateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if u, _, _ := r.BasicAuth(); u != "surya-quickstart-cli" || r.Form.Get("password") == "" {
 			http.Error(w, "bad client", http.StatusUnauthorized)
 			return
+		}
+		if f.scopes != nil {
+			*f.scopes = append(*f.scopes, r.Form.Get("scope"))
 		}
 		_ = json.NewEncoder(w).Encode(map[string]string{"id_token": "tok:" + r.Form.Get("username")})
 		return

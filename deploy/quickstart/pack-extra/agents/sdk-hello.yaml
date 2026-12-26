@@ -1,0 +1,19 @@
+apiVersion: surya.dev/v1
+kind: Agent
+name: sdk-hello
+description: The quick start's agent for clients outside SURYA (surya-sdk, surya-langgraph hello world). Quick start only; added to core-ops-demo by `surya dev seed`.
+system_prompt:
+  ref: prompts/sdk-hello.md
+tools:
+  - tool: demo-ops/read_metrics
+  - tool: demo-ops/restart_service
+    force_hitl: true
+max_delegation_depth: 0
+model_tier_hint: small
+purpose: Lets a LangGraph or SDK client try governed model and tool calls against the quick start.
+owner:
+  team: surya-quickstart
+  contact: quickstart@example.com
+  operators: [quickstart-seed]
+budget: {monthly_limit_micro_usd: 10000000, per_run_limit_micro_usd: 1000000}
+limits: {max_run_minutes: 60, max_tool_calls: 100}
