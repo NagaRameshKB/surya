@@ -1,7 +1,7 @@
 // Headless Chromium walk through the console against the server at argv[2]. Exits non-zero
 // on the first failed expectation. Screenshots go to build/web-e2e/.
 import { createRequire } from "node:module";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright-core");
@@ -90,12 +90,39 @@ try {
   await shot("agents");
   step("Agents: registration record with owner, purpose, tools and budget");
 
+  await page.getByRole("button", { name: "Fill in a record" }).click();
+  const form = page.getByTestId("register-form");
+  await form.getByText("Purpose: 10 to 500 characters.").waitFor();
+  expect((await form.getByRole("link").count()) === 0, "no link before the record is complete");
+  for (const [label, value] of Object.entries({
+    Name: "price-watch", Purpose: 'Watches prices: "ours" & theirs # daily', Team: "pricing", Contact: "pricing@example.com", Operators: "u-7, u-8",
+    Version: "v2.0.1", "Code review": "https://github.com/acme/prices/pull/4", "Tools it runs itself": "parse_html", Repository: "acme/agents", "Pack folder": "packs/pricing",
+  })) {
+    await form.getByLabel(label, { exact: true }).fill(value);
+  }
+  await form.getByLabel("Use demo-ops/read_metrics").selectOption("on");
+  await form.getByLabel("Use demo-ops/restart_service").selectOption("ask");
+  const create = new URL(await form.getByRole("link", { name: "Create the file on GitHub" }).getAttribute("href"));
+  expect(create.origin + create.pathname === "https://github.com/acme/agents/new/main/packs/pricing/agents", "link: " + create);
+  expect(create.searchParams.get("value") === (await form.getByTestId("register-yaml").textContent()), "the link carries the record shown");
+  writeFileSync(shots + "record.yaml", create.searchParams.get("value"));
+  await shot("register-agent");
+  step("Agents: fill in a record and hand it to GitHub");
+
   await page.getByRole("link", { name: "Governance Studio" }).click();
   await page.getByTestId("registry-tools").getByText("demo-ops/restart_service").waitFor();
   const locked = await page.getByTestId("registry-tools").getByRole("switch").evaluateAll((els) => els.every((e) => e.disabled));
   expect(locked, "registry risk toggles are read-only");
   await page.getByTestId("environments").getByText("dev").first().waitFor();
+  await page.getByRole("button", { name: "Edit dev" }).click();
+  const env = page.getByTestId("edit-dev");
+  await env.getByLabel("Most for one run").fill("3");
+  await env.getByLabel("Only registered agents").check();
+  await env.getByText("Going back takes two tenant admins").waitFor();
+  await env.getByLabel("Only registered agents").uncheck();
   await shot("governance-studio");
+  await env.getByRole("button", { name: "Save" }).click();
+  await page.getByTestId("environments").getByText("$3.00").waitFor();
   step("Governance Studio: signed registry read-only, environments");
 
   await page.getByRole("link", { name: "Releases" }).click();
@@ -193,6 +220,23 @@ try {
   await listed.getByRole("button", { name: "Renew the security review" }).click();
   await listed.getByText("security review", { exact: true }).waitFor();
   step("Agents: renew an expired security review");
+
+  // A tenant admin lowers the agent's month; more than was reviewed is not offered. The budget API
+  // comes with the release section, so it is answered from here.
+  const budget = { reviewed_limit_micro_usd: 200e6, limit_micro_usd: 200e6, spent_micro_usd: 12e6, reserved_micro_usd: 0 };
+  await page.route(base + "/v1/agents/refund-assistant/budget", (route) => {
+    if (route.request().method() === "PUT") Object.assign(budget, route.request().postDataJSON(), { set_by: "bob" });
+    return route.fulfill({ json: budget });
+  });
+  await listed.getByRole("button", { name: "This month" }).click();
+  const month = page.getByLabel("Month limit for refund-assistant");
+  await month.fill("201");
+  expect(await listed.getByRole("button", { name: "Set limit" }).isDisabled(), "more than the reviewed budget");
+  await month.fill("50");
+  await listed.getByRole("button", { name: "Set limit" }).click();
+  await page.getByTestId("budget-refund-assistant").getByText("Lowered by").waitFor();
+  expect(budget.limit_micro_usd === 50e6, "limit sent: " + JSON.stringify(budget));
+  step("Agents: lower a month budget");
 
   const stored = await page.evaluate(() => ({ local: localStorage.length, session: Object.keys(sessionStorage), cookie: document.cookie }));
   expect(stored.local === 0 && stored.session.length === 0 && stored.cookie === "", "no token persisted: " + JSON.stringify(stored));
