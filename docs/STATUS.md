@@ -66,8 +66,8 @@ within each section. Last updated: 2026-12-25.
 - **OSS-03 adapters (#40):** design approved 2026-12-18 (`docs/design/client-adapters.md`, PR
   #81; D1 error + retry on a pause and terminal halt with scope, D2–D4 as recommended).
   `surya-sdk` and `surya-langgraph` for v0.2.0, OpenAI Agents SDK adapter on v0.2.1. PR A (tool
-  calling on `surya-gw`, halt scope in both gateways, `surya-demo` tool calls) in review; PR B
-  (client runs, approval dedupe and status) next.
+  calling on `surya-gw`, halt scope in both gateways, `surya-demo` tool calls, #87) and PR B
+  (client runs, approval dedupe and status, #88) merged.
 - **OSS-05 horizontal scale (#42):** design proposed in `docs/design/horizontal-scale.md`
   (HPA + `/readyz`, stream slots in NATS KV, token revocation handle in the lease row, durable
   halt-audit spool in JetStream, soak harness), waiting for approval. Found while designing:
@@ -88,11 +88,10 @@ within each section. Last updated: 2026-12-25.
 - **OSS-03 PR 3 (`surya-sdk` 0.1.0):** `sdk/python/surya-sdk`, standard library only (the licence
   gate refuses `httpx`'s `certifi`), `uv` pinned in `tools.lock`, `make test-sdk` (ruff, pytest,
   floor 95 %), `release-sdk.yml` (trusted publishing, tags `sdk-py/vX.Y.Z`); in review.
-  `surya-langgraph` needs a decision: `langchain-core` depends on `certifi` (MPL-2.0) and
-  `typing-extensions` (PSF-2.0).
-- **OSS-03 PR B:** client runs in `internal/runs` (role `agent_client`, `POST /v1/runs`, run id
-  checked by both gateways), approval dedupe, requester's approval status; in review. PR C
-  (strict-profile rules, halted run state, console badge) follows.
+  Next: `surya-langgraph` (PR 4), with the licence gate scoped to the Python client packages.
+- **OSS-03 PR C (merged):** a kill-switch refusal ends a client run as `TASK_STATE_HALTED` in both
+  gateways (any scope; later calls get scope `run`), console "client" badge and halted state; the
+  strict-profile rules are covered by agent registration.
 - **Open-source adoption requirements** (`docs/requirements/oss-adoption.md`, `ROADMAP.md`):
   approved 2026-12-17; issues #38–#57 in milestones `v0.2 adoption-ready` (P0),
   `v0.3 production-ready` (P1) and `later` (P2). Each needs a design doc before code.

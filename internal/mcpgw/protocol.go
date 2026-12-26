@@ -65,6 +65,8 @@ type rpcError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`
 	Data    any    `json:"data,omitempty"`
+	// halt is the kill switch's scope when it refused the call (never sent; see endHalted).
+	halt string
 }
 
 type rpcResponse struct {

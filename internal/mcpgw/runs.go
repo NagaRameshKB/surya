@@ -18,11 +18,27 @@ func (g *Gateway) clientRun(ctx context.Context, id string) *rpcError {
 	switch err := g.Runs.Check(ctx, id); {
 	case err == nil:
 		return nil
+	case errors.Is(err, runs.ErrHalted): // the caller's own run, ended by an earlier halt
+		return halted(err)
 	case errors.Is(err, runs.ErrNotFound), errors.Is(err, runs.ErrForbidden):
 		return rpcErr(codeForbidden, "run not permitted", nil)
 	default:
 		g.log().Error("client run check failed", "err", err.Error())
 		return rpcErr(codeUnavailable, "run registry unavailable", nil)
+	}
+}
+
+// endHalted ends client run id as halted when the kill switch refused its call with e. The refusal
+// stands whether or not this is recorded. A run that already ended (a sentinel quarantine or a limit
+// closes it as failed) or the answer to an already halted run is left as it is.
+func (g *Gateway) endHalted(ctx context.Context, id string, e *rpcError) {
+	if e == nil || e.halt == "" || g.Runs == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), runs.HaltTimeout)
+	defer cancel()
+	if err := g.Runs.Halted(ctx, id, e.halt); err != nil && !errors.Is(err, runs.ErrNotFound) {
+		g.log().Error("halted client run not recorded", "run", id, "err", err.Error())
 	}
 }
 

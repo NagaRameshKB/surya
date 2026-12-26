@@ -21,6 +21,8 @@ func (f fakeRuns) Check(_ context.Context, id string) error {
 
 func (fakeRuns) Answered(context.Context, string) error { return nil }
 
+func (fakeRuns) Halted(context.Context, string, string) error { return nil }
+
 // noteRuns is a run registry that keeps, or cannot keep, the answers of an evaluation run.
 type noteRuns struct {
 	fakeRuns

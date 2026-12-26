@@ -159,6 +159,7 @@ func (h *chat) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := h.inv.Invoke(r.Context(), call, nil)
 	if err != nil {
+		h.endHalted(r.Context(), err)
 		h.fail(w, err)
 		return
 	}

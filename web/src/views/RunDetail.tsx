@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type Run, type Trace } from "../api.ts";
 import { getToken } from "../auth.ts";
-import { Badge, ErrorBox, Section, StateBadge, Subject, when } from "../components.tsx";
+import { Badge, ErrorBox, KindBadge, Section, StateBadge, Subject, when } from "../components.tsx";
 import { deviations, layoutPlan } from "../dag.ts";
 import { stream } from "../sse.ts";
 import { PlanGraph } from "./PlanGraph.tsx";
@@ -70,8 +70,9 @@ export function RunDetail({ id }: { id: string }) {
           actions={
             <>
               {live ? <Badge tone="info">live</Badge> : null}
+              <KindBadge kind={run.kind} />
               <StateBadge state={run.state} />
-              {!run.finished_at ? <HaltRun id={run.id} /> : null}
+              {!run.finished_at ? <HaltRun id={run.id} client={run.kind === "client"} /> : null}
             </>
           }
         >
@@ -182,7 +183,7 @@ function Inspector({ t }: { t: Trace }) {
   );
 }
 
-function HaltRun({ id }: { id: string }) {
+function HaltRun({ id, client }: { id: string; client: boolean }) {
   const [reason, setReason] = useState("");
   const [err, setErr] = useState<unknown>(undefined);
   const [done, setDone] = useState(false);
@@ -194,7 +195,12 @@ function HaltRun({ id }: { id: string }) {
       setErr(e);
     }
   };
-  if (done) return <Badge tone="warn">halt requested</Badge>;
+  if (done)
+    return (
+      <Badge tone="warn" title={client ? "the agent's next call is refused, and the run then shows as halted" : undefined}>
+        halt requested
+      </Badge>
+    );
   return (
     <span className="halt-form">
       <input aria-label="Halt reason" placeholder="halt reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1024} />
