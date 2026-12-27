@@ -34,12 +34,24 @@ put() {
     --upload-file "$1" "https://$SOAK_BUCKET.s3.$SOAK_REGION.amazonaws.com/$SOAK_PREFIX/$2"
 }
 
-# stub writes a report for a run that produced none: interrupted (spot) or error (setup).
+# stub writes a report for a run that produced none: interrupted (spot) or error (setup). It
+# keeps the soak's last progress.json (counts, events, memory so far) when there is one.
 stub() {
-  jq -n --arg s "$1" --arg d "$2" --arg c "$SOAK_COMMIT" --arg st "$started" --arg h "$SOAK_HOURS" \
+  local base='{}'
+  [ -s "$out/progress.json" ] && base=$(cat "$out/progress.json")
+  jq --arg s "$1" --arg d "$2" --arg c "$SOAK_COMMIT" --arg st "$started" --arg h "$SOAK_HOURS" \
     --arg it "${SOAK_INSTANCE_TYPE:-}" --arg m "$SOAK_MARKET" --arg a "$SOAK_ATTEMPT" \
-    '{status:$s, detail:$d, commit:$c, started:$st, ended:(now|todate), duration:($h+"h"),
-      host:{instance_type:$it, market:$m}, attempt:($a|tonumber)}' > "$out/report.json"
+    '. + {status:$s, detail:$d, commit:$c, started:(.started // $st), ended:(now|todate), duration:($h+"h"),
+      host:((.host // {}) + {instance_type:$it, market:$m}), attempt:($a|tonumber)} | del(.checks)' \
+    <<<"$base" > "$out/report.json"
+}
+
+# Every hour the soak's progress.json and the log so far go to S3 (progress.json, log.txt), so
+# a run cut short still shows how it went; soak-collect prints the latest of a running soak.
+upload_progress() {
+  while sleep 3600; do
+    [ -s "$out/progress.json" ] && put "$out/progress.json" progress.json && put "$log" log.txt
+  done
 }
 
 finish() {
@@ -55,7 +67,7 @@ watch_interruption() {
   while sleep 5; do
     if imds meta-data/spot/instance-action >/dev/null 2>&1; then
       echo "spot interruption notice at $(date -u +%FT%TZ)"
-      stub interrupted "spot interruption notice; the run counts as not run"
+      stub interrupted "spot interruption notice; the run counts as not run (counts so far kept)"
       put "$out/report.json" report.json
       put "$log" log.txt
       shutdown -h now
@@ -70,6 +82,7 @@ apt-get update -q && apt-get install -yq ca-certificates curl jq git golang-go |
 SOAK_INSTANCE_TYPE=$(imds meta-data/instance-type || echo unknown)
 export SOAK_INSTANCE_TYPE
 [ "$SOAK_MARKET" = spot ] && watch_interruption &
+upload_progress &
 
 # Docker Engine and the compose plugin from Docker's repository (compose.yaml needs !override).
 install -m 0755 -d /etc/apt/keyrings

@@ -38,7 +38,8 @@ n=$(wc -l <"$STUB_LOG")
 if [[ "$1 $2" == "ec2 run-instances" ]]; then (( n >= ${STUB_OK_AT:-1} )) && echo i-0abc && exit 0; exit 1; fi
 case "$1 $2" in
   "ec2 describe-instances") echo "${STUB_STRAY:-}" ;;
-  "s3api list-objects-v2") echo "${STUB_KEYS:-None}" ;;
+  "s3api list-objects-v2") if [[ "$*" == *progress.json* ]]; then echo "${STUB_PROGRESS:-None}"; else echo "${STUB_KEYS:-None}"; fi ;;
+  "s3api head-object") exit "${STUB_HEAD:-0}" ;;
   "s3 cp") printf '%s' "$STUB_REPORT" >"$5" ;;
 esac
 EOF
@@ -87,6 +88,28 @@ collect STUB_KEYS="soak-reports/7-a1/report.json" STUB_HAVE=7-a1
 [[ "$(cat "$tmp/out")" == "name=" ]] && ok "collect skips reports already attached" || ko "collected twice: $(cat "$tmp/out")"
 collect STUB_KEYS="soak-reports/../x/report.json" STUB_HAVE=none
 [[ "$(cat "$tmp/out")" == "name=" ]] && ok "collect ignores unexpected report keys" || ko "collect took an unexpected key"
+prog='{"status":"running","tallies":{"runs":{"ok":5,"failed":1}},"memory":{"surya-quickstart-surya-agentgw-1":[{"at":"t0","bytes":20000000},{"at":"t9","bytes":38000000}]},"events":["t3 restart x"]}'
+collect STUB_KEYS="soak-reports/9-a1/report.json" STUB_HAVE=none STUB_REPORT="${prog/running/interrupted}" GITHUB_STEP_SUMMARY="$tmp/sum"
+grep -q '| runs | 5 | 1 |' "$tmp/sum" && grep -q '38 MB at t9' "$tmp/sum" && grep -q 't3 restart x' "$tmp/sum" \
+  && ok "an interrupted report shows its counts, memory and events so far" || ko "interrupted summary: $(cat "$tmp/sum")"
+: >"$tmp/sum"
+collect STUB_PROGRESS="soak-reports/12-a1/progress.json" STUB_HEAD=1 STUB_REPORT="$prog" GITHUB_STEP_SUMMARY="$tmp/sum"
+grep -q 'Soak 12-a1: running' "$tmp/sum" && grep -q '| runs | 5 | 1 |' "$tmp/sum" && [[ "$(cat "$tmp/out")" == "name=" ]] \
+  && ok "with no new report, collect shows a running soak's hourly progress" || ko "running progress: $(cat "$tmp/sum")"
+: >"$tmp/sum"
+collect STUB_PROGRESS="soak-reports/12-a1/progress.json" STUB_HEAD=0 STUB_REPORT="$prog" GITHUB_STEP_SUMMARY="$tmp/sum"
+! grep -q running "$tmp/sum" && ok "a finished soak's progress is not shown as running" || ko "finished soak shown as running"
+
+# bootstrap.sh's stub report keeps the soak's progress (an interrupted run still shows its counts).
+(
+  eval "$(sed -n '/^stub() {/,/^}/p' test/soak/bootstrap.sh)"
+  out="$tmp/b" SOAK_COMMIT=c SOAK_HOURS=24 SOAK_MARKET=spot SOAK_ATTEMPT=1 started=t0
+  mkdir -p "$out" && echo "$prog" >"$out/progress.json"
+  stub interrupted notice
+  jq -e '.status == "interrupted" and .tallies.runs.ok == 5 and .host.market == "spot" and .attempt == 1 and (.checks | not)' "$out/report.json" >/dev/null || exit 1
+  rm "$out/progress.json" && stub error setup
+  jq -e '.status == "error" and (.tallies | not) and .started == "t0"' "$out/report.json" >/dev/null
+) && ok "the interrupted report keeps the counts so far; without progress it is a bare stub" || ko "bootstrap stub: $(cat "$tmp/b/report.json")"
 
 echo "soak tooling tests: $pass passed, $fail failed"
 (( fail == 0 ))
