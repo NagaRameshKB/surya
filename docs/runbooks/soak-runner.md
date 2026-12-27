@@ -123,7 +123,11 @@ existing provider, the delete leaves it alone.
 4. The same soak runs on any Linux machine with Docker and Go: `sudo make test-soak HOURS=2`.
 
 To see an instance while it runs: **EC2 > Instances**, filter by tag `surya-soak`. There is no
-way in (no SSH, no inbound rule); its progress is in `log.txt` when the report arrives.
+way in (no SSH, no inbound rule). Instead, every hour the soak uploads
+`progress.json` (counts so far, events, the memory samples) and `log.txt` next to its report. While
+it runs, a **soak-collect** run (start one by hand from Actions at any time) shows the latest
+progress in its summary. If spot reclaims the instance, the "interrupted" report keeps the counts
+and memory samples up to the last hour.
 
 ## 7. "Not authorized to perform sts:AssumeRoleWithWebIdentity"
 

@@ -33,6 +33,7 @@ var (
 	streamLimit  = flag.Int("soak.stream-limit", 4, "console.max_streams_per_user of the stack")
 	startEvery   = flag.Duration("soak.start-every", 3*time.Second, "pace of run starts (governor storm limit: 30 a minute)")
 	backoff      = flag.Duration("soak.backoff", 5*time.Second, "pause after a failed run")
+	progEvery    = flag.Duration("soak.progress-every", time.Hour, "how often progress.json is written beside the report")
 )
 
 func TestSoak(t *testing.T) {
@@ -125,6 +126,14 @@ func TestSoak(t *testing.T) {
 		}()
 	}
 	loop(*sampleEvery, func(ctx context.Context) { rep.sample(ctx) })
+	progressPath := filepath.Join(filepath.Dir(*reportPath), "progress.json")
+	loop(*progEvery, func(context.Context) {
+		line, err := rep.progress(progressPath)
+		if err != nil {
+			line += ": " + err.Error()
+		}
+		t.Log(line)
+	})
 	<-ctx.Done()
 	wg.Wait()
 

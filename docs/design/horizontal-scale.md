@@ -241,7 +241,10 @@ and created the AWS stack (`deploy/aws/surya-soak.yaml`, `docs/runbooks/soak-run
   first hour and the end of the run; at least 90 % of runs (overall and per tenant), chat
   calls, halts and stream probes succeed, and runs complete in every hour.
 - Report: JSON (status, commit, host and instance type, counts, last errors, events, memory
-  samples, checks), reused by OSS-06. `test/soak/soak.sh <duration> [report]` runs it on any
+  samples, checks), reused by OSS-06. The same report without checks, status `running`, is
+  written every hour as `progress.json` and uploaded beside it; an interrupted run's report is
+  built from the last one (added 2026-12-27, after a 24-hour spot run was reclaimed past 12 hours
+  and left nothing but a stub). `test/soak/soak.sh <duration> [report]` runs it on any
   Linux machine with Docker and Go; `make test-soak HOURS=2`.
 - Runner: one EC2 instance per run, 4 vCPU / 16 GB (m7i.xlarge, then m7a.xlarge, then
   m6i.xlarge), Ubuntu 24.04, spot by default. `.github/workflows/soak.yml`

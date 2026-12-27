@@ -222,9 +222,11 @@ func (r *report) write(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return err
 	}
+	r.mu.Lock()
 	raw, err := json.MarshalIndent(r, "", "  ")
+	r.mu.Unlock()
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, raw, 0o600)
+	return writeAtomic(path, raw)
 }
