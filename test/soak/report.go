@@ -164,7 +164,7 @@ func (r *report) finish(ctx context.Context, s *stack, dir string, refs []string
 	r.Checks = append(r.Checks, result("reference replicas never restarted", restarted, "surya-gw-1, surya-agentgw-1"))
 	g, who, err := growth(r.Memory, refs, base)
 	if err == nil && g > maxGrowth {
-		err = fmt.Errorf("%s grew %.1f%% after %s (limit %.0f%%)", who, 100*g, base.Format(time.TimeOnly), 100*maxGrowth)
+		err = fmt.Errorf("%s median working set grew %.1f%% from the first to the last hour after %s (limit %.0f%%)", who, 100*g, base.Format(time.TimeOnly), 100*maxGrowth)
 	}
 	r.Checks = append(r.Checks, result("memory growth", err, fmt.Sprintf("worst %s %+.1f%%", who, 100*g)))
 	r.Checks = append(r.Checks, result("stream limit across replicas", r.overLimit(), "never exceeded"))

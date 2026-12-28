@@ -237,8 +237,9 @@ and created the AWS stack (`deploy/aws/surya-soak.yaml`, `docs/runbooks/soak-run
   once two restarts ran, both gateways were among them; every halt the driver issued has exactly one ledger record; `surya
   audit verify` passes for every tenant; `SURYA_HALT_AUDIT` is empty; no stream slot is left;
   the per-user stream limit was never exceeded; all six replicas are ready; the reference
-  replicas never restarted, and their working set grows less than 10 % between the end of the
-  first hour and the end of the run; at least 90 % of runs (overall and per tenant), chat
+  replicas never restarted, and their median working set grows less than 10 % from the
+  first hour after the baseline to the last hour of the run (a single sample's wobble made the
+  first 24-hour run fail at 10.6 % on a flat series; changed 2026-12-28); at least 90 % of runs (overall and per tenant), chat
   calls, halts and stream probes succeed, and runs complete in every hour.
 - Report: JSON (status, commit, host and instance type, counts, last errors, events, memory
   samples, checks), reused by OSS-06. The same report without checks, status `running`, is

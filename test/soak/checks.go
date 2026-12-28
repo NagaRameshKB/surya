@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -199,26 +200,53 @@ func natsJS(dir string) (jetstream.JetStream, func(), error) {
 	return js, nc.Close, nil
 }
 
-// growth returns the largest relative growth among the reference replicas between the first
-// sample at or after base and the last sample, with the offending container.
+// growth returns the largest relative growth among the reference replicas, with the offending
+// container: the median working set of the last window against that of the first window after
+// base. A window is an hour, or a quarter of the span on a short run. Medians keep a single
+// sample's wobble (1 MB is 5% of a 20 MB gateway) from deciding the check; steady growth moves
+// both medians and still fails it.
 func growth(samples map[string][]memSample, refs []string, base time.Time) (float64, string, error) {
 	worst, who := 0.0, ""
 	sort.Strings(refs)
 	for _, name := range refs {
-		var first, last *memSample
-		for i := range samples[name] {
-			s := &samples[name][i]
-			if first == nil && !s.At.Before(base) {
-				first = s
+		var after []memSample
+		for _, s := range samples[name] {
+			if !s.At.Before(base) {
+				after = append(after, s)
 			}
-			last = s
 		}
-		if first == nil || last == nil || first == last || first.Bytes == 0 {
+		if len(after) < 2 {
 			return 0, name, fmt.Errorf("%s: not enough memory samples after %s", name, base.Format(time.RFC3339))
 		}
-		if g := float64(last.Bytes)/float64(first.Bytes) - 1; g > worst || who == "" {
+		first, last := after[0].At, after[len(after)-1].At
+		w := min(time.Hour, last.Sub(first)/4)
+		var head, tail []uint64
+		for _, s := range after {
+			if s.At.Sub(first) <= w {
+				head = append(head, s.Bytes)
+			}
+			if last.Sub(s.At) <= w {
+				tail = append(tail, s.Bytes)
+			}
+		}
+		h, l := median(head), median(tail)
+		if h == 0 {
+			return 0, name, fmt.Errorf("%s: no working set after %s", name, base.Format(time.RFC3339))
+		}
+		if g := l/h - 1; g > worst || who == "" {
 			worst, who = g, name
 		}
 	}
 	return worst, who, nil
+}
+
+// median of a non-empty set of readings.
+func median(v []uint64) float64 {
+	v = slices.Clone(v)
+	slices.Sort(v)
+	n := len(v)
+	if n%2 == 1 {
+		return float64(v[n/2])
+	}
+	return (float64(v[n/2-1]) + float64(v[n/2])) / 2
 }
