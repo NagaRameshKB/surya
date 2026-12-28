@@ -24,7 +24,6 @@ import (
 	"go.temporal.io/sdk/worker"
 
 	"github.com/NagaRameshKB/surya/internal/agentgw"
-	"github.com/NagaRameshKB/surya/internal/authn"
 	"github.com/NagaRameshKB/surya/internal/devmode"
 	"github.com/NagaRameshKB/surya/internal/httpx"
 	"github.com/NagaRameshKB/surya/internal/killswitch/plane"
@@ -84,10 +83,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 		return err
 	}
 	defer pool.Close()
-	v, err := authn.New(ctx, authn.Config{
-		IssuerURL: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience, AllowedClients: cfg.OIDC.AllowedClients,
-		Algorithms: cfg.OIDC.Algorithms, ClaimsFromGroups: cfg.OIDC.ClaimsFromGroups, Development: *dev,
-	})
+	var gcfg gwconfig.Config
+	if cfg.Temporal != nil {
+		if gcfg, err = gwconfig.Load(cfg.Temporal.LLMGatewayConfig); err != nil {
+			return err
+		}
+	}
+	v, verifyLaunch, err := cfg.Verifiers(ctx, gcfg.OIDC.Audience)
 	if err != nil {
 		return err
 	}
@@ -96,13 +98,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stderr 
 		return err
 	}
 	defer p.Close()
-	d := agentgw.Deps{DB: pool, Authn: v.Middleware, Verify: v.Verify, Getenv: getenv, Log: log, Plane: p, ConsoleUI: web.Dist()}
+	d := agentgw.Deps{DB: pool, Authn: v.Middleware, Verify: verifyLaunch, Getenv: getenv, Log: log, Plane: p, ConsoleUI: web.Dist()}
 	var w worker.Worker
 	if t := cfg.Temporal; t != nil {
-		gcfg, err := gwconfig.Load(t.LLMGatewayConfig)
-		if err != nil {
-			return err
-		}
 		gcfg.Development = *dev
 		if err := devmode.CheckCertFiles(*dev, gcfg.CertFiles()...); err != nil {
 			return fmt.Errorf("surya-agentgw: %s: %w", t.LLMGatewayConfig, err)

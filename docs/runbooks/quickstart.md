@@ -38,7 +38,10 @@ A quick start made before the `agent` user existed needs `make quickstart-down` 
 
 For a client outside SURYA, `deploy/quickstart/quickstart.sh token agent` prints an ID token of
 `agent` that both gateways accept for an hour; the quick start's agent for such clients is
-`sdk-hello` (see `sdk/python/surya-sdk/README.md`). `make test-sdk-int` runs the Python packages'
+`sdk-hello` (see `sdk/python/surya-sdk/README.md`). `quickstart.sh token --launch approver` prints
+a launch token instead: it proves who launched an agent's run and is no login
+([register-agent.md](register-agent.md)). A quick start made before launch tokens existed needs
+`make quickstart-down` first. `make test-sdk-int` runs the Python packages'
 suite against the running quick start.
 
 To avoid the warnings, `make quickstart-trust` adds the development CA to the system trust store

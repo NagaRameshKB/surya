@@ -183,7 +183,7 @@ is unavailable, the call is refused.
 | Two services, which routes each serves | `cmd/surya-gw/main.go`, `cmd/surya-agentgw/main.go`, `internal/agentgw/build.go` |
 | LLM call order: authz, halt, prompt, cache, governor, budget, router, audit, failover | `internal/llmgw/invoke.go` |
 | MCP call order: registry, schema, halt, governor, OPA, approval, audit, lease, forward | `internal/mcpgw/call.go` |
-| Approval must match tool, args hash, requester and expiry; single use | `internal/orchestrator/hitl/store.go` (`Consume`) |
+| Approval must match tool, args hash, requester, run and expiry; single use | `internal/orchestrator/hitl/consume.go` (`Consume`) |
 | Reviewer cannot approve their own request; prod needs MFA | `policy/rego/surya/authz/authz.rego` |
 | Run steps, durable approval wait, sentinel thresholds, quarantine | `internal/orchestrator/workflow.go`, `guardflow.go`, `quarantine/` |
 | Halt effects: cancel run, revoke leases, delete sandbox pods; governor suspensions | `internal/agentgw/halts.go`, `docs/milestones/M4-design.md` |

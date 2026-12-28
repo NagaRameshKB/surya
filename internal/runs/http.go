@@ -55,6 +55,10 @@ func errBody(msg string) map[string]any {
 // writeErr maps errors without echoing internals.
 func writeErr(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, errNoLaunchAudience):
+		httpx.WriteJSON(w, http.StatusServiceUnavailable, errBody(errNoLaunchAudience.Error()))
+	case errors.Is(err, errLaunchToken):
+		httpx.WriteJSON(w, http.StatusForbidden, errBody(errLaunchToken.Error()))
 	case errors.Is(err, ErrBadRequest):
 		httpx.WriteJSON(w, http.StatusBadRequest, errBody("invalid request"))
 	case errors.Is(err, ErrNotFound):

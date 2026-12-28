@@ -28,7 +28,7 @@ type walk struct {
 	http         *http.Client
 	sec          map[string]string
 	tokens       map[string]string
-	bothGateways bool // tokens valid at surya-gw too (surya dev token)
+	scope        string // of the tokens it asks for
 	auto         bool
 	wait         time.Duration
 	out          io.Writer
@@ -70,7 +70,7 @@ func newWalk(dir, agentgw string, auto bool, wait time.Duration, out io.Writer) 
 	// The walkthrough is a client like any other: TLS 1.3, hybrid post-quantum only.
 	tr := &http.Transport{TLSClientConfig: tlspolicy.Required.Apply(&tls.Config{RootCAs: roots})}
 	return &walk{
-		agentgw: strings.TrimSuffix(agentgw, "/"), dex: dexIssuer, sec: sec, tokens: map[string]string{},
+		agentgw: strings.TrimSuffix(agentgw, "/"), dex: dexIssuer, sec: sec, tokens: map[string]string{}, scope: scopeAgentgw,
 		http: &http.Client{Timeout: 30 * time.Second, Transport: tr}, auto: auto, wait: wait, out: out,
 	}, nil
 }

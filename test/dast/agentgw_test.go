@@ -21,7 +21,6 @@ import (
 
 	"github.com/NagaRameshKB/surya/internal/a2agw"
 	"github.com/NagaRameshKB/surya/internal/agentgw"
-	"github.com/NagaRameshKB/surya/internal/authn"
 	"github.com/NagaRameshKB/surya/internal/killswitch/kstest"
 	"github.com/NagaRameshKB/surya/internal/orchestrator"
 	"github.com/NagaRameshKB/surya/internal/registry/agents"
@@ -31,7 +30,7 @@ import (
 	"github.com/NagaRameshKB/surya/internal/testpg"
 )
 
-const agentAud = "surya-agentgw"
+const agentAud, launchAud = "surya-agentgw", "surya-launch"
 
 type noTemporal struct{}
 
@@ -138,7 +137,9 @@ func startAgent(t *testing.T) *agentTarget {
 		t.Fatal(err)
 	}
 	at.is = testoidc.New(t)
-	v, err := authn.New(ctx, authn.Config{IssuerURL: at.is.URL, Audience: agentAud})
+	tokens := cfg // the card names the example's issuer, the tokens come from this test's
+	tokens.OIDC.Issuer = at.is.URL
+	v, verifyLaunch, err := tokens.Verifiers(ctx, aud)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +149,7 @@ func startAgent(t *testing.T) *agentTarget {
 	cfg.Killswitch.Replicas = 1
 	cfg.Sandbox, cfg.Release = nil, nil // M5 sections are attacked in release_attacks_test.go
 	b, err := agentgw.Build(ctx, cfg, agentgw.Deps{
-		DB: db.App, Authn: v.Middleware, Verify: v.Verify, Upstream: up.Client(), Plane: at.rig.Plane,
+		DB: db.App, Authn: v.Middleware, Verify: verifyLaunch, Upstream: up.Client(), Plane: at.rig.Plane,
 		Getenv: func(k string) string {
 			if k == cfg.Killswitch.SigningKeyEnv {
 				return at.rig.Seed
@@ -170,6 +171,15 @@ func (at *agentTarget) tok(tenant, sub string, roles ...string) string {
 	ids := at.tenants[tenant]
 	return "Bearer " + at.is.Token(at.t, agentAud, map[string]any{
 		"sub": sub, "surya_tenant": ids[0],
+		"surya_env": ids[1], "surya_env_kind": "dev", "surya_roles": roles,
+	})
+}
+
+// launchTok is sub's proof of having launched a run, valid for the audiences auds.
+func (at *agentTarget) launchTok(tenant, sub string, auds []string, roles ...string) string {
+	ids := at.tenants[tenant]
+	return at.is.Token(at.t, "", map[string]any{
+		"sub": sub, "aud": auds, "surya_tenant": ids[0],
 		"surya_env": ids[1], "surya_env_kind": "dev", "surya_roles": roles,
 	})
 }

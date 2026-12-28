@@ -142,6 +142,10 @@ agent with three such runs in an hour is stopped, and only the role `security_re
 runs of your external agents in the console while the environment is still on `report`: they are scored there
 without consequences.
 
+**Launch tokens.** `X-Surya-Launched-By` no longer takes a person's login token. If your agents send
+`"launch": "person"`, set up `oidc.launch_audience` and have the application send launch tokens before the
+upgrade ([register-agent.md](register-agent.md)); until then those launches are refused.
+
 ## Promotion is not an upgrade
 
 Agent and pack releases move between environments by promoting a signed bundle digest

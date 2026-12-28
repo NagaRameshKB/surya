@@ -1,7 +1,7 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-26.
+within each section. Last updated: 2026-12-28.
 
 ## In flight
 
@@ -28,6 +28,9 @@ within each section. Last updated: 2026-12-26.
   (`internal/sentinel/supervise`, migration 0024). Long runs have their own detection corpus (9 of 10 attacks
   caught, 1 of 13 legitimate runs held up); model answers count; three hijacked runs in an hour stop the agent. Phase 6 merged (PR #128):
   registration form, agent budgets and environment settings in the console.
+- **Launch tokens:** approved and built 2026-12-28 (`docs/design/launch-proof.md`): who launched a run is
+  proven by a token with an audience of its own (`oidc.launch_audience`), which is no login anywhere. A
+  person's login token is refused as proof.
 - **OSS-04 compatibility suite (#41):** design approved 2026-12-22
   (`docs/design/compatibility-suite.md`): OpenAI, Gemini and Anthropic capped at $20 a month each,
   plus keyless Ollama. PRs A, B and C built (PR #96):
@@ -116,6 +119,8 @@ within each section. Last updated: 2026-12-26.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-28 | Security fixes, weekly audits of December, Moderate findings: an approval is spent only in the run it was asked for; a security review covers only the agents that waited for one when it was given, so an agent whose review runs out meanwhile needs its own (migration 0025) | (this PR) |
+| 2026-12-28 | Security fixes, weekly audits of December, Low findings: a run's budget cap covers the whole run across months; unconfirmed lease revocations back off, so hopeless ones block neither other retries nor other environments (migration 0026); a planted-instruction case fails any call of the planted tool, and an external agent that can write needs a case that does not expect it; a soak runs only commits on `main` and its report is checked before it sets workflow outputs | (this PR) |
 | 2026-12-28 | First 24-hour soak (old commit, spot, uninterrupted) passed every check but memory growth: surya-gw-1 10.6% from one low baseline sample to the post-settle sample, while flat at 18.6–20.7 MB for 23 h. The check now compares the median of the first and last hour after the baseline (3.2% on that run; surya-agentgw-1 4.9%, a slow step-wise rise to watch). Test: `TestGrowth` | (this PR) |
 | 2026-12-27 | Soak writes its report so far every hour (`progress.json`: counts, events, memory samples) and the instance uploads it with the log; a spot interruption's report keeps them, and soak-collect shows a running soak's latest progress. The first 24-hour run was reclaimed past 12 hours and left only a stub. Tests: `TestProgress`, `scripts/test-soak-tooling.sh` | (this PR) |
 | 2026-12-26 | Soak runner: an on-demand launch failed in every zone ("You cannot specify tags for Spot instances requests if there are no Spot instances requests being created"), because the launch template tagged spot requests. `launch.sh` now tags the spot request only on a spot launch; the template no longer does (stack update needed). Tests: `scripts/test-soak-tooling.sh` | (this PR) |

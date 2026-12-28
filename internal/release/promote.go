@@ -30,9 +30,10 @@ type Promotion struct {
 	Affected []Affected `json:"affected,omitempty"`
 	// ReviewAgents are the agents that take a security review before this can be carried out.
 	ReviewAgents []string `json:"review_agents"`
-	ReviewedBy   string   `json:"reviewed_by,omitempty"` // the security reviewer who approved
+	ReviewedBy   string   `json:"reviewed_by,omitempty"` // the last security reviewer, once every agent above is reviewed
 	RejectedBy   string   `json:"rejected_by,omitempty"`
 	Reason       string   `json:"reason,omitempty"` // of the rejection
+	reviews      []agentsReviewed
 }
 
 // sourceGate checks, in the source environment's own scope, that digest is its current
@@ -128,7 +129,7 @@ func (s *Service) Promote(ctx context.Context, digest string) (Promotion, error)
 
 // waits reports whether the promotion still lacks an approval or its security review.
 func (pr *Promotion) waits() bool {
-	return pr.Approvals < pr.Required || (len(pr.ReviewAgents) > 0 && pr.ReviewedBy == "")
+	return pr.Approvals < pr.Required || len(pr.unreviewed()) > 0
 }
 
 func (s *Service) execute(ctx context.Context, tx pgx.Tx, env envmgr.Env, pr *Promotion, rs []AgentReview) error {

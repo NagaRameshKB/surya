@@ -13,7 +13,7 @@ from surya_langgraph import APPROVAL_REQUIRED, Governed
 from surya_sdk import ApprovalRequired, Forbidden, RunHalted, Surya
 from surya_sdk.errors import Unauthenticated
 
-from conftest import client
+from conftest import client, env
 
 with warnings.catch_warnings():
     warnings.simplefilter("ignore")
@@ -107,3 +107,13 @@ def test_bad_token_is_refused_by_both_gateways(agent_name: str) -> None:
         Run(bad, "00000000-0000-0000-0000-000000000000", agent_name).chat(
             model=MODEL, messages=[{"role": "user", "content": "x"}]
         )
+
+
+def test_launch_token_proves_the_launcher_and_is_no_login(surya: Surya, approver: Surya) -> None:
+    launch = env("SURYA_TEST_LAUNCH_TOKEN")
+    with surya.run(goal="look", launch="person", launched_by=launch) as run:
+        assert run.id
+    with pytest.raises(Forbidden, match="launch_audience"):
+        surya.start_run(launch="person", launched_by=approver.token())
+    with pytest.raises(Unauthenticated):
+        client(launch).rest("GET", "/v1/approvals")

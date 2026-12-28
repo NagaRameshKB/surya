@@ -10,6 +10,7 @@ tls: {cert_file: /etc/surya/tls/tls.crt, key_file: /etc/surya/tls/tls.key}
 oidc:
   issuer: https://idp.example.internal/realms/surya
   audience: surya-agentgw
+  launch_audience: surya-launch   # proof of who launched an agent's run; no login (docs/runbooks/register-agent.md)
   algorithms: [RS256, ES256, EdDSA]   # asymmetric only; HS* and none are never accepted
 database_dsn_env: SURYA_DB_DSN
 # Seals secret-lease revocation handles in PostgreSQL so any replica can revoke early.

@@ -38,7 +38,7 @@ import (
 type Deps struct {
 	DB       tenancy.Beginner
 	Authn    func(http.Handler) http.Handler
-	Verify   func(ctx context.Context, raw string) (tenancy.Principal, error) // a launcher's token; nil: no launches by a person
+	Verify   VerifyFunc // launch tokens (Config.Verifiers); nil: no launches by a person
 	Getenv   func(string) string
 	Log      *slog.Logger
 	Upstream *http.Client                   // MCP upstream client; nil = default with timeout

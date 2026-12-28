@@ -3,6 +3,9 @@ package runs_test
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/runs"
@@ -65,4 +68,30 @@ func TestLauncherIsProvenByTheirToken(t *testing.T) {
 	if n := e.count(t, `SELECT count(*) FROM surya.agent_runs WHERE launched_by IS NULL`); n != 2 {
 		t.Fatalf("%d runs without a launcher, want 2", n)
 	}
+}
+
+// The agent's developer is told what is wrong with a refused launch, without the token in the answer.
+func TestRefusedLaunchSaysWhy(t *testing.T) {
+	e := newEnv(t)
+	bot, mux := e.as("dev", "svc", "agent_client"), http.NewServeMux()
+	e.st.Routes(mux, func(h http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { h.ServeHTTP(w, r.WithContext(bot)) })
+	})
+	launch := func() *httptest.ResponseRecorder {
+		r := httptest.NewRequest("POST", "/v1/runs", strings.NewReader(`{"agent":"w","launch":"person"}`))
+		r.Header.Set(runs.LaunchedByHeader, "secret-token")
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w
+	}
+	check := func(what string, w *httptest.ResponseRecorder, code int) {
+		if b := w.Body.String(); w.Code != code || !strings.Contains(b, "oidc.launch_audience") || strings.Contains(b, "secret") {
+			t.Errorf("%s: %d %s", what, w.Code, b)
+		}
+	}
+	check("no launch audience", launch(), 503)
+	e.st.Verify = func(context.Context, string) (tenancy.Principal, error) {
+		return tenancy.Principal{}, errors.New("secret reason")
+	}
+	check("a login token", launch(), 403)
 }

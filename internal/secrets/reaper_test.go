@@ -101,7 +101,12 @@ func TestSweepKeepsGoingAndRetries(t *testing.T) {
 	if len(f.prodBE.revoked) != 1 {
 		t.Fatalf("a failing scope stopped the others: %v", f.prodBE.revoked)
 	}
-	// The unconfirmed revocation keeps its scope due until a later sweep confirms it.
+	// The unconfirmed revocation makes its scope due again after the grace period, until a later
+	// sweep confirms it.
+	if _, err := f.db.Admin.Exec(context.Background(), `UPDATE surya.secret_leases
+		SET next_retry_at = next_retry_at - $1 * interval '1 second'`, secrets.RetryGrace.Seconds()); err != nil {
+		t.Fatal(err)
+	}
 	if scopes, _ := f.broker.DueScopes(context.Background(), 10); len(scopes) != 1 || scopes[0].EnvironmentID != f.envs["testing"] {
 		t.Fatalf("unconfirmed scope not due: %v", scopes)
 	}

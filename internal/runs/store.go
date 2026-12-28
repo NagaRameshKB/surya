@@ -85,7 +85,8 @@ type Store struct {
 	// Halt and Governor admit new runs; a store without them only checks existing ones.
 	Halt     Halter
 	Governor Governor
-	// Verify checks a launcher's access token like any login (*authn.Verifier).
+	// Verify checks a launch token, which is good for nothing else (agentgw.Config.Verifiers);
+	// nil: no launches by a person.
 	Verify func(ctx context.Context, raw string) (tenancy.Principal, error)
 	// Watch follows the runs of external agents; nil in a store that starts none.
 	Watch Watcher

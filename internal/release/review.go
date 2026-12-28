@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -192,10 +193,12 @@ func (s *Service) recordReviews(ctx context.Context, tx pgx.Tx, pr *Promotion, r
 	reg := s.registry()
 	for _, r := range rs {
 		rec := agentreg.Review{
-			Agent: r.Agent, BundleDigest: pr.Digest, Outcome: agentreg.ReviewApproved, Reviewer: pr.ReviewedBy, ReviewedAt: s.now(),
+			Agent: r.Agent, BundleDigest: pr.Digest, Outcome: agentreg.ReviewApproved, Reviewer: pr.reviewerOf(r.Agent), ReviewedAt: s.now(),
 		}
 		if !r.Needed {
 			rec.Outcome, rec.Reviewer, rec.ReviewedAt = agentreg.ReviewCarried, r.Last.Reviewer, r.Last.ReviewedAt
+		} else if rec.Reviewer == "" {
+			return fmt.Errorf("%w: nobody reviewed %s", ErrGate, r.Agent) // waits() holds such a promotion back
 		}
 		if _, err := reg.RecordReviewTx(ctx, tx, rec, s.KeyID, s.Key); err != nil {
 			return err

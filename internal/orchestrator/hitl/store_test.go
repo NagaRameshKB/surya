@@ -52,7 +52,7 @@ func TestApproveAndConsumeOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.st.Consume(e.requester, id, "demo-ops/restart_service", digest, "alice"); !errors.Is(err, hitl.ErrNotApproved) {
+	if err := e.st.Consume(e.requester, id, "demo-ops/restart_service", digest, "alice", ""); !errors.Is(err, hitl.ErrNotApproved) {
 		t.Fatalf("pending consumed: %v", err)
 	}
 	pend, err := e.st.Pending(e.requester)
@@ -84,17 +84,17 @@ func TestApproveAndConsumeOnce(t *testing.T) {
 		{"demo-ops/restart_service", strings.Repeat("e", 64), "alice"},
 		{"demo-ops/restart_service", digest, "mallory"},
 	} {
-		if err := e.st.Consume(e.requester, id, c[0], c[1], c[2]); !errors.Is(err, hitl.ErrNotApproved) {
+		if err := e.st.Consume(e.requester, id, c[0], c[1], c[2], ""); !errors.Is(err, hitl.ErrNotApproved) {
 			t.Fatalf("mismatch %v: %v", c, err)
 		}
 	}
-	if err := e.st.Consume(e.requester, id, "demo-ops/restart_service", digest, "alice"); err != nil {
+	if err := e.st.Consume(e.requester, id, "demo-ops/restart_service", digest, "alice", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.st.Consume(e.requester, id, "demo-ops/restart_service", digest, "alice"); !errors.Is(err, hitl.ErrNotApproved) {
+	if err := e.st.Consume(e.requester, id, "demo-ops/restart_service", digest, "alice", ""); !errors.Is(err, hitl.ErrNotApproved) {
 		t.Fatalf("replay: %v", err)
 	}
-	if err := e.st.Consume(e.requester, "not-a-uuid", "x", digest, "alice"); !errors.Is(err, hitl.ErrNotApproved) {
+	if err := e.st.Consume(e.requester, "not-a-uuid", "x", digest, "alice", ""); !errors.Is(err, hitl.ErrNotApproved) {
 		t.Fatalf("bad id: %v", err)
 	}
 	got, err := e.st.Get(e.requester, id)
@@ -134,7 +134,7 @@ func TestProdNeedsMFAAndEnvIsolation(t *testing.T) {
 	if err != nil || a.Status != "rejected" {
 		t.Fatalf("reject: %+v %v", a, err)
 	}
-	if err := e.st.Consume(req, id, "demo-ops/restart_service", digest, "alice"); !errors.Is(err, hitl.ErrNotApproved) {
+	if err := e.st.Consume(req, id, "demo-ops/restart_service", digest, "alice", ""); !errors.Is(err, hitl.ErrNotApproved) {
 		t.Fatalf("rejected consumed: %v", err)
 	}
 }
@@ -158,7 +158,7 @@ func TestExpiry(t *testing.T) {
 	if a, _ := e.st.Get(e.requester, id); a.Status != "expired" {
 		t.Fatalf("status %q", a.Status)
 	}
-	if err := e.st.Consume(e.requester, id2, "demo-ops/restart_service", digest, "alice"); !errors.Is(err, hitl.ErrNotApproved) {
+	if err := e.st.Consume(e.requester, id2, "demo-ops/restart_service", digest, "alice", ""); !errors.Is(err, hitl.ErrNotApproved) {
 		t.Fatalf("approved but expired consumed: %v", err)
 	}
 	if _, err := (&hitl.Store{DB: e.db.App}).Request(context.Background(), "s", "t", digest, "a", "", nil); err == nil {
