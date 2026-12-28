@@ -61,6 +61,25 @@ func TestGrowth(t *testing.T) {
 	if err != nil || who != "b" || g < 0.199 || g > 0.201 {
 		t.Errorf("growth = %v %s %v, want 20%% for b (samples before the baseline ignored)", g, who, err)
 	}
+	// A flat series whose one low first sample and one high last sample differ by 10.6% (the
+	// 2026-12-28 soak's surya-gw-1) passes; a steady 0.5%-an-hour climb still fails.
+	flat, climb := []memSample{}, []memSample{}
+	for m := 60; m <= 1440; m++ {
+		b := uint64(19_500 + 150*(m%3) - 150)
+		if m == 60 {
+			b = 18_500
+		}
+		flat = append(flat, s(m, b))
+		climb = append(climb, s(m, uint64(19_500*(1+0.005*float64(m-60)/60))))
+	}
+	flat = append(flat, s(1447, 20_500))
+	samples = map[string][]memSample{"flat": flat, "climb": climb}
+	if g, _, err := growth(samples, []string{"flat"}, t0.Add(time.Hour)); err != nil || g > 0.01 {
+		t.Errorf("flat series grew %.3f (%v), want under 1%%", g, err)
+	}
+	if g, _, err := growth(samples, []string{"climb"}, t0.Add(time.Hour)); err != nil || g < 0.10 {
+		t.Errorf("steady climb grew %.3f (%v), want over 10%%", g, err)
+	}
 	if _, _, err := growth(samples, []string{"a", "missing"}, t0); err == nil {
 		t.Error("a reference replica without samples passed")
 	}
