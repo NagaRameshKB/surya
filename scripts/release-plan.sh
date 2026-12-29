@@ -20,9 +20,11 @@ case "${EVENT:-}" in
       out true "$v" "tag pushed"
     fi
     [[ "${REF:-}" == refs/heads/main ]] || out false "" "not main"
-    last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
+    # No pipes here: head and grep -q exit early, and pipefail then reports git's SIGPIPE as "no".
+    tags=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname)
+    last=${tags%%$'\n'*}
     [[ -n "$last" ]] || out false "" "no release yet: cut the first one by hand (workflow_dispatch)"
-    git log --format=%an "$last..HEAD" | grep -qx 'dependabot\[bot\]' ||
+    [[ -n "$(git log -1 --format=%h --author='^dependabot\[bot\] <' "$last..HEAD")" ]] ||
       out false "" "no dependency update since $last"
     IFS=. read -r ma mi pa <<<"${last#v}"
     out true "v$ma.$mi.$((pa + 1))" "automatic patch release: dependency updates since $last" ;;

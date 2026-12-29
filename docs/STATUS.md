@@ -1,7 +1,7 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-28.
+within each section. Last updated: 2026-12-29.
 
 ## In flight
 
@@ -119,6 +119,7 @@ within each section. Last updated: 2026-12-28.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-29 | Automatic patch releases missed most Dependabot changes: in `scripts/release-plan.sh`, `grep -q` ended the pipe early and `pipefail` reported it as "no update". Test: `scripts/test-release-plan.sh` | (this PR) |
 | 2026-12-28 | Security fixes, weekly audits of December, Moderate findings: an approval is spent only in the run it was asked for; a security review covers only the agents that waited for one when it was given, so an agent whose review runs out meanwhile needs its own (migration 0025) | (this PR) |
 | 2026-12-28 | Security fixes, weekly audits of December, Low findings: a run's budget cap covers the whole run across months; unconfirmed lease revocations back off, so hopeless ones block neither other retries nor other environments (migration 0026); a planted-instruction case fails any call of the planted tool, and an external agent that can write needs a case that does not expect it; a soak runs only commits on `main` and its report is checked before it sets workflow outputs | (this PR) |
 | 2026-12-28 | First 24-hour soak (old commit, spot, uninterrupted) passed every check but memory growth: surya-gw-1 10.6% from one low baseline sample to the post-settle sample, while flat at 18.6–20.7 MB for 23 h. The check now compares the median of the first and last hour after the baseline (3.2% on that run; surya-agentgw-1 4.9%, a slow step-wise rise to watch). Test: `TestGrowth` | (this PR) |
