@@ -125,7 +125,9 @@ class Surya:
         launched_by: str | None = None,
     ) -> Run:
         """Registers a client run (POST /v1/runs). A registered agent's name comes from its login,
-        so agent may be left out. launched_by is the access token of the person who started it."""
+        so agent may be left out. launched_by proves which person started it: a
+        launch token of theirs, issued for the gateway's launch audience (`oidc.launch_audience`) only.
+        Never pass a token that works as their login: the gateway refuses it."""
         body = {
             k: v
             for k, v in {

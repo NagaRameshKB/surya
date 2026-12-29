@@ -117,7 +117,9 @@ logged and does not stop the others; the next sweep retries.
 
 **Several replicas.** The mark step is an `UPDATE ... RETURNING`, so two sweeps never both
 mark a lease. The retry query gains `FOR UPDATE SKIP LOCKED`, so two replicas never retry the
-same lease at once. Backend `Revoke` is already idempotent.
+same lease at once. Backend `Revoke` is already idempotent. Since migration 0026 each retry doubles a
+lease's wait, up to an hour, and a waiting lease does not make its scope due, so leases that can never
+be revoked neither fill the batch of 100 nor the 200 scopes of a sweep.
 
 **Tests.** RLS suite: `surya_app` still sees nothing outside its scope; the function returns
 only due scopes and no lease columns; `surya_reaper` cannot read non-due rows or other columns

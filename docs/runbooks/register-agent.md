@@ -160,11 +160,26 @@ Where registration is required, a registered agent is also held to its record:
 - **Agents that SURYA runs** use the tools of their record. `a2a.allowed_tools` in the gateway's
   configuration applies only in `report` environments.
 
-**Who launched it.** With `"launch": "person"` the agent also sends the access token of the person who
-started it in the header `X-Surya-Launched-By`. SURYA verifies the token like any login of the same
-environment, keeps only its subject and drops the token. The token must be issued for the gateway's
-audience. A schedule or an event uses `"launch": "service"`. Where registration is not required,
-`launch` may be left out.
+**Who launched it.** With `"launch": "person"` the agent also sends a **launch token** of the person who
+started it in the header `X-Surya-Launched-By`. SURYA checks that it names a person of the same
+environment, keeps only the subject and drops the token. A schedule or an event uses
+`"launch": "service"`. Where registration is not required, `launch` may be left out.
+
+A launch token proves who the person is and opens nothing, so an agent that is taken over cannot act as
+its launcher. Set it up once:
+
+1. Register one more audience at your identity provider, for example `surya-launch`, with the same
+   SURYA claims as the other two.
+2. Set `oidc.launch_audience: surya-launch` in the `surya-agentgw` configuration. Without it,
+   launches by a person are refused with 503.
+3. Have the application where people start the agent ask for that audience when they sign in, or
+   exchange its own token for one (RFC 8693). If `oidc.allowed_clients` is set, that application's client must
+   be in it.
+
+The token may not also name the audience of `surya-agentgw` or `surya-gw`: such a token is a login, and
+SURYA refuses it with 403. Never give an agent a person's login token. `surya-agentgw` knows
+`surya-gw`'s audience from `temporal.llm_gateway_config`; without that section, only its own is checked.
+In the quick start, `deploy/quickstart/quickstart.sh token --launch approver` prints a launch token.
 
 **Who may approve.** The person who launched the run and everyone in the agent's `owner.operators`
 cannot decide its waiting tool calls, whatever role they hold, in `report` environments too. So list

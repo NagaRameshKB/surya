@@ -44,8 +44,11 @@ type Config struct {
 		KeyFile  string `json:"key_file"`
 	} `json:"tls"`
 	OIDC struct {
-		Issuer         string   `json:"issuer"`
-		Audience       string   `json:"audience"`
+		Issuer   string `json:"issuer"`
+		Audience string `json:"audience"`
+		// LaunchAudience is the audience of the tokens that prove who launched a run, and of
+		// nothing else (docs/design/launch-proof.md); "" = no launches by a person.
+		LaunchAudience string   `json:"launch_audience"`
 		AllowedClients []string `json:"allowed_clients"`
 		Algorithms     []string `json:"algorithms"`
 		// ClaimsFromGroups: quick start only; refused without -development (CheckDevelopment).
@@ -172,6 +175,9 @@ func Parse(raw []byte) (Config, error) {
 	var c Config
 	if err := json.Unmarshal(js, &c); err != nil {
 		return Config{}, err
+	}
+	if c.OIDC.LaunchAudience != "" && c.OIDC.LaunchAudience == c.OIDC.Audience {
+		return Config{}, errLaunchAudience
 	}
 	seen := map[string]bool{}
 	for _, s := range c.MCPServers {

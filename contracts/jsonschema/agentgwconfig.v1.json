@@ -31,6 +31,10 @@
       "properties": {
         "issuer": {"type": "string", "pattern": "^https://"},
         "audience": {"type": "string", "minLength": 1},
+        "launch_audience": {
+          "description": "Audience of the tokens that prove who launched a run (header X-Surya-Launched-By) and that are good for nothing else (docs/design/launch-proof.md). Must differ from audience and from surya-gw's audience. Without it, runs launched by a person are refused.",
+          "type": "string", "minLength": 1, "maxLength": 200
+        },
         "allowed_clients": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
         "algorithms": {
           "description": "Accepted token signature algorithms (default RS256, ES256, EdDSA). Asymmetric only: HS* and none are never accepted.",

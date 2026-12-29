@@ -4,7 +4,8 @@
 
 - An OIDC provider that issues `iss`, `sub`, `aud`, `acr`, roles and the SURYA tenant and
   environment claims (`docs/milestones/M1-design.md`). Register two audiences (`surya-gw`,
-  `surya-agentgw`) and one **public** client for the console (`surya-console`, authorization
+  `surya-agentgw`), a third (`surya-launch`) if people launch agents that run outside SURYA
+  ([register-agent.md](register-agent.md)), and one **public** client for the console (`surya-console`, authorization
   code + PKCE S256, redirect `https://<agentgw-host>/console/`).
 - TLS certificates for both gateways. The console needs a secure context: PKCE uses WebCrypto,
   which browsers expose only over HTTPS (or `localhost`).

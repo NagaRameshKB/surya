@@ -105,7 +105,7 @@ func (l *Ledger) Reserve(ctx context.Context, amount int64, a Agent) (Reservatio
 			return err
 		}
 		run := tenancy.RunFrom(ctx)
-		if err := runCap(ctx, tx, per, run, amount, a.RunLimit); err != nil {
+		if err := runCap(ctx, tx, run, amount, a.RunLimit); err != nil {
 			return err
 		}
 		if a.Name != "" {
@@ -170,10 +170,10 @@ func (l *Ledger) Settle(ctx context.Context, r Reservation, actual int64) error 
 	})
 }
 
-// runCap refuses amount when run's spend and holds this month would exceed the per-run cap
+// runCap refuses amount when run's spend and holds, in every month it ran, would exceed the per-run cap
 // of the caller's environment or the agent's own run limit, whichever is less (0 = no cap).
 // Outside a run it does nothing.
-func runCap(ctx context.Context, tx pgx.Tx, per time.Time, run string, amount, own int64) error {
+func runCap(ctx context.Context, tx pgx.Tx, run string, amount, own int64) error {
 	if run == "" {
 		return nil
 	}
@@ -198,7 +198,7 @@ func runCap(ctx context.Context, tx pgx.Tx, per time.Time, run string, amount, o
 	}
 	var used int64
 	if err := tx.QueryRow(ctx, `SELECT coalesce(sum(coalesce(actual_micro_usd, amount_micro_usd)), 0)
-		FROM surya.llm_reservations WHERE run_id = $1 AND period_start = $2`, run, per).Scan(&used); err != nil {
+		FROM surya.llm_reservations WHERE run_id = $1`, run).Scan(&used); err != nil {
 		return err
 	}
 	if used+amount > limit {

@@ -48,7 +48,12 @@ cat >"$tmp/bin/gh" <<'EOF'
 echo "gh $*" >>"$STUB_LOG"
 [[ "$2" == *"name=soak-report-${STUB_HAVE:-none}" ]] && echo 1 || echo 0
 EOF
-chmod +x "$tmp/bin/aws" "$tmp/bin/gh"
+cat >"$tmp/bin/git" <<'EOF'
+#!/bin/bash
+[[ "$*" == "merge-base --is-ancestor $SOAK_COMMIT origin/main" ]] && exit "${STUB_ON_MAIN:-0}"
+exit 9
+EOF
+chmod +x "$tmp/bin/aws" "$tmp/bin/gh" "$tmp/bin/git"
 sha=$(printf '%064d' 7)
 launch() {
   : >"$tmp/log"
@@ -56,9 +61,11 @@ launch() {
     SOAK_SUBNETS=subnet-a,subnet-b SOAK_SECURITY_GROUP=sg-1 AWS_REGION=us-east-1 GITHUB_STEP_SUMMARY=/dev/null "$@" \
     test/soak/launch.sh >/dev/null 2>&1
 }
-for bad in SOAK_COMMIT=main SOAK_HOURS=3 SOAK_ATTEMPT=0; do
+for bad in SOAK_COMMIT=main SOAK_HOURS=3 SOAK_ATTEMPT=0 STUB_ON_MAIN=1; do
   launch "$bad" && ko "launch.sh accepted $bad" || { [[ ! -s "$tmp/log" ]] && ok "launch.sh refuses $bad before calling AWS" || ko "launch.sh called AWS with $bad"; }
 done
+grep -q '^          fetch-depth: 0' .github/workflows/soak.yml \
+  && ok "the launch job has main's history, to check the commit against" || ko "soak.yml checks out without history"
 launch STUB_OK_AT=1
 grep -q 'LaunchTemplateName=surya-soak --instance-type m7i.xlarge' "$tmp/log" && grep -q 'SubnetId=subnet-a,Groups=sg-1' "$tmp/log" \
   && grep -q 'MarketType=spot' "$tmp/log" && ok "attempt 1: launch template, first type and subnet, spot" || ko "attempt 1 launch: $(cat "$tmp/log")"
@@ -79,11 +86,17 @@ collect() {
   env PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" SOAK_BUCKET=b AWS_REGION=us-east-1 GITHUB_REPOSITORY=o/r OUT="$tmp/soak" \
     GITHUB_OUTPUT="$tmp/out" GITHUB_STEP_SUMMARY=/dev/null "$@" test/soak/collect.sh >/dev/null 2>&1
 }
-rep='{"status":"interrupted","commit":"c1","duration":"24h","host":{"instance_type":"m7i.xlarge","market":"spot"},"detail":"spot"}'
+rep='{"status":"interrupted","commit":"'"$sha"'","duration":"24h","host":{"instance_type":"m7i.xlarge","market":"spot"},"detail":"spot"}'
 collect STUB_KEYS="soak-reports/7-a1/report.json soak-reports/9-a1/report.json" STUB_HAVE=7-a1 STUB_REPORT="$rep" STUB_STRAY="i-old"
 grep -q 'terminate-instances --instance-ids i-old' "$tmp/log" && ok "collect terminates soak instances past 27 h" || ko "stray instance left running"
-[[ "$(tr '\n' ' ' <"$tmp/out")" == "name=9-a1 status=interrupted attempt=1 commit=c1 hours=24 " ]] \
+[[ "$(tr '\n' ' ' <"$tmp/out")" == "name=9-a1 status=interrupted attempt=1 commit=$sha hours=24 " ]] \
   && ok "collect takes the oldest report without an artifact and reports its outcome" || ko "collect outputs: $(tr '\n' ' ' <"$tmp/out")"
+for field in commit status duration; do
+  forged=$(jq -c --arg f "$field" '.status = "fail" | .[$f] += "\nstatus=interrupted\nattempt=1"' <<<"$rep")
+  collect STUB_KEYS="soak-reports/9-a2/report.json" STUB_HAVE=none STUB_REPORT="$forged"
+  [[ "$(tr '\n' ' ' <"$tmp/out")" == "name=9-a2 status=invalid attempt=2 commit= hours= " ]] \
+    && ok "a report cannot add outputs through its $field" || ko "forged $field: $(tr '\n' ' ' <"$tmp/out")"
+done
 collect STUB_KEYS="soak-reports/7-a1/report.json" STUB_HAVE=7-a1
 [[ "$(cat "$tmp/out")" == "name=" ]] && ok "collect skips reports already attached" || ko "collected twice: $(cat "$tmp/out")"
 collect STUB_KEYS="soak-reports/../x/report.json" STUB_HAVE=none

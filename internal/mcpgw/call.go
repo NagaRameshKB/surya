@@ -176,7 +176,7 @@ const maxReviewArgs = 8192
 // gate consumes a matching approval or opens a new one (invariant 5).
 func (g *Gateway) gate(ctx context.Context, t tools.Tool, digest string, canon []byte, requester, approvalID, runID string) *rpcError {
 	if approvalID != "" {
-		if err := g.Approvals.Consume(ctx, approvalID, t.Name, digest, requester); err == nil {
+		if err := g.Approvals.Consume(ctx, approvalID, t.Name, digest, requester, runID); err == nil {
 			return nil
 		}
 	}

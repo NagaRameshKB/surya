@@ -39,8 +39,8 @@ func TestQuickstartConfigsLoad(t *testing.T) {
 	if err != nil {
 		t.Fatalf("quick-start agentgw: %v", err)
 	}
-	if c.OIDC.ClaimsFromGroups == nil || c.A2A == nil || c.Console == nil {
-		t.Fatal("quick-start agentgw lost its group mapping, A2A block or console")
+	if c.OIDC.ClaimsFromGroups == nil || c.A2A == nil || c.Console == nil || c.OIDC.LaunchAudience != "surya-launch" {
+		t.Fatal("quick-start agentgw lost its group mapping, A2A block, console or launch audience")
 	}
 	certs := c.CertFiles()
 	for _, want := range []string{"/etc/surya/tls/tls.crt", "/etc/surya/pki/client/tls.crt", "/etc/surya/pki/ca.crt"} {

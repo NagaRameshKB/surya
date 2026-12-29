@@ -23,7 +23,7 @@ on:
         type: string
         default: "1"
       commit:
-        description: "Commit to soak (soak-collect sets it on a retry; empty means this run's commit)"
+        description: "Commit to soak on main (soak-collect sets it on a retry; empty means this run's commit)"
         type: string
         default: ""
 
@@ -46,6 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # launch.sh checks that the commit is on main
           persist-credentials: false
       - name: show the OIDC subject AWS will check
         # The subject is not secret; it must match the role's trust policy (deploy/aws/surya-soak.yaml).

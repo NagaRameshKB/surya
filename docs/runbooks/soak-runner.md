@@ -95,7 +95,7 @@ environment's variables, so the workflow never has to choose between them.
 
 1. In **Actions > soak > Run workflow**, choose `hours` (2 or 24) and, optionally, `on-demand`.
 2. The run pauses at **Waiting for review**. Click **Review deployments** and approve it.
-3. The launch job starts one instance and then ends. The instance checks out the exact commit
+3. The launch job checks that the commit is on `main`, starts one instance and then ends. The instance checks out the exact commit
    from the public repository, runs the soak, uploads its report to S3 and terminates itself. If
    it is still running after 26 hours, it terminates anyway.
 4. The hourly collect job finds the report, attaches it to a workflow run, and reports pass or

@@ -87,17 +87,28 @@ func Migrate(t testing.TB, conn *pgx.Conn, fsys fs.FS) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	lock, err := pgx.Connect(ctx, os.Getenv("SURYA_TEST_PG_DSN"))
-	if err != nil {
-		t.Fatalf("testpg: connect for the migration lock: %v", err)
-	}
-	defer func() { _ = lock.Close(context.Background()) }() // ends the session, releasing the lock
-	if _, err := lock.Exec(ctx, `SELECT pg_advisory_lock($1)`, roleLock); err != nil {
-		t.Fatalf("testpg: migration lock: %v", err)
-	}
+	defer LockRoles(t)()
 	if _, err := dbmigrate.Apply(ctx, conn, fsys); err != nil {
 		t.Fatalf("testpg: migrate: %v", err)
 	}
+}
+
+// LockRoles keeps every other test package from altering the cluster's roles until the returned
+// function runs. A test whose code alters a role itself holds it for that long.
+func LockRoles(t testing.TB) (unlock func()) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	lock, err := pgx.Connect(ctx, os.Getenv("SURYA_TEST_PG_DSN"))
+	if err != nil {
+		t.Fatalf("testpg: connect for the role lock: %v", err)
+	}
+	unlock = func() { _ = lock.Close(context.Background()) } // ends the session, releasing the lock
+	if _, err := lock.Exec(ctx, `SELECT pg_advisory_lock($1)`, roleLock); err != nil {
+		unlock()
+		t.Fatalf("testpg: role lock: %v", err)
+	}
+	return unlock
 }
 
 // ConnConfigAs returns a connection config for user on this database.

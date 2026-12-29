@@ -21,15 +21,17 @@ import (
 const selectPromotion = `SELECT p.id::text, p.environment_id::text, p.source_env::text, p.digest,
 	coalesce(p.eval_run_id::text, ''), p.requested_by, p.status, p.expires_at, e.approvals_required,
 	(SELECT count(*) FROM surya.promotion_approvals a WHERE a.promotion_id = p.id), p.review_agents,
-	coalesce(ok.reviewer, ''), coalesce(no.reviewer, ''), coalesce(no.reason, '')
+	(SELECT coalesce(jsonb_agg(jsonb_build_object('reviewer', ok.reviewer, 'agents', ok.agents) ORDER BY ok.decided_at), '[]')
+		FROM surya.promotion_reviews ok WHERE ok.promotion_id = p.id AND ok.decision = 'approved'),
+	coalesce(no.reviewer, ''), coalesce(no.reason, '')
 	FROM surya.promotions p JOIN surya.environments e ON e.tenant_id = p.tenant_id AND e.id = p.environment_id
-	LEFT JOIN surya.promotion_reviews ok ON ok.promotion_id = p.id AND ok.decision = 'approved'
 	LEFT JOIN surya.promotion_reviews no ON no.promotion_id = p.id AND no.decision = 'rejected'`
 
 func scanPromotion(row pgx.Row) (Promotion, error) {
 	var p Promotion
 	err := row.Scan(&p.ID, &p.Target, &p.Source, &p.Digest, &p.EvalRunID, &p.RequestedBy, &p.Status, &p.ExpiresAt,
-		&p.Required, &p.Approvals, &p.ReviewAgents, &p.ReviewedBy, &p.RejectedBy, &p.Reason)
+		&p.Required, &p.Approvals, &p.ReviewAgents, &p.reviews, &p.RejectedBy, &p.Reason)
+	p.ReviewedBy = p.reviewer()
 	return p, err
 }
 
@@ -88,9 +90,11 @@ func (s *Service) decide(ctx context.Context, id string, d decision) (Promotion,
 			_, err := tx.Exec(ctx, `UPDATE surya.promotions SET status = 'expired' WHERE id = $1`, id)
 			return err
 		}
-		// What runs here may have changed since the promotion was requested.
+		// What runs here may have changed since the promotion was requested, and a review may have
+		// run out. A review given before covers only the agents that waited for one then.
 		if now := needed(rs); !slices.Equal(now, pr.ReviewAgents) {
 			pr.ReviewAgents = now
+			pr.ReviewedBy = pr.reviewer()
 			if _, err := tx.Exec(ctx, `UPDATE surya.promotions SET review_agents = $2 WHERE id = $1`, id, now); err != nil {
 				return err
 			}
@@ -126,7 +130,7 @@ func (s *Service) Approve(ctx context.Context, id string) (Promotion, error) {
 			return s.authorize(ctx, "release.approve", pr.RequestedBy)
 		},
 		record: func(tx pgx.Tx, p tenancy.Principal, pr *Promotion) error {
-			if pr.ReviewedBy == p.Subject {
+			if slices.ContainsFunc(pr.reviews, func(r agentsReviewed) bool { return r.Reviewer == p.Subject }) {
 				return fmt.Errorf("%w: the security reviewer cannot also be a release approver of it", ErrConflict)
 			}
 			if _, err := audit.Append(ctx, tx, audit.Event{Type: "release.approved", Payload: map[string]any{
@@ -153,6 +157,9 @@ func (s *Service) ApproveReview(ctx context.Context, id string) (Promotion, erro
 			if len(pr.ReviewAgents) == 0 {
 				return fmt.Errorf("%w: nothing in this promotion takes a security review", ErrConflict)
 			}
+			if len(pr.unreviewed()) == 0 {
+				return fmt.Errorf("%w: already reviewed", ErrConflict)
+			}
 			var approved bool
 			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM surya.promotion_approvals WHERE promotion_id = $1 AND approver = $2)`,
 				id, p.Subject).Scan(&approved); err != nil {
@@ -161,7 +168,8 @@ func (s *Service) ApproveReview(ctx context.Context, id string) (Promotion, erro
 			if approved {
 				return fmt.Errorf("%w: a release approver of it cannot also be the security reviewer", ErrConflict)
 			}
-			pr.ReviewedBy = p.Subject
+			pr.reviews = append(pr.reviews, agentsReviewed{Reviewer: p.Subject, Agents: pr.ReviewAgents})
+			pr.ReviewedBy = pr.reviewer()
 			return s.recordDecision(ctx, tx, p, *pr, "approved", "release.reviewed", "")
 		},
 	})
@@ -200,9 +208,9 @@ func (s *Service) recordDecision(ctx context.Context, tx pgx.Tx, p tenancy.Princ
 		return err
 	}
 	_, err := tx.Exec(ctx, `INSERT INTO surya.promotion_reviews (tenant_id, environment_id, promotion_id, decision,
-		reviewer, reviewer_acr, requested_by, reason) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-		p.TenantID, p.EnvironmentID, pr.ID, what, p.Subject, p.ACR, pr.RequestedBy, reason)
-	return taken(err, "already reviewed, or the reviewer is the requester")
+		reviewer, reviewer_acr, requested_by, reason, agents) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		p.TenantID, p.EnvironmentID, pr.ID, what, p.Subject, p.ACR, pr.RequestedBy, reason, pr.ReviewAgents)
+	return taken(err, "already rejected, or the reviewer is the requester")
 }
 
 // taken makes a unique or check violation a conflict with the given text.

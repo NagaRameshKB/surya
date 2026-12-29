@@ -15,6 +15,7 @@ import (
 type Config struct {
 	IssuerURL      string   // must equal the token's iss and the discovery document's issuer
 	Audience       string   // must appear in the token's aud
+	RefuseAudience []string // a token that also names one of these is refused (tokens for one purpose only)
 	AllowedClients []string // if non-empty, the token's client (azp, else client_id) must be one of these
 	Algorithms     []string // token signature algorithms; empty = AllowedAlgs (see Algs)
 	// Claim names; defaults are used when empty.
@@ -103,6 +104,11 @@ func (v *Verifier) Verify(ctx context.Context, raw string) (tenancy.Principal, e
 	tok, err := v.v.Verify(ctx, raw)
 	if err != nil {
 		return tenancy.Principal{}, fmt.Errorf("%w: %v", ErrUnauthenticated, err)
+	}
+	for _, a := range v.cfg.RefuseAudience {
+		if slices.Contains(tok.Audience, a) {
+			return tenancy.Principal{}, fmt.Errorf("%w: the token is also valid for %q", ErrUnauthenticated, a)
+		}
 	}
 	var claims map[string]any
 	if err := tok.Claims(&claims); err != nil {

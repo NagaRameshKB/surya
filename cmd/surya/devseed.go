@@ -271,6 +271,7 @@ func writeDex(dir string, tenants []seededTenant, sec map[string]string) error {
 			{"id": "surya-console", "name": "SURYA console", "public": true, "redirectURIs": []string{consoleURL + "/console/callback"}},
 			{"id": "surya-agentgw", "name": "surya-agentgw", "secret": sec["DEX_CLIENT_SECRET"], "trustedPeers": peers},
 			{"id": "surya-gw", "name": "surya-gw", "secret": sec["DEX_CLIENT_SECRET"], "trustedPeers": peers},
+			{"id": "surya-launch", "name": "surya-launch", "secret": sec["DEX_CLIENT_SECRET"], "trustedPeers": peers},
 			{"id": "surya-quickstart-cli", "name": "quick-start walkthrough", "secret": sec["DEX_CLIENT_SECRET"]},
 		},
 	}

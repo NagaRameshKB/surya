@@ -106,7 +106,7 @@ test-sdk: tools ## Python client packages: uv lock up to date, ruff lint + forma
 test-sdk-int: tools ## surya-sdk + surya-langgraph against a running quick start (make quickstart first; Docker)
 	@cd sdk/python/surya-langgraph && \
 	  SURYA_TOKEN="$$($(QS) token agent)" SURYA_TEST_APPROVER_TOKEN="$$($(QS) token approver)" \
-	  SURYA_TEST_ADMIN_TOKEN="$$($(QS) token admin)" \
+	  SURYA_TEST_ADMIN_TOKEN="$$($(QS) token admin)" SURYA_TEST_LAUNCH_TOKEN="$$($(QS) token --launch approver)" \
 	  UV_PROJECT_ENVIRONMENT=$(CURDIR)/build/sdk-int-venv $(UV) run --locked --managed-python --python 3.13 pytest -p no:cacheprovider -o addopts= \
 	    -W ignore::DeprecationWarning --rootdir $(CURDIR)/test/sdk -v $(CURDIR)/test/sdk
 

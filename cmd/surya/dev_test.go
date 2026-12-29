@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/NagaRameshKB/surya/internal/devmode"
@@ -158,6 +159,8 @@ func TestDevSeed(t *testing.T) {
 		return ""
 	}
 	ctx := context.Background()
+	unlock := sync.OnceFunc(testpg.LockRoles(t)) // seeding sets the app role's password, and roles are cluster-wide
+	defer unlock()
 	for i := range 2 {
 		var out, errOut bytes.Buffer
 		if c := run(ctx, []string{"dev", "seed", "--src", "../..", "--dir", dir}, &out, &errOut, env); c != 0 ||
@@ -165,6 +168,7 @@ func TestDevSeed(t *testing.T) {
 			t.Fatalf("seed %d: %d %s %s", i, c, out.String(), errOut.String())
 		}
 	}
+	unlock()
 	var tenants, bundles int
 	if err := db.Admin.QueryRow(ctx, `SELECT (SELECT count(*) FROM surya.tenants WHERE name = 'quickstart'),
 		(SELECT count(*) FROM surya.release_bundles)`).Scan(&tenants, &bundles); err != nil || tenants != 1 || bundles != 1 {

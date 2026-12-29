@@ -43,15 +43,21 @@ for key in $keys; do
   for f in report.json log.txt gateway-logs.txt; do
     aws s3 cp --only-show-errors "s3://$SOAK_BUCKET/soak-reports/$name/$f" "$OUT/$f" || true
   done
-  status=$(jq -r .status "$OUT/report.json")
+  # The instance wrote the report, so its fields are checked before they become outputs: a line
+  # break in one would add outputs of its own. A report that fails the check is never retried.
+  field() { jq -r "$1" "$OUT/report.json" 2>/dev/null || true; }
+  status=$(field .status) commit=$(field .commit) hours=$(field '.duration | sub("h.*"; "")')
+  if ! [[ $status =~ ^(pass|fail|interrupted|error)$ && $commit =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ && $hours =~ ^[0-9]{1,2}$ ]]; then
+    status=invalid commit="" hours=""
+  fi
   emit name "$name"
   emit status "$status"
   emit attempt "${name##*-a}"
-  emit commit "$(jq -r .commit "$OUT/report.json")"
-  emit hours "$(jq -r '.duration | sub("h.*"; "")' "$OUT/report.json")"
+  emit commit "$commit"
+  emit hours "$hours"
   {
     echo "### Soak $name: $status"
-    echo "Commit \`$(jq -r .commit "$OUT/report.json")\`, $(jq -r .duration "$OUT/report.json"), $(jq -r '.host.instance_type + " " + .host.market' "$OUT/report.json")."
+    echo "Commit \`$commit\`, $(jq -r .duration "$OUT/report.json"), $(jq -r '.host.instance_type + " " + .host.market' "$OUT/report.json")."
     if jq -e '.checks' "$OUT/report.json" >/dev/null; then
       echo; echo "| check | result | detail |"; echo "|---|---|---|"
       jq -r '.checks[] | "| \(.name) | \(if .ok then "pass" else "**FAIL**" end) | \(.detail | gsub("\\|"; "/")) |"' "$OUT/report.json"

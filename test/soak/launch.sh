@@ -12,6 +12,9 @@ set -euo pipefail
 [[ $SOAK_COMMIT =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || { echo "commit must be a full SHA" >&2; exit 2; }
 [[ $SOAK_HOURS =~ ^(2|24)$ ]] || { echo "hours must be 2 or 24" >&2; exit 2; }
 [[ $SOAK_ATTEMPT =~ ^[1-9]$ ]] || { echo "attempt must be 1..9" >&2; exit 2; }
+# The soak environment allows main only, and its approver sees a run of main. That has to hold for
+# the commit the instance checks out as well.
+git merge-base --is-ancestor "$SOAK_COMMIT" origin/main || { echo "commit $SOAK_COMMIT is not on main" >&2; exit 2; }
 
 types=(m7i.xlarge m7a.xlarge m6i.xlarge)   # 4 vCPU / 16 GB; the role refuses any other type
 IFS=, read -ra subnets <<<"$SOAK_SUBNETS"

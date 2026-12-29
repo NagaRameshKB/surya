@@ -36,6 +36,10 @@ func TestDevToken(t *testing.T) {
 	if len(scopes) != 1 || !strings.Contains(scopes[0], "client_id:surya-gw") || !strings.Contains(scopes[0], "client_id:surya-agentgw") {
 		t.Fatalf("token scopes %q: want both gateways as audience", scopes)
 	}
+	if c := run(ctx, []string{"dev", "token", "--dir", dir, "--dex", dex, "--launch", "agent"}, &out, &errOut, noEnv); c != 0 ||
+		len(scopes) != 2 || !strings.HasSuffix(scopes[1], "client_id:surya-launch") || strings.Contains(scopes[1], "gw") {
+		t.Fatalf("launch token: %d, scopes %q: want the launch audience only", c, scopes)
+	}
 	for _, args := range [][]string{
 		{"dev", "token", "--dir", dir},
 		{"dev", "token", "agent"},

@@ -13,12 +13,21 @@ import (
 
 // How a client run was launched (docs/design/agent-registration.md, section 9).
 const (
-	LaunchPerson  = "person"  // someone started it; their access token proves who
+	LaunchPerson  = "person"  // someone started it; their launch token proves who
 	LaunchService = "service" // a schedule or an event, with no person behind it
 )
 
-// LaunchedByHeader carries the launcher's own access token. Only its subject is kept.
+// LaunchedByHeader carries the launcher's launch token: proof of who they are, and no login
+// (docs/design/launch-proof.md). Only its subject is kept.
 const LaunchedByHeader = "X-Surya-Launched-By"
+
+// What an agent's developer needs to know about a refused launch; neither error repeats the token.
+var (
+	errNoLaunchAudience = fmt.Errorf("%w: launch %q needs oidc.launch_audience in the configuration of surya-agentgw",
+		ErrUnavailable, LaunchPerson)
+	errLaunchToken = fmt.Errorf("%w: the launcher's token is not valid: it must be issued for oidc.launch_audience "+
+		"and for no other audience of SURYA", ErrForbidden)
+)
 
 // Launch is what a client says about why a run starts: who started it, and the ticket if it is
 // one case of an evaluation. Goal is what it is to do, for the sentinel: untrusted text.
@@ -62,12 +71,12 @@ func (s *Store) launcher(ctx context.Context, p tenancy.Principal, l Launch, sta
 		return "", fmt.Errorf("%w: launch is %q with the launcher's token in %s, or %q without one",
 			ErrBadRequest, LaunchPerson, LaunchedByHeader, LaunchService)
 	case s.Verify == nil:
-		return "", fmt.Errorf("%w: launchers cannot be verified", ErrUnavailable)
+		return "", errNoLaunchAudience
 	}
 	by, err := s.Verify(ctx, l.Token)
 	switch {
 	case err != nil:
-		return "", fmt.Errorf("%w: the launcher's token is not valid", ErrForbidden)
+		return "", errLaunchToken
 	case by.TenantID != p.TenantID || by.EnvironmentID != p.EnvironmentID:
 		return "", fmt.Errorf("%w: the launcher belongs to another tenant or environment", ErrForbidden)
 	case by.Subject == p.Subject || by.HasRole(roleAgentClient):

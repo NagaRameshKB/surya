@@ -46,8 +46,13 @@ func (b *Broker) RevokeExpired(ctx context.Context) (int, error) {
 // retries it, so a sweep does not race a revocation still in flight.
 const RetryGrace = 30 * time.Second
 
-// retryBatch bounds one retry sweep.
-const retryBatch = 100
+// retryBatch bounds one retry sweep. Every retry doubles a lease's wait, up to maxBackoff, so
+// leases that can never be revoked make room for the others and are still tried once in a while
+// (their backend may come back).
+const (
+	retryBatch = 100
+	maxBackoff = time.Hour
+)
 
 // revokeWhere marks matching active leases revoked and audits them in one transaction (audit
 // before act), then revokes each credential at its backend and records the confirmation.
@@ -55,9 +60,9 @@ const retryBatch = 100
 // unconfirmed leases are retried by later sweeps.
 func (b *Broker) revokeWhere(ctx context.Context, reason, cond string, arg any) (int, error) {
 	rows, err := b.mark(ctx, reason, `
-		UPDATE surya.secret_leases SET revoked_at = $2
+		UPDATE surya.secret_leases SET revoked_at = $2, next_retry_at = $3
 		WHERE revoked_at IS NULL AND `+cond+`
-		RETURNING id::text, task_id, tool, target, backend, expires_at, revocation_handle`, arg, b.now().UTC())
+		RETURNING id::text, task_id, tool, target, backend, expires_at, revocation_handle`, arg, b.now().UTC(), b.now().UTC().Add(RetryGrace))
 	if err != nil {
 		return 0, fmt.Errorf("secrets: revoke: %w", err)
 	}
@@ -65,12 +70,17 @@ func (b *Broker) revokeWhere(ctx context.Context, reason, cond string, arg any) 
 }
 
 // retryUnconfirmed retries backend revocation of leases revoked earlier whose backend call
-// failed (or never ran). Each retry is audited before it is attempted.
+// failed (or never ran), the longest due first. Each retry is audited, and the next one
+// scheduled, before it is attempted.
 func (b *Broker) retryUnconfirmed(ctx context.Context) error {
 	rows, err := b.mark(ctx, "revoke_retried", `
-		SELECT id::text, task_id, tool, target, backend, expires_at, revocation_handle FROM surya.secret_leases
-		WHERE revoked_at IS NOT NULL AND backend_revoked_at IS NULL AND revoked_at <= $1
-		ORDER BY revoked_at LIMIT `+fmt.Sprint(retryBatch)+` FOR UPDATE SKIP LOCKED`, b.now().UTC().Add(-RetryGrace))
+		UPDATE surya.secret_leases SET revoke_attempts = revoke_attempts + 1,
+		  next_retry_at = $1::timestamptz + least($2 * power(2, least(revoke_attempts + 1, 20)), $3) * interval '1 second'
+		WHERE id IN (SELECT id FROM surya.secret_leases
+		  WHERE revoked_at IS NOT NULL AND backend_revoked_at IS NULL AND coalesce(next_retry_at, revoked_at) <= $1
+		  ORDER BY coalesce(next_retry_at, revoked_at) LIMIT `+fmt.Sprint(retryBatch)+` FOR UPDATE SKIP LOCKED)
+		RETURNING id::text, task_id, tool, target, backend, expires_at, revocation_handle`,
+		b.now().UTC(), RetryGrace.Seconds(), maxBackoff.Seconds())
 	if err != nil {
 		return fmt.Errorf("secrets: revoke retry: %w", err)
 	}

@@ -239,3 +239,19 @@ func TestConfiguredAlgorithms(t *testing.T) {
 		t.Error("RS256 token accepted with only ES384 allowed")
 	}
 }
+
+// A token for one purpose only is refused when it also names an audience of another purpose.
+func TestRefuseAudience(t *testing.T) {
+	is := newIssuer(t)
+	v := newVerifier(t, is, Config{RefuseAudience: []string{"login"}})
+	for _, c := range []struct {
+		aud []string
+		ok  bool
+	}{{[]string{aud}, true}, {[]string{aud, "other"}, true}, {[]string{aud, "login"}, false}, {[]string{"login"}, false}} {
+		claims := is.claims()
+		claims["aud"] = c.aud
+		if _, err := v.Verify(context.Background(), is.sign(t, claims)); (err == nil) != c.ok || !c.ok && !errors.Is(err, ErrUnauthenticated) {
+			t.Errorf("audience %v: %v", c.aud, err)
+		}
+	}
+}

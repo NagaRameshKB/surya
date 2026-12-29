@@ -1,5 +1,5 @@
 // Package hitl stores human-in-the-loop approvals for gated tool calls. An approval is bound
-// to (tool, sha256 of canonical arguments, requester), decided by a different person through
+// to (tool, sha256 of canonical arguments, requester, run), decided by a different person through
 // the hitl.decide policy (MFA in prod), consumed at most once and expires. Every transition
 // is audited before it is written (invariant 7). (M3)
 package hitl
@@ -266,28 +266,6 @@ func (s *Store) expire(ctx context.Context, id string) {
 	_ = tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE surya.hitl_approvals SET status = 'expired'
 			WHERE id::text = $1 AND status = 'pending'`, id)
-		return err
-	})
-}
-
-// Consume atomically spends an approved approval for exactly this call. It is the only way
-// a gated call proceeds, and it can succeed once.
-func (s *Store) Consume(ctx context.Context, id, tool, argsSHA, requestedBy string) error {
-	return tenancy.WithTx(ctx, s.DB, func(tx pgx.Tx) error {
-		a, err := scan(tx.QueryRow(ctx, `SELECT `+cols+` WHERE id::text = $1 FOR UPDATE`, id))
-		if err != nil {
-			return ErrNotApproved
-		}
-		if a.Status != "approved" || a.Tool != tool || a.ArgsSHA256 != argsSHA ||
-			a.RequestedBy != requestedBy || !s.now().Before(a.ExpiresAt) {
-			return ErrNotApproved
-		}
-		if _, err := audit.Append(ctx, tx, audit.Event{Type: "hitl.consumed", Payload: map[string]any{
-			"approval_id": a.ID, "tool": tool, "args_sha256": argsSHA, "approved_by": a.DecidedBy,
-		}}); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `UPDATE surya.hitl_approvals SET status = 'consumed' WHERE id::text = $1`, id)
 		return err
 	})
 }
