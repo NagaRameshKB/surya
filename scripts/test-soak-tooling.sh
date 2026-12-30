@@ -84,7 +84,7 @@ launch STUB_OK_AT=99 && ko "launch.sh succeeded without capacity" || ok "launch.
 collect() {
   : >"$tmp/log"; : >"$tmp/out"
   env PATH="$tmp/bin:$PATH" STUB_LOG="$tmp/log" SOAK_BUCKET=b AWS_REGION=us-east-1 GITHUB_REPOSITORY=o/r OUT="$tmp/soak" \
-    GITHUB_OUTPUT="$tmp/out" GITHUB_STEP_SUMMARY=/dev/null "$@" test/soak/collect.sh >/dev/null 2>&1
+    GITHUB_OUTPUT="$tmp/out" GITHUB_STEP_SUMMARY=/dev/null "$@" test/soak/collect.sh >"$tmp/stdout" 2>&1
 }
 rep='{"status":"interrupted","commit":"'"$sha"'","duration":"24h","host":{"instance_type":"m7i.xlarge","market":"spot"},"detail":"spot"}'
 collect STUB_KEYS="soak-reports/7-a1/report.json soak-reports/9-a1/report.json" STUB_HAVE=7-a1 STUB_REPORT="$rep" STUB_STRAY="i-old"
@@ -107,8 +107,8 @@ grep -q '| runs | 5 | 1 |' "$tmp/sum" && grep -q '38 MB at t9' "$tmp/sum" && gre
   && ok "an interrupted report shows its counts, memory and events so far" || ko "interrupted summary: $(cat "$tmp/sum")"
 : >"$tmp/sum"
 collect STUB_PROGRESS="soak-reports/12-a1/progress.json" STUB_HEAD=1 STUB_REPORT="$prog" GITHUB_STEP_SUMMARY="$tmp/sum"
-grep -q 'Soak 12-a1: running' "$tmp/sum" && grep -q '| runs | 5 | 1 |' "$tmp/sum" && [[ "$(cat "$tmp/out")" == "name=" ]] \
-  && ok "with no new report, collect shows a running soak's hourly progress" || ko "running progress: $(cat "$tmp/sum")"
+grep -q 'Soak 12-a1: running' "$tmp/sum" && grep -q '| runs | 5 | 1 |' "$tmp/sum" && grep -q '38 MB at t9' "$tmp/stdout" && [[ "$(cat "$tmp/out")" == "name=" ]] \
+  && ok "with no new report, collect shows a running soak's hourly progress (summary and log)" || ko "running progress: $(cat "$tmp/sum")"
 : >"$tmp/sum"
 collect STUB_PROGRESS="soak-reports/12-a1/progress.json" STUB_HEAD=0 STUB_REPORT="$prog" GITHUB_STEP_SUMMARY="$tmp/sum"
 ! grep -q running "$tmp/sum" && ok "a finished soak's progress is not shown as running" || ko "finished soak shown as running"
