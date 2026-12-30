@@ -1,9 +1,9 @@
 {
-  "run": "https://github.com/NagaRameshKB/surya/actions/runs/52496205083",
+  "run": "https://github.com/NagaRameshKB/surya/actions/runs/52724917655",
   "suites": [
     {
       "suite": "llm",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "checks": [
         "Completion",
         "Streaming",
@@ -48,28 +48,28 @@
           "version": "gemini-3.5-flash-lite",
           "checks": {
             "Caching": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "surya-gw answered HTTP 502 {\"error\":{\"message\":\"model provider rejected the request\",\"type\":\"upstream_error\"}} ; the provider said: HTTP 402 [{ \"error\": { \"code\": 402, \"message\": \"Your prepayment credits are depleted. Please go to AI Studio…"
             },
             "Completion": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "surya-gw answered HTTP 502 {\"error\":{\"message\":\"model provider rejected the request\",\"type\":\"upstream_error\"}} ; the provider said: HTTP 402 [{ \"error\": { \"code\": 402, \"message\": \"Your prepayment credits are depleted. Please go to AI Studio…"
             },
             "Failover": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "surya-gw answered HTTP 502 {\"error\":{\"message\":\"model provider rejected the request\",\"type\":\"upstream_error\"}} ; the provider said: HTTP 402 [{ \"error\": { \"code\": 402, \"message\": \"Your prepayment credits are depleted. Please go to AI Studio…"
             },
             "Human approval": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "surya-gw answered HTTP 502 {\"error\":{\"message\":\"model provider rejected the request\",\"type\":\"upstream_error\"}} ; the provider said: HTTP 402 [{ \"error\": { \"code\": 402, \"message\": \"Your prepayment credits are depleted. Please go to AI Studio…"
             },
             "Streaming": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "surya-gw answered HTTP 502 {\"error\":{\"message\":\"model provider rejected the request\",\"type\":\"upstream_error\"}} ; the provider said: HTTP 402 [{ \"error\": { \"code\": 402, \"message\": \"Your prepayment credits are depleted. Please go to AI Studio…"
             },
             "Tool calls": {
-              "status": "pass",
-              "note": ""
+              "status": "fail",
+              "note": "stream false: surya-gw answered HTTP 502 {\"error\":{\"message\":\"model provider rejected the request\",\"type\":\"upstream_error\"}} ; the provider said: HTTP 402 [{ \"error\": { \"code\": 402, \"message\": \"Your prepayment credits are depleted. Please g…"
             }
           }
         },
@@ -137,7 +137,7 @@
     },
     {
       "suite": "llm-local",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "checks": [
         "Completion",
         "Streaming",
@@ -211,7 +211,7 @@
     },
     {
       "suite": "mcp",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "checks": [
         "Discovery",
         "Read call",
