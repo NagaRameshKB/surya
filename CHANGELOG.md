@@ -3,6 +3,30 @@
 All notable changes to SURYA. Versions follow [Semantic Versioning](https://semver.org/);
 0.x releases are pre-production. Full notes for each release: `docs/releases/<version>.md`.
 
+## [v0.2.0] - 2026-12-30
+
+Notes and upgrade steps: [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md).
+
+### Added
+- Ten-minute quick start for development (`make quickstart`).
+- Agent registration: signed records, logins, budgets and limits per agent, security review before
+  `prod`, an off switch per agent, supervision and evaluation of external agents.
+- Client runs and tool calling for agents outside SURYA; Python packages `surya-sdk` and `surya-langgraph`.
+- Nightly compatibility suite against real model providers and MCP servers; opt-in MCP 2025-11-25.
+- Helm autoscaling, `/readyz`, limits and revocation that hold across replicas, a durable halt-audit spool.
+
+### Changed
+- `kek_env` is required in the agent gateway configuration, and NATS needs new permissions.
+- `mcp_endpoints` is checked on every call; packs need the new agent fields; the role `agent_runtime` is
+  refused from outside; promotions to `prod` need a `security_reviewer`.
+- Compose runs Temporal 1.33 and reaches local models over mutual TLS.
+
+### Security
+- Two Low findings that affect v0.1.0: a run's budget cap across months, and retries of lease revocations.
+
+### Fixed
+- Expired secret leases are revoked automatically. More fixes are listed in the release notes.
+
 ## [v0.1.0] - 2026-12-14
 
 First tagged release. Notes: [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md).
@@ -33,4 +57,5 @@ First tagged release. Notes: [docs/releases/v0.1.0.md](docs/releases/v0.1.0.md).
   read-only mount, the agent gateway gets the LLM gateway's keys, shipped gateway configs
   carry `prompt_keys`, no duplicate mount path in `surya-gw`.
 
+[v0.2.0]: https://github.com/NagaRameshKB/surya/releases/tag/v0.2.0
 [v0.1.0]: https://github.com/NagaRameshKB/surya/releases/tag/v0.1.0

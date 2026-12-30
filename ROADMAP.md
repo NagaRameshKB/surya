@@ -1,6 +1,6 @@
 # Roadmap
 
-SURYA's milestones M0–M6 are complete and v0.1.0 is released (pre-production). The next work
+SURYA's milestones M0–M6 are complete and v0.2.0 is released (pre-production). The next work
 makes the open-source edition easy to adopt and ready for production. The requirements, their
 priorities and the line between the open-source and commercial editions are in
 **[docs/requirements/oss-adoption.md](docs/requirements/oss-adoption.md)**.

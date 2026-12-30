@@ -9,6 +9,10 @@ until a person approves it, and a **kill-switch halt** stops the graph for good.
 pip install surya-langgraph    # Python 3.11+; brings surya-sdk, langgraph and langchain-core
 ```
 
+Not on PyPI yet. Until then, install from a release tag of the repository:
+`pip install "surya-langgraph @ git+https://github.com/NagaRameshKB/surya@v0.2.0#subdirectory=sdk/python/surya-langgraph"`.
+Install `surya-sdk` the same way first.
+
 Every rule is enforced by the gateways (see [surya-sdk](../surya-sdk/README.md)); this package
 maps their answers onto LangGraph.
 
