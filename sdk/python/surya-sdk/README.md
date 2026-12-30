@@ -12,6 +12,9 @@ id, approval id) and turns their answers into exceptions, so a modified SDK gain
 pip install surya-sdk          # Python 3.11+, no dependencies
 ```
 
+Not on PyPI yet. Until then, install from a release tag of the repository:
+`pip install "surya-sdk @ git+https://github.com/NagaRameshKB/surya@v0.2.0#subdirectory=sdk/python/surya-sdk"`.
+
 The import name is `surya_sdk`, because the PyPI name `surya` belongs to another project.
 
 ## Hello world

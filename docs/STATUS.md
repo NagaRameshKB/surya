@@ -1,7 +1,7 @@
 # SURYA status
 
 Read at the start of every session and update at the end (see `CLAUDE.md`). Newest first
-within each section. Last updated: 2026-12-29.
+within each section. Last updated: 2026-12-30.
 
 ## In flight
 
@@ -100,7 +100,9 @@ within each section. Last updated: 2026-12-29.
 - **Open-source adoption requirements** (`docs/requirements/oss-adoption.md`, `ROADMAP.md`):
   approved 2026-12-17; issues #38–#57 in milestones `v0.2 adoption-ready` (P0),
   `v0.3 production-ready` (P1) and `later` (P2). Each needs a design doc before code.
-- **After v0.1.0:** make the GHCR packages `surya`, `surya-gw`, `surya-agentgw` public.
+- **v0.2.0:** published from `main` once its PR merges (Ram, 2026-12-30), before the last 24-hour soak ends.
+  Open from the v0.2 milestone, for v0.2.1: OSS-02 chart registry and CLI binaries (#39), OSS-06 (#43),
+  the OpenAI Agents SDK adapter and publishing to PyPI (#40).
 
 ## Next (unscheduled; each needs a design doc and approval first)
 
@@ -119,6 +121,7 @@ within each section. Last updated: 2026-12-29.
 
 | When | What | PRs |
 |---|---|---|
+| 2026-12-30 | v0.2.0 prepared: notes `docs/releases/v0.2.0.md`, changelog, upgrade steps. The release workflow would have failed at `surya-agentgw`, as an automatic v0.1.1 did unnoticed on 2026-12-22 (images `surya` and `surya-gw` `v0.1.1` are on GHCR without a release): `sbom-licenses.sh` ignored the reviewed licence overrides, and a grpc-gateway test fixture was read as a licence. All images are now checked before any is pushed, `make sec-images` runs the same licence check (`scripts/image-sbom.sh`), and no automatic patch release goes out while a prepared release has no tag. Tests: `test-supply-chain-scans.sh`, `test-release-plan.sh` | (this PR) |
 | 2026-12-29 | Automatic patch releases missed most Dependabot changes: in `scripts/release-plan.sh`, `grep -q` ended the pipe early and `pipefail` reported it as "no update". Test: `scripts/test-release-plan.sh` | (this PR) |
 | 2026-12-28 | Security fixes, weekly audits of December, Moderate findings: an approval is spent only in the run it was asked for; a security review covers only the agents that waited for one when it was given, so an agent whose review runs out meanwhile needs its own (migration 0025) | (this PR) |
 | 2026-12-28 | Security fixes, weekly audits of December, Low findings: a run's budget cap covers the whole run across months; unconfirmed lease revocations back off, so hopeless ones block neither other retries nor other environments (migration 0026); a planted-instruction case fails any call of the planted tool, and an external agent that can write needs a case that does not expect it; a soak runs only commits on `main` and its report is checked before it sets workflow outputs | (this PR) |

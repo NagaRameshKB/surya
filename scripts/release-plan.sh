@@ -4,7 +4,8 @@
 # EVENT=push + REF=refs/tags/vX.Y.Z      -> release that tag
 # EVENT=workflow_dispatch + INPUT_VERSION -> release a new tag at HEAD (must not exist yet)
 # EVENT=push + REF=refs/heads/main        -> automatic patch release, only when a Dependabot
-#                                           change landed since the last vX.Y.Z tag
+#                                           change landed since the last vX.Y.Z tag, and never
+#                                           while a prepared release (docs/releases/) has no tag
 set -euo pipefail
 semver='^v[0-9]+\.[0-9]+\.[0-9]+$'
 out() { echo "release=$1"; echo "version=${2:-}"; echo "reason=$3"; exit 0; }
@@ -24,6 +25,13 @@ case "${EVENT:-}" in
     tags=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname)
     last=${tags%%$'\n'*}
     [[ -n "$last" ]] || out false "" "no release yet: cut the first one by hand (workflow_dispatch)"
+    # Notes for a version that has no tag yet: that release is being prepared, and its content is
+    # already on main. A patch release now would publish it under the wrong number.
+    for f in docs/releases/v*.md; do
+      v=$(basename "$f" .md)
+      [[ "$v" =~ $semver ]] || continue
+      git rev-parse -q --verify "refs/tags/$v" >/dev/null || out false "" "$v is prepared but not released: release it by hand"
+    done
     [[ -n "$(git log -1 --format=%h --author='^dependabot\[bot\] <' "$last..HEAD")" ]] ||
       out false "" "no dependency update since $last"
     IFS=. read -r ma mi pa <<<"${last#v}"

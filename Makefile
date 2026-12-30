@@ -235,8 +235,10 @@ images: ## Build the first-party images locally, surya-demo included (needs a Do
 	for b in surya surya-gw surya-agentgw surya-demo; do \
 	  docker build --build-arg BIN=$$b -t $(IMAGE_PREFIX)/$$b:local . || exit 1; done
 
-sec-images: images tools ## Fixable HIGH/CRITICAL CVEs in SURYA's own images fail (CI gate)
+sec-images: images tools ## Fixable HIGH/CRITICAL CVEs or a refused licence in SURYA's own images fail (CI gate)
 	@$(MAKE) --no-print-directory scan-images SCAN_IMAGES="$(IMAGE_PREFIX)/surya:local $(IMAGE_PREFIX)/surya-gw:local $(IMAGE_PREFIX)/surya-agentgw:local $(IMAGE_PREFIX)/surya-demo:local"
+	@go mod download all && for b in surya surya-gw surya-agentgw; do \
+	  scripts/image-sbom.sh docker:$(IMAGE_PREFIX)/$$b:local $(BUILD)/sbom/image-$$b.cdx.json || exit 1; done
 
 check-pg-pq: ## Shipped PostgreSQL image + compose command negotiate hybrid PQ TLS, checksums on (Docker; CI)
 	@scripts/check-pg-pq.sh

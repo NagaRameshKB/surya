@@ -12,7 +12,8 @@ migration: rolling back the schema means restoring a backup ([backup-restore.md]
 3. Record the audit head per tenant: `surya audit verify --tenant <uuid>` prints the head
    `<seq>:<hash>`; keep it as the anchor for after.
 4. **NATS permissions** (once, for the release that brings the off switch per agent): both gateway
-   users need the subjects of `surya_halt_agents` listed in `deploy/compose/config/nats.conf`.
+   users need the subjects of `surya_halt_agents` listed in `deploy/compose/config/nats.conf`, and
+   `surya-agentgw` also `$KV.surya_console_streams.>` and `surya.halt.audit.>` (new since v0.1.0).
    Without them the new gateways stay halted (fail closed). On compose, restart NATS after the file
    changed (`docker compose -f deploy/compose/compose.yaml restart nats`); work is refused for that moment.
    Old gateway pods do not know agent stops, so do not rely on one before the rollout is complete.
@@ -35,6 +36,12 @@ each gateway serving while pods roll.
 Migrations are additive in the current series, so old pods keep working against the new
 schema while the rollout runs. A release that breaks that says so in its notes and needs a
 global halt for the window ([killswitch-drill.md](killswitch-drill.md)).
+
+**To v0.2: agent gateway configuration.** `kek_env` is required in the `surya-agentgw` configuration
+(`kek_env: SURYA_KEK`, the key v0.1.0 already passes to it). Without it the new gateway does not start.
+Compose also needs a new certificate for the model link and a Temporal upgrade in steps:
+[install.md](install.md), "Upgrading a compose install from before the Ollama TLS relay", and
+"Third-party image upgrades" below.
 
 **To v0.2: allowed tool servers are checked on every call.** Before, `mcp_endpoints` of an environment
 was checked only at release. Now a tool whose server is not on the list is refused and no longer listed.

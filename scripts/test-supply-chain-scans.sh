@@ -54,8 +54,20 @@ jq '.components += [{"type":"library","name":"github.com/no/licence","purl":"pkg
 out=$(scripts/sbom-licenses.sh "$tmp/bad.cdx.json" 2>&1) && ko "a package without a licence must fail" ||
   { grep -q 'pkg:golang/github.com/no/licence@v1.0.0' <<<"$out" && ok "a package without a licence fails and is named" ||
     ko "failure does not name the package: $out"; }
-grep -q 'scripts/sbom-licenses.sh' scripts/release-images.sh && grep -q 'SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES=true' scripts/release-images.sh &&
-  ok "release image SBOMs are scanned with licences and checked" || ko "release-images.sh does not check SBOM licences"
+# The package that stopped the v0.1.1 release at its last image: no licence in its zip, a reviewed override.
+jq '.components += [{"type":"library","name":"o","purl":"pkg:golang/github.com/nexus-rpc/nexus-proto-annotations@v0.1.0"}]' \
+  "$tmp/good.cdx.json" > "$tmp/override.cdx.json"
+scripts/sbom-licenses.sh "$tmp/override.cdx.json" >/dev/null 2>&1 && [[ "$(jq -r '.components[-1].licenses[0].expression' "$tmp/override.cdx.json")" == MIT ]] &&
+  ok "a reviewed licence override completes the SBOM" || ko "a package with a reviewed override is refused"
+# Every image passes its checks before the first one is pushed: a failure must not leave half a release.
+[[ $(grep -n 'image-sbom.sh "docker:' scripts/release-images.sh | cut -d: -f1) -lt $(grep -n '^done' scripts/release-images.sh | head -1 | cut -d: -f1) &&
+  $(grep -n '^done' scripts/release-images.sh | head -1 | cut -d: -f1) -lt $(grep -n -- '--push' scripts/release-images.sh | head -1 | cut -d: -f1) ]] &&
+  ok "all images are checked before any is pushed" || ko "release-images.sh pushes before every image is checked"
+grep -q 'scripts/sbom-licenses.sh' scripts/image-sbom.sh && grep -q 'scripts/license-audit.sh' scripts/image-sbom.sh &&
+  grep -q 'SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES=true' scripts/image-sbom.sh &&
+  ok "image SBOMs are scanned with licences and checked" || ko "image-sbom.sh does not check SBOM licences"
+[[ "$(make -n sec-images 2>/dev/null)" == *image-sbom.sh* ]] && ok "CI checks image licences as the release does" ||
+  ko "make sec-images does not run image-sbom.sh: only the release would find a licence problem"
 
 echo "supply-chain scan tests: $pass passed, $fail failed"
 (( fail == 0 ))
