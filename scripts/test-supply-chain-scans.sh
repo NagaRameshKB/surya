@@ -66,8 +66,6 @@ scripts/sbom-licenses.sh "$tmp/override.cdx.json" >/dev/null 2>&1 && [[ "$(jq -r
 grep -q 'scripts/sbom-licenses.sh' scripts/image-sbom.sh && grep -q 'scripts/license-audit.sh' scripts/image-sbom.sh &&
   grep -q 'SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES=true' scripts/image-sbom.sh &&
   ok "image SBOMs are scanned with licences and checked" || ko "image-sbom.sh does not check SBOM licences"
-grep -q 'SBOM_INPUT_OUT="build/license-input-' scripts/image-sbom.sh && ok "the licence gate's working files stay out of the release" ||
-  ko "image-sbom.sh writes its working files where the release picks up SBOMs"
 [[ "$(make -n sec-images 2>/dev/null)" == *image-sbom.sh* ]] && ok "CI checks image licences as the release does" ||
   ko "make sec-images does not run image-sbom.sh: only the release would find a licence problem"
 

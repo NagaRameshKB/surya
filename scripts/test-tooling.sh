@@ -232,6 +232,8 @@ rn() { VERSION=$1 REPO=o/r IMAGES="ghcr.io/o/surya@sha256:ab" scripts/release-no
 grep -q 'ghcr.io/o/surya@sha256:ab' <<<"$(rn v0.1.0)" && ok "notes list the image digests" || ko "notes lack the image digests" # no pipe: grep -q exits early, and pipefail reports the SIGPIPE
 rn v9.9.0 >/dev/null && ko "a .0 release without notes was accepted" || ok "a .0 release without notes is refused"
 [[ "$(rn v9.9.1 | head -1)" == "Images (sign: keyless, this workflow; SBOM attested):" ]] && ok "a patch release without notes lists images" || ko "patch release notes: $(rn v9.9.1 | head -1)"
+grep -q 'SBOM_INPUT_OUT="build/license-input-' scripts/image-sbom.sh && ok "the licence gate's working files stay out of the release" ||
+  ko "image-sbom.sh writes its working files where the release picks up SBOMs"
 
 echo "== DCO sign-off check (docs/design/contributor-onramp.md)"
 dco_repo="$tmp/dco"
