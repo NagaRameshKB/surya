@@ -77,5 +77,6 @@ name=${name%/progress.json}
 if [[ $name =~ ^[0-9]+-a[1-9]$ ]] && ! aws s3api head-object --bucket "$SOAK_BUCKET" --key "soak-reports/$name/report.json" >/dev/null 2>&1; then
   mkdir -p "$OUT/running"
   aws s3 cp --only-show-errors "s3://$SOAK_BUCKET/$running" "$OUT/running/progress.json"
-  { echo "### Soak $name: running (hourly progress)"; counts "$OUT/running/progress.json"; } >>"${GITHUB_STEP_SUMMARY:-/dev/stdout}"
+  # Also in the job log, which the API serves (a step summary is only on the run page).
+  { echo "### Soak $name: running (hourly progress)"; counts "$OUT/running/progress.json"; } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 fi
