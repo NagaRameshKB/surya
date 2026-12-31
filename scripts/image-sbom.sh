@@ -12,4 +12,5 @@ mkdir -p "$(dirname "$out")"
 SYFT_CHECK_FOR_APP_UPDATE=false SYFT_GOLANG_SEARCH_LOCAL_MOD_CACHE_LICENSES=true \
   .bin/syft scan -q "$src" -o "cyclonedx-json=$out" >&2
 scripts/sbom-licenses.sh "$out" >&2
-SBOM="$out" SBOM_INPUT_OUT="$(dirname "$out")/license-input-$(basename "$out")" scripts/license-audit.sh >&2
+# The gate's input is a working file: keep it out of the SBOM directory, which a release attaches.
+SBOM="$out" SBOM_INPUT_OUT="build/license-input-$(basename "$out")" scripts/license-audit.sh >&2
