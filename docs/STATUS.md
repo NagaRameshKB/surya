@@ -121,6 +121,7 @@ within each section. Last updated: 2026-12-30.
 
 | When | What | PRs |
 |---|---|---|
+| 2027-01-01 | Three security advisories for v0.1.0 published (GHSA-gxjq-qq3f-wmjj Moderate, GHSA-xrc9-qgr4-6jvx and GHSA-vgjj-g6wx-m7vv Low; fixed in v0.2.0). The v0.2.0 notes and the changelog named only the two Low ones; corrected | (this PR) |
 | 2026-12-30 | **v0.2.0 released**: signed multi-arch images, Helm chart, SBOMs, signed air-gap bundle. The licence gate's working files (`license-input-*`) went out as extra assets; fixed in `scripts/image-sbom.sh` for the next release | (this PR) |
 | 2026-12-30 | v0.2.0 prepared: notes `docs/releases/v0.2.0.md`, changelog, upgrade steps. The release workflow would have failed at `surya-agentgw`, as an automatic v0.1.1 did unnoticed on 2026-12-22 (its `surya` and `surya-gw` images were pushed without a release and deleted on 2026-12-30): `sbom-licenses.sh` ignored the reviewed licence overrides, and a grpc-gateway test fixture was read as a licence. All images are now checked before any is pushed, `make sec-images` runs the same licence check (`scripts/image-sbom.sh`), and no automatic patch release goes out while a prepared release has no tag. Tests: `test-supply-chain-scans.sh`, `test-release-plan.sh` | #138 |
 | 2026-12-29 | Automatic patch releases missed most Dependabot changes: in `scripts/release-plan.sh`, `grep -q` ended the pipe early and `pipefail` reported it as "no update". Test: `scripts/test-release-plan.sh` | (this PR) |
