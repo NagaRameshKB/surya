@@ -22,7 +22,8 @@ Notes and upgrade steps: [docs/releases/v0.2.0.md](docs/releases/v0.2.0.md).
 - Compose runs Temporal 1.33 and reaches local models over mutual TLS.
 
 ### Security
-- Two Low findings that affect v0.1.0: a run's budget cap across months, and retries of lease revocations.
+- Three findings that affect v0.1.0: approvals used outside a halted run (Moderate), a run's budget cap across
+  months (Low), and retries of lease revocations (Low). Each has a published security advisory.
 
 ### Fixed
 - Expired secret leases are revoked automatically. More fixes are listed in the release notes.
