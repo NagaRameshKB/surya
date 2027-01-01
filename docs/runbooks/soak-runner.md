@@ -112,8 +112,9 @@ existing provider, the delete leaves it alone.
 
 ## 6. Running a soak
 
-1. Open **Actions > soak > Run workflow** on `main`, choose `hours` (2 for the dry run, 24 for
-   the release run) and leave `on_demand` off unless spot capacity keeps failing.
+1. Open **Actions > soak > Run workflow** on `main`, keep `hours` at 24 (the release run; 2 is
+   a dry run) and tick `on_demand` when spot keeps reclaiming the instance. The launch uses the
+   launch template's latest version, so a stack update takes effect at once.
 2. Approve it under **Review deployments**. The launch job takes about a minute and lists the
    instance, the commit and where the report will appear.
 3. Within an hour of the instance finishing, **soak-collect** attaches the report as the

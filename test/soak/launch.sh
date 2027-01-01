@@ -47,10 +47,12 @@ export SOAK_REGION=$AWS_REGION SOAK_MARKET=$market SOAK_ATTEMPT=$SOAK_ATTEMPT
 exec /opt/surya/test/soak/bootstrap.sh
 EOF
 
+# $Latest: a stack update adds a template version but can leave an older one as the default,
+# so a fix to the template (PR 131) would not reach the launch.
 for type in "${types[@]}"; do
   for subnet in "${subnets[@]}"; do
     echo "trying $type ($market) in $subnet"
-    if id=$(aws ec2 run-instances --launch-template LaunchTemplateName=surya-soak --instance-type "$type" \
+    if id=$(aws ec2 run-instances --launch-template 'LaunchTemplateName=surya-soak,Version=$Latest' --instance-type "$type" \
       --network-interfaces "DeviceIndex=0,SubnetId=$subnet,Groups=$SOAK_SECURITY_GROUP,AssociatePublicIpAddress=true,DeleteOnTermination=true" \
       "${args[@]}" --user-data "file://$ud" \
       --tag-specifications "${tags[@]}" \
