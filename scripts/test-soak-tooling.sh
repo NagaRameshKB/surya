@@ -67,8 +67,8 @@ done
 grep -q '^          fetch-depth: 0' .github/workflows/soak.yml \
   && ok "the launch job has main's history, to check the commit against" || ko "soak.yml checks out without history"
 launch STUB_OK_AT=1
-grep -q 'LaunchTemplateName=surya-soak --instance-type m7i.xlarge' "$tmp/log" && grep -q 'SubnetId=subnet-a,Groups=sg-1' "$tmp/log" \
-  && grep -q 'MarketType=spot' "$tmp/log" && ok "attempt 1: launch template, first type and subnet, spot" || ko "attempt 1 launch: $(cat "$tmp/log")"
+grep -qF 'LaunchTemplateName=surya-soak,Version=$Latest --instance-type m7i.xlarge' "$tmp/log" && grep -q 'SubnetId=subnet-a,Groups=sg-1' "$tmp/log" \
+  && grep -q 'MarketType=spot' "$tmp/log" && ok "attempt 1: latest launch template version, first type and subnet, spot" || ko "attempt 1 launch: $(cat "$tmp/log")"
 grep -q 'ResourceType=spot-instances-request' "$tmp/log" && ok "a spot launch tags its spot request" || ko "spot request untagged: $(cat "$tmp/log")"
 launch STUB_OK_AT=2 SOAK_ATTEMPT=2
 [[ "$(awk '{print $6, $8}' "$tmp/log" | tr '\n' ' ')" == *"m7a.xlarge DeviceIndex=0,SubnetId=subnet-b"*"m7a.xlarge DeviceIndex=0,SubnetId=subnet-a"* ]] \
