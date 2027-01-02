@@ -1,11 +1,11 @@
 # SURYA compatibility matrix
 
-Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/53123895368)). "Not run" is not a pass.
+Written by the nightly [compatibility suite](https://github.com/NagaRameshKB/surya/blob/main/docs/runbooks/compatibility.md) ([this run](https://github.com/NagaRameshKB/surya/actions/runs/53279103421)). "Not run" is not a pass.
 The suite marks every model as trusted for tool results so that it can test it. That is not a security rating.
 
 ## Model providers
 
-Last run: 2027-01-01
+Last run: 2027-01-02
 
 | Name | Version | Completion | Streaming | Tool calls | Failover | Caching | Human approval |
 |---|---|---|---|---|---|---|---|
@@ -20,7 +20,7 @@ Notes:
 
 ## Local model servers
 
-Last run: 2027-01-01
+Last run: 2027-01-02
 
 | Name | Version | Completion | Streaming | Tool calls | Failover | Caching | Human approval |
 |---|---|---|---|---|---|---|---|
@@ -29,7 +29,7 @@ Last run: 2027-01-01
 
 ## MCP servers
 
-Last run: 2027-01-01
+Last run: 2027-01-02
 
 | Name | Version | Discovery | Read call | Approved write | Bad arguments | Audit trail |
 |---|---|---|---|---|---|---|
@@ -37,9 +37,9 @@ Last run: 2027-01-01
 | Filesystem | 2&#46;5&#46;0 | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
 | Memory | 2&#46;2&#46;4 | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
 | Sequential Thinking | 2&#46;2&#46;2 | ✅ pass | n/a | ✅ pass | ✅ pass | ✅ pass |
-| Git | 2026&#46;12&#46;18 | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
-| Fetch | 2026&#46;12&#46;18 | ✅ pass | ✅ pass | n/a | ✅ pass | ✅ pass |
-| Time | 2026&#46;12&#46;18 | ✅ pass | ✅ pass | n/a | ✅ pass | ✅ pass |
+| Git | 2026&#46;12&#46;25 | ✅ pass | ✅ pass | ✅ pass | ✅ pass | ✅ pass |
+| Fetch | 2026&#46;12&#46;25 | ✅ pass | ✅ pass | n/a | ✅ pass | ✅ pass |
+| Time | 2026&#46;12&#46;25 | ✅ pass | ✅ pass | n/a | ✅ pass | ✅ pass |
 | GitHub | 1&#46;14&#46;0 | ✅ pass | ✅ pass | n/a | ✅ pass | ✅ pass |
 | Playwright | 0&#46;0&#46;88 | ✅ pass | n/a | ✅ pass | ✅ pass | ✅ pass |
 | Cloudflare Docs &#40;hosted&#41; | hosted | ✅ pass | ✅ pass | n/a | ✅ pass | ✅ pass |
@@ -47,8 +47,8 @@ Last run: 2027-01-01
 Notes:
 
 - Sequential Thinking 2&#46;2&#46;2, Read call: the server has no read-only tool in this suite
-- Fetch 2026&#46;12&#46;18, Approved write: the server has read-only tools
-- Time 2026&#46;12&#46;18, Approved write: the server has read-only tools
+- Fetch 2026&#46;12&#46;25, Approved write: the server has read-only tools
+- Time 2026&#46;12&#46;25, Approved write: the server has read-only tools
 - GitHub 1&#46;14&#46;0, Approved write: run with --read-only
 - Playwright 0&#46;0&#46;88, Read call: the server has no read-only tool in this suite
 - Cloudflare Docs &#40;hosted&#41; hosted, Approved write: the server has read-only tools
